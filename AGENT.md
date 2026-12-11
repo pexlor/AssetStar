@@ -32,7 +32,7 @@
 
 服务通过 `DATA_DIR=/opt/fulibu/data`、`STATIC_DIR=/opt/fulibu/current/static`、`PORT=3000`、`SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt` 和 `TZ=Asia/Shanghai` 配置。SQLite 为主库，当前未启用 MySQL 备份。
 
-Nginx 由 `eguitar-omitrix-nginx` 容器运行，宿主机配置为 `/etc/eguitar-omitrix/nginx/default.conf`。域名站点沿用 `192.168.31.0/24` 访问限制。`/fulibu/` 转发至 Go 服务，根路径 `/assets/` 和 `/api/` 供其现有前端使用。局域网 DNS 将 `www.pexlor.com` 解析到 `192.168.31.116` 后，客户端可使用域名访问。HTTPS 使用服务器 `/etc/eguitar-omitrix/nginx/tls/pexlor-lan-root.crt` 对应的局域网 CA。
+Nginx 由 `eguitar-omitrix-nginx` 容器运行，宿主机配置为 `/etc/eguitar-omitrix/nginx/default.conf`。域名站点沿用 `192.168.31.0/24` 访问限制。`/fulibu/` 转发至 Go 服务，根路径 `/assets/` 和 `/api/` 供其现有前端使用。OpenWrt `192.168.2.1` 的 dnsmasq 本地记录 `dhcp.pexlor_lan` 将 `www.pexlor.com` 解析到 `192.168.31.116`，客户端网关 DNS `192.168.31.1` 已验证返回相同结果。HTTPS 使用服务器 `/etc/eguitar-omitrix/nginx/tls/pexlor-lan-root.crt` 对应的局域网 CA。
 
 更新 Nginx 时先备份配置，保留单文件挂载的 inode，再使用 `docker exec eguitar-omitrix-nginx nginx -t` 验证并执行 `docker exec eguitar-omitrix-nginx nginx -s reload`。配置前的备份位于 `/etc/eguitar-omitrix/nginx/backups/gateway-20261211/default.conf.before`。
 

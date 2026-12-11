@@ -19,7 +19,7 @@
 
 ## 当前服务器部署
 
-从 2026-12-11 起，生产服务运行在 `192.168.31.116` 的 Orange Pi（Ubuntu 22.04 / `aarch64`）。Go 原生进程同时提供静态页面和 API，入口为 `http://192.168.31.116:3000`。
+从 2026-12-11 起，生产服务运行在 `192.168.31.116` 的 Orange Pi（Ubuntu 22.04 / `aarch64`）。Go 原生进程同时提供静态页面和 API，监听 `3000`。局域网入口为 `https://www.pexlor.com/fulibu/`，同一 Nginx 容器在 `/guitar/` 提供电吉他练习站。
 
 | 项目 | 当前配置 |
 |---|---|
@@ -31,6 +31,10 @@
 | 迁移备份 | `/opt/fulibu-migration-20261211-182338/`，包括停服快照 `data.tar.gz` 和发布及历史备份归档 `site.tar.gz` |
 
 服务通过 `DATA_DIR=/opt/fulibu/data`、`STATIC_DIR=/opt/fulibu/current/static`、`PORT=3000`、`SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt` 和 `TZ=Asia/Shanghai` 配置。SQLite 为主库，当前未启用 MySQL 备份。
+
+Nginx 由 `eguitar-omitrix-nginx` 容器运行，宿主机配置为 `/etc/eguitar-omitrix/nginx/default.conf`。域名站点沿用 `192.168.31.0/24` 访问限制。`/fulibu/` 转发至 Go 服务，根路径 `/assets/` 和 `/api/` 供其现有前端使用。局域网 DNS 将 `www.pexlor.com` 解析到 `192.168.31.116` 后，客户端可使用域名访问。HTTPS 使用服务器 `/etc/eguitar-omitrix/nginx/tls/pexlor-lan-root.crt` 对应的局域网 CA。
+
+更新 Nginx 时先备份配置，保留单文件挂载的 inode，再使用 `docker exec eguitar-omitrix-nginx nginx -t` 验证并执行 `docker exec eguitar-omitrix-nginx nginx -s reload`。配置前的备份位于 `/etc/eguitar-omitrix/nginx/backups/gateway-20261211/default.conf.before`。
 
 发布时继续使用 `deploy/openwrt.Dockerfile` 生成静态 ARM64 包。校验上传包后提取到新版本目录。使用 `systemctl stop fulibu` 并确认进程退出，再完整备份 `data/`，校验后切换 `current`，使用 `systemctl start fulibu` 恢复服务。检查服务状态及开机自启、`/healthz`、首页和认证接口，必要时使用 `journalctl -u fulibu` 查看日志。
 

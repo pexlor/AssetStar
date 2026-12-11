@@ -19,13 +19,32 @@
 
 ## 当前服务器部署
 
-以下是现有服务器的实际部署方式，维护此服务时应沿用。与仓库的普通 Docker Compose 部署不同，这台服务器直接运行原生程序，不运行 Nginx 或前后端容器。
+从 2026-12-11 起，生产服务运行在 `192.168.31.116` 的 Orange Pi（Ubuntu 22.04 / `aarch64`）。Go 原生进程同时提供静态页面和 API，入口为 `http://192.168.31.116:3000`。
+
+| 项目 | 当前配置 |
+|---|---|
+| 服务管理 | `fulibu.service`（systemd，开机自启） |
+| 运行身份 | `nobody:fulibu`（UID 65534 / GID 1001） |
+| 版本入口 | `/opt/fulibu/current` |
+| SQLite | `/opt/fulibu/data/fulibu.db`，包含可能存在的 WAL / SHM 文件 |
+| 历史备份 | `/opt/fulibu/backups/` |
+| 迁移备份 | `/opt/fulibu-migration-20261211-182338/`，包括停服快照 `data.tar.gz` 和发布及历史备份归档 `site.tar.gz` |
+
+服务通过 `DATA_DIR=/opt/fulibu/data`、`STATIC_DIR=/opt/fulibu/current/static`、`PORT=3000`、`SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt` 和 `TZ=Asia/Shanghai` 配置。SQLite 为主库，当前未启用 MySQL 备份。
+
+发布时继续使用 `deploy/openwrt.Dockerfile` 生成静态 ARM64 包。校验上传包后提取到新版本目录。使用 `systemctl stop fulibu` 并确认进程退出，再完整备份 `data/`，校验后切换 `current`，使用 `systemctl start fulibu` 恢复服务。检查服务状态及开机自启、`/healthz`、首页和认证接口，必要时使用 `journalctl -u fulibu` 查看日志。
+
+迁移时保留了原版本 `20261007-093234-6773833`、全部数据库文件和 13 份历史备份。迁移快照在新旧服务器均有留存。恢复旧机服务前需先停止新机写入并备份新机最新账本，避免丢失切换后提交的记录。
+
+## 旧 OpenWrt 服务器（迁移回退参考）
+
+旧服务器 `192.168.2.1` 保留原版本和数据，服务已停止并关闭开机自启。旧机的迁移归档位于 `/opt/.fulibu-migration-20261211-182338/`。以下部署命令仅适用于维护 OpenWrt 实例。
 
 ### 环境与目录
 
 | 项目 | 当前配置 |
 |---|---|
-| SSH | `root@192.168.2.1`，使用 SSH 密钥或交互输入密码（密码：WHRDqw8mpFtqXtL） |
+| SSH | `root@192.168.2.1`，使用 SSH 密钥或交互输入密码 |
 | 系统 / 架构 | OpenWrt / `aarch64`，构建目标 `linux/arm64` |
 | 页面及 API | `http://192.168.2.1:3000`，同一个 Go 进程提供 |
 | 服务管理 | `/etc/init.d/fulibu`，OpenWrt `procd` |

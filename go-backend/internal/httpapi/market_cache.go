@@ -287,7 +287,11 @@ func (c *marketCache) sync(ctx context.Context, cat, code string, force bool) er
 			return err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO market_quotes(category,code,price,currency,price_date,source,fetched_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(category,code) DO UPDATE SET price=excluded.price,currency=excluded.currency,price_date=excluded.price_date,source=excluded.source,fetched_at=excluded.fetched_at`, cat, code, series.Quote, series.Currency, series.QuoteDate, series.Source, now); err != nil {
+	quoteSource := series.QuoteSource
+	if quoteSource == "" {
+		quoteSource = series.Source
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO market_quotes(category,code,price,currency,price_date,source,fetched_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(category,code) DO UPDATE SET price=excluded.price,currency=excluded.currency,price_date=excluded.price_date,source=excluded.source,fetched_at=excluded.fetched_at`, cat, code, series.Quote, series.Currency, series.QuoteDate, quoteSource, now); err != nil {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO market_sync_state(category,code,covered_from,covered_to,inception_known,input_version,checked_at,full_checked_at,last_success) VALUES(?,?,?,?,?,1,?,?,?) ON CONFLICT(category,code) DO UPDATE SET covered_from=excluded.covered_from,covered_to=excluded.covered_to,inception_known=excluded.inception_known,input_version=input_version+1,checked_at=excluded.checked_at,full_checked_at=excluded.full_checked_at,last_success=excluded.last_success,last_error='',retry_after=''`, cat, code, covered, series.Rows[len(series.Rows)-1].Date, inception, now, full, now); err != nil {
@@ -457,15 +461,58 @@ func (c *marketCache) ensureUSDFX(ctx context.Context, from, to string, force bo
 }
 
 // ensureFX 串行补齐所需外币历史，保存共享覆盖状态；可供预测与历史人民币收益共用。
-func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, force bool) error {
+func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, force bool) (err error) {
 	c.fxMu.Lock()
 	defer c.fxMu.Unlock()
+	start, e := time.Parse(time.DateOnly, from)
+	if e != nil {
+		return fmt.Errorf("无效汇率开始日期")
+	}
+	stop, e := time.Parse(time.DateOnly, to)
+	if e != nil || stop.Before(start) {
+		return fmt.Errorf("无效汇率结束日期")
+	}
+	defer func() {
+		if err != nil {
+			_, _ = c.db.Exec("INSERT INTO market_sync_state(category,code,last_error) VALUES('fx',?,?) ON CONFLICT(category,code) DO UPDATE SET last_error=excluded.last_error", currency, err.Error())
+		}
+	}()
 	var oldFrom, oldTo, checked string
-	c.db.QueryRowContext(ctx, `SELECT covered_from,covered_to,checked_at FROM market_sync_state WHERE category='fx' AND code=?`, currency).Scan(&oldFrom, &oldTo, &checked)
+	c.db.QueryRowContext(ctx, "SELECT covered_from,covered_to,checked_at FROM market_sync_state WHERE category='fx' AND code=?", currency).Scan(&oldFrom, &oldTo, &checked)
 	last, _ := time.Parse(time.RFC3339Nano, checked)
 	if oldFrom != "" && oldFrom <= from && oldTo >= to && ((!force && time.Since(last) < 7*24*time.Hour) || time.Since(last) < time.Minute) {
 		return nil
 	}
+	for cursor := start; !cursor.After(stop); {
+		end := time.Date(cursor.Year(), 12, 31, 0, 0, 0, 0, time.UTC)
+		if end.After(stop) {
+			end = stop
+		}
+		key := fmt.Sprintf("%s:%d", currency, cursor.Year())
+		var segmentFrom, segmentTo, segmentChecked string
+		c.db.QueryRowContext(ctx, "SELECT covered_from,covered_to,checked_at FROM market_sync_state WHERE category='fx_segment' AND code=?", key).Scan(&segmentFrom, &segmentTo, &segmentChecked)
+		at, _ := time.Parse(time.RFC3339Nano, segmentChecked)
+		if segmentFrom == "" || segmentFrom > cursor.Format(time.DateOnly) || segmentTo < end.Format(time.DateOnly) || time.Since(at) >= 7*24*time.Hour || force && time.Since(at) >= time.Minute {
+			requestFrom, requestTo := cursor.Format(time.DateOnly), end.Format(time.DateOnly)
+			if segmentFrom != "" && segmentFrom < requestFrom {
+				requestFrom = segmentFrom
+			}
+			if segmentTo > requestTo {
+				requestTo = segmentTo
+			}
+			if err = c.fetchFXSegment(ctx, currency, requestFrom, requestTo, key); err != nil {
+				return err
+			}
+		}
+		cursor = end.AddDate(0, 0, 1)
+	}
+	now := cacheTime()
+	_, err = c.db.ExecContext(ctx, "INSERT INTO market_sync_state(category,code,covered_from,covered_to,checked_at,last_success) VALUES('fx',?,?,?,?,?) ON CONFLICT(category,code) DO UPDATE SET covered_from=excluded.covered_from,covered_to=excluded.covered_to,checked_at=excluded.checked_at,last_success=excluded.last_success,last_error=''", currency, from, to, now, now)
+	return err
+}
+
+// fetchFXSegment 原子写入一段年度汇率和检查点，失败不影响已成功年份。
+func (c *marketCache) fetchFXSegment(ctx context.Context, currency, from, to, key string) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", "https://api.frankfurter.dev/v2/rates?"+url.Values{"base": {currency}, "quotes": {"CNY"}, "from": {from}, "to": {to}}.Encode(), nil)
 	if err != nil {
 		return err
@@ -496,8 +543,8 @@ func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, f
 		if r.Base != currency || r.Quote != "CNY" || !finitePositive(r.Rate) {
 			return errors.New("历史汇率无效")
 		}
-		if _, err = time.Parse("2006-01-02", r.Date); err != nil {
-			return err
+		if _, err = time.Parse("2006-01-02", r.Date); err != nil || r.Date < from || r.Date > to {
+			return errors.New("历史汇率日期超出范围")
 		}
 		valid++
 		if _, err = tx.ExecContext(ctx, `INSERT INTO exchange_rate_history(currency,cny_rate,rate_date,source,fetched_at) VALUES(?,?,?,?,?) ON CONFLICT(currency,rate_date) DO UPDATE SET cny_rate=excluded.cny_rate,source=excluded.source,fetched_at=excluded.fetched_at`, currency, r.Rate, r.Date, "Frankfurter", now); err != nil {
@@ -507,7 +554,7 @@ func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, f
 	if valid == 0 {
 		return errors.New("没有有效历史汇率")
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO market_sync_state(category,code,covered_from,covered_to,checked_at,last_success) VALUES('fx',?,?,?,?,?) ON CONFLICT(category,code) DO UPDATE SET covered_from=excluded.covered_from,covered_to=excluded.covered_to,checked_at=excluded.checked_at,last_success=excluded.last_success,last_error=''`, currency, from, to, now, now); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO market_sync_state(category,code,covered_from,covered_to,checked_at,last_success) VALUES('fx_segment',?,?,?,?,?) ON CONFLICT(category,code) DO UPDATE SET covered_from=excluded.covered_from,covered_to=excluded.covered_to,checked_at=excluded.checked_at,last_success=excluded.last_success,last_error=''`, key, from, to, now, now); err != nil {
 		return err
 	}
 	return tx.Commit()

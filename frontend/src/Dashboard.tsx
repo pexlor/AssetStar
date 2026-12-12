@@ -9,6 +9,7 @@ import type { IncomeSettings, IncomeInput } from "./income";
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { calculatePortfolio } from "./portfolio";
+import { MarketCenter } from "./MarketCenter";
 import { ForecastPanel } from "./ForecastPanel";
 import { canApplyForecast, forecastURL, readForecastScenario, sameStoredAssets, sameForecastRates } from "./forecast";
 import type { ForecastResponse, ForecastScenario } from "./forecast";
@@ -159,6 +160,7 @@ const navigationPages = [
   { hash: "#assets", label: "资产", title: "管理你的每一笔资产" },
   { hash: "#income", label: "月收入记录", title: "记录工资、年终奖与期权" },
   { hash: "#forecast", label: "资产预测", title: "设定退休目标，查看资产预测" },
+  { hash: "#market", label: "行情中心", title: "查看行情更新与数据覆盖" },
   { hash: "#history", label: "历史", title: "回顾资产走过的轨迹" },
 ] as const;
 
@@ -740,6 +742,7 @@ export default function Dashboard() {
           <ForecastPanel key={user.id} data={forecastData} loading={forecastLoading} error={forecastError} assets={assets} scenario={scenario} onChange={changeScenario} years={horizon} />
         </section>
 
+        {activeNav === "#market" && <MarketCenter key={user.id} />}
         <div hidden={activeNav !== "#history"}>
           <HistorySection history={history} />
         </div>

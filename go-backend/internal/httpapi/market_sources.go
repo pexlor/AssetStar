@@ -27,6 +27,7 @@ type dailyObservation struct {
 type marketSeries struct {
 	Rows             []dailyObservation
 	Currency, Source string
+	QuoteSource      string // 最新报价实际来源，与历史收益价格来源独立。
 	InceptionKnown   bool
 	Quote            float64
 	QuoteDate        string
@@ -230,6 +231,7 @@ func fetchUSSeries(ctx context.Context, client *http.Client, code string, from t
 	series.Quote, series.QuoteDate = latest.Price, latest.Date
 	if price, _, date, e := fetchLiveQuote(contextClient(ctx, client), "stock", code); e == nil {
 		series.Quote, series.QuoteDate = price, date
+		series.QuoteSource = "腾讯财经报价"
 	}
 	return series, nil
 }
@@ -336,6 +338,7 @@ func fetchTencentSeries(ctx context.Context, client *http.Client, category, code
 	}
 	if price, date, err := fetchTencentQuote(contextClient(ctx, client), symbol); err == nil {
 		series.Quote, series.QuoteDate = price, date
+		series.QuoteSource = "腾讯财经报价"
 	}
 	return series, nil
 }

@@ -1,0 +1,116 @@
+.market-center {
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+  overflow-wrap: anywhere;
+}
+.market-center h3 {
+  margin: 28px 0 14px;
+  font-size: 16px;
+}
+.market-center p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.market-center .mc-caption {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 12px 0;
+}
+.mc-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+.mc-providers > div {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--canvas);
+}
+.mc-providers span,
+.mc-row span,
+.mc-grid span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.mc-securities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 16px;
+}
+.mc-securities article {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 20px;
+  min-width: 0;
+}
+.mc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.mc-row > b {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 500;
+}
+.mc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 20px;
+}
+.mc-grid strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mc-fx {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mc-fx p {
+  margin: 6px 0;
+}
+.mc-run {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 14px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.mc-run p {
+  width: 100%;
+  margin: 0;
+}
+.market-center .mc-error {
+  color: #9b3e33;
+}
+.market-center .mc-difference {
+  color: var(--green);
+  background: var(--mint);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+@media (max-width: 600px) {
+  .market-center .section-heading {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .mc-securities article {
+    padding: 15px;
+  }
+  .mc-grid {
+    grid-template-columns: 1fr;
+  }
+  .mc-providers {
+    grid-template-columns: 1fr 1fr;
+  }
+}

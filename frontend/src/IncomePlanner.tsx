@@ -31,7 +31,7 @@ function GrantEditor({ grant, onChange, onRemove }: /* 定义单份授予编辑�
       <label>每份预估股价<input required type="number" min="0" max="1000000000" step="any" value={grant.marketPrice} onChange={/* 更新期权草稿中的预估股价。 */ e => patch({ marketPrice: Number(e.target.value) })} /></label>
       <label>预估税率（%）<input required type="number" min="0" max="100" step="any" value={grant.taxRate} onChange={/* 更新期权草稿中的预估税率。 */ e => patch({ taxRate: Number(e.target.value) })} /></label>
     </div>
-    <p className="planner-help">净收入 = 数量 × max（预估股价 − 行权价，0）×（1 − 税率）。价格和税率用于情景预测，金额以所选币种填写。</p>
+    <p className="planner-help">净收入 = 数量 × max（预估股价 − 行权价，0）×（1 − 税率）。金额以所选币种填写。</p>
     <details className="schedule-generator">
       <summary>生成分期归属计划</summary>
       <div className="planner-grid">
@@ -93,7 +93,7 @@ export function IncomePlanner({ income, saving, onSave }: /* 定义收入编辑�
     {grants.length === 0 && <p className="planner-help">添加每份授予，分别安排多年归属及变现日期。</p>}
     {grants.map(/* 删除指定的期权授予草稿。 */ (grant, index) => <GrantEditor key={grant.draftKey} grant={grant} onChange={/* 保存指定授予的修改，同时保留其稳定编辑标识。 */ g => setGrants(grants.map(/* 仅合并指定索引的修改，保留其他授予或批次。 */ (item, i) => i === index ? { ...g, draftKey: item.draftKey } : item))} onRemove={/* 删除指定的期权授予草稿。 */ () => setGrants(grants.filter(/* 排除指定索引的授予或归属批次。 */ (_, i) => i !== index))} />)}
     <button type="button" className="add-option" onClick={/* 追加一份带默认数量和币种的期权授予草稿。 */ () => setGrants([...grants, { draftKey: ++nextGrantKey, name: '', currency: 'CNY', quantity: 100, strikePrice: 0, marketPrice: 0, taxRate: 0, batches: [] }])}>添加期权授予</button>
-    <p className="planner-help">已保存计划中未来到账的年终奖和期权净额计入储蓄并参与收益预测。暂不变现及未安排归属的期权单独保留；截至今天已到账的收入由当前资产体现，请在资产中维护实际余额。</p>
+    <p className="planner-help">年终奖和期权净额按计划到账日期展示。暂不变现及未安排归属的期权单独保留；截至今天已到账的收入由当前资产体现，请在资产中维护实际余额。</p>
     {upcoming.length > 0 && <details className="upcoming-income"><summary>已保存计划 · 后续到账预览</summary><ul>{upcoming.map(/* 渲染未来现金流的到账日期、来源与净额。 */ (e, i) => <li key={i}><span>{e.date} · {e.name}{e.earning_year ? `（${e.earning_year}年度）` : ''}</span><b>{amountText(e.amount / 100, e.currency)}</b></li>)}</ul></details>}
     <small className="annual-income">工资年收入 {amountText(salary * 12)} · 完整年度税后奖金 {amountText(bonus * .9)}</small>
     {error && <p role="alert" className="planner-error">{error}</p>}

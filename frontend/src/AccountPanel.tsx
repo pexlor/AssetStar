@@ -190,7 +190,9 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
   const [detail, setDetail] = useState(false);
   const [id, setID] = useState<number | null>(null);
   const [edit, setEdit] = useState<Account | null>();
+  const [adjusting, setAdjusting] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
+  const [targetID, setTargetID] = useState("");
   const [check, setCheck] = useState<Entry>();
   const [tab, setTab] = useState("账户明细");
   const [history, setHistory] = useState<Day[]>([]);
@@ -204,8 +206,10 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
   const groups = book ? groupAccounts(book.accounts, book.assets) : [];
   const current = groups.find(/* 定位选中账户。 */ (g) => g.id === id) ?? groups[0];
   const pending = book?.assets.filter(/* 暂存不改写余额。 */ (x) => x.observation.source === "pending") ?? [];
-  // clear 切换上下文时清除尚未提交的操作。
+  // clear 切换账户、取消调整或保存成功时退出编辑并清空分配草稿。
   function clear() {
+    setAdjusting(false);
+    setTargetID("");
     setPreview(undefined);
     setEdit(undefined);
     setCheck(undefined);
@@ -317,18 +321,17 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
       edit ? "PATCH" : "POST",
     );
   }
-  // move 仅提交本组勾选的资产及目标版本。
+  // move 仅预览本组勾选的资产，排除空目标和来源账户。
   function move(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const target = groups.find(
-      /* 查找目标账户。 */ (g) => g.id === Number(new FormData(e.currentTarget).get("target")),
-    );
-    if (target)
+    const target = groups.find(/* 编号 0 代表待分配。 */ (g) => String(g.id) === targetID);
+    const items = current.items.filter(/* 排除其他账户。 */ (x) => selected.includes(x.id));
+    if (target && target.id !== current.id && items.length)
       stage("/api/asset-changes", {
         kind: "assign",
         account_id: target.id,
         account_version: target.version,
-        items: current.items.filter(/* 排除其他账户。 */ (x) => selected.includes(x.id)).map(changeItem),
+        items: items.map(changeItem),
       });
   }
   // reconcile 核对现金资产可暂存差异，持仓改动复用原表单。
@@ -379,6 +382,8 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
     );
   const active = groups.filter(/* 待分配不计入账户数。 */ (g) => g.id);
   const unassigned = groups[groups.length - 1];
+  const canAssign = current.items.length > 0 && active.length > 0;
+  const showSelection = canAssign && (current.id === 0 || adjusting);
   const cash = check && check.quantity == null && check.category !== "fixed";
   return (
     <div className="ab">
@@ -701,16 +706,24 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                 <div className="ab-line">
                   <b>{current.name}</b>
                   <div className="ab-tools">
-                    {tab === "账户明细" && (
+                    {tab === "账户明细" && (adjusting ? (
+                      <button onClick={clear}>取消调整</button>
+                    ) : (
                       <>
                         {current.id > 0 && (
-                          <button onClick={/* 编辑账户资料。 */ () => setEdit(current)}>编辑</button>
+                          <button onClick={/* 编辑账户资料。 */ () => setEdit(current)}>编辑账户</button>
+                        )}
+                        {current.id > 0 && canAssign && (
+                          <button onClick={/* 主动调整时才显示已分配资产的勾选框。 */ () => {
+                            clear();
+                            setAdjusting(true);
+                          }}>调整归属</button>
                         )}
                         <button onClick={/* 在当前账户新增资产。 */ () => onAdd(current.id)}>
                           ＋ 记录资产
                         </button>
                       </>
-                    )}
+                    ))}
                   </div>
                 </div>
                 {tab === "账户历史" ? (
@@ -728,8 +741,9 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                   </>
                 ) : (
                   <>
-                    {current.items.length === 0 && <p>暂无资产，可记录新资产或从其他账户调整归属。</p>}
-                    {current.items.length > 0 && active.length > 0 && (
+                    {current.items.length === 0 && <p>{current.id === 0 ? "暂无待分配资产。" : "暂无资产，可记录新资产或从其他账户调整归属。"}</p>}
+                    {current.items.length > 0 && !active.length && <p>新建账户后，即可为这些资产分配账户。</p>}
+                    {showSelection && (
                       <form onSubmit={move} className="ab-tools ab-move">
                         <label>
                           <input
@@ -744,7 +758,8 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                           />
                           全选
                         </label>
-                        <select aria-label="目标账户" required defaultValue="" key={current.id} name="target">
+                        <select aria-label="目标账户" required value={targetID} name="target"
+                          onChange={/* 返回预览时保留目标，退出调整时重置。 */ (e) => setTargetID(e.target.value)}>
                           <option disabled value="">
                             选择归属账户
                           </option>
@@ -753,12 +768,14 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                             .map(
                               /* 显示目标账户。 */ (g) => (
                                 <option value={g.id} key={g.id}>
-                                  {g.name}
+                                  {g.id === 0 ? "移回待分配" : g.name}
                                 </option>
                               ),
                             )}
                         </select>
-                        <button disabled={!selected.length}>预览分配 {selected.length || ""}</button>
+                        <button className="ab-primary" disabled={!selected.length || !targetID}>
+                          {adjusting ? "预览调整" : "预览分配"} {selected.length || ""}
+                        </button>
                       </form>
                     )}
                     {current.items.map(
@@ -766,7 +783,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                         <div className="ab-line" key={x.id}>
                           <div className="ab-asset">
                             <label>
-                              {active.length > 0 && (
+                              {showSelection && (
                                 <input
                                   type="checkbox"
                                   checked={selected.includes(x.id)}
@@ -799,10 +816,10 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                           </div>
                           <div className="ab-value">
                             <b>{money(x.amount, x.currency)}</b>
-                            <div className="ab-tools">
+                            {!adjusting && <div className="ab-tools">
                               <button onClick={/* 核对当前明细。 */ () => setCheck(x)}>核对</button>
                               <button onClick={/* 查看资产详情。 */ () => onEdit(x)}>详情</button>
-                            </div>
+                            </div>}
                           </div>
                         </div>
                       ),

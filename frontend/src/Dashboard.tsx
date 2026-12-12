@@ -151,7 +151,7 @@ function StarMapMark() {
 const navigationPages = [
   { hash: "#overview", label: "总览", title: "看看财富生长到哪里了" },
   { hash: "#assets", label: "资产", title: "管理你的每一笔资产" },
-  { hash: "#income", label: "月收入记录", title: "记录工资、年终奖与期权" },
+  { hash: "#income", label: "月收入记录", title: "管理你的收入计划" },
   { hash: "#market", label: "行情中心", title: "查看行情更新与数据覆盖" },
   { hash: "#history", label: "历史", title: "回顾资产走过的轨迹" },
 ] as const;
@@ -366,7 +366,7 @@ export default function Dashboard() {
     }
   }
 
-  // saveIncome 保存工资、储蓄、年终奖与期权安排。
+  // saveIncome 仅更新当前编辑的收入项，失败时由编辑框保留草稿并提示。
   async function saveIncome(input: IncomeInput) {
     setSavingIncome(true);
     try {
@@ -376,15 +376,14 @@ export default function Dashboard() {
         body: JSON.stringify(input),
       });
       const data = await response.json();
+      if (activeUserId.current !== user?.id) return;
       if (response.status === 401) {
         setUser(null);
         return;
       }
-      if (!response.ok) throw new Error(data.error || "保存工资设置失败");
+      if (!response.ok) throw new Error(data.error || "保存失败，请重试");
       setIncome(data.income);
-      setToast("收入与期权归属计划已保存");
-    } catch (error) {
-      setToast(error instanceof Error ? error.message : "保存工资设置失败");
+      setToast("收入计划已更新");
     } finally {
       setSavingIncome(false);
     }
@@ -573,7 +572,7 @@ export default function Dashboard() {
             <p className="eyebrow">{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Shanghai" })} · {activePage.label}</p>
             <h1>{user.displayName}，{activePage.title}</h1>
           </div>
-          <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>
+          {activeNav !== "#income" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>}
         </div>
 
         <section className="summary-grid" id="overview" hidden={activeNav !== "#overview"} aria-label="资产总览">
@@ -626,9 +625,7 @@ export default function Dashboard() {
         </section>
 
         <section className="income-page" id="income" hidden={activeNav !== "#income"} aria-label="月收入记录">
-          <div className="section-heading"><div><span className="card-kicker">月收入记录</span><h2>工资、年终奖与期权</h2></div></div>
-          <p className="page-description">记录月工资与预计储蓄，安排年终奖和期权到账。</p>
-          <IncomePlanner key={`${user?.id}:${income.version}`} income={income} saving={savingIncome} onSave={saveIncome} />
+          <IncomePlanner key={user.id} income={income} saving={savingIncome} onSave={saveIncome} />
         </section>
 
         {activeNav === "#market" && <MarketCenter key={user.id} />}

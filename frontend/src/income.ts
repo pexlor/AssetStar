@@ -10,8 +10,12 @@ export type OptionGrant = { name: string; currency: string; quantity: number; st
 export type Cashflow = { date: string; amount: number; currency: string; kind?: string; name?: string; work_ratio?: number; earning_year?: number };
 // IncomeSettings 对应后端收入响应，金额使用最小货币单位并包含预测现金流。
 export type IncomeSettings = { version: number; monthly_salary: number; monthly_savings: number; annual_bonus: number; updated_at: string | null; bonus_settings: BonusSettings | null; options: OptionGrant[]; cashflows: Cashflow[]; forecast_as_of: string };
-// IncomeInput 对应收入计划保存请求，工资、储蓄与奖金以主货币单位提交。
-export type IncomeInput = { version: number; monthlySalary: number; monthlySavings: number; annualBonus: number; bonusSettings?: BonusSettings; options: OptionGrant[] };
+// IncomeInput 按版本局部更新，金额以元提交，未编辑的部分由服务端保留。
+export type IncomeInput = { version: number } & (
+  | { monthlySalary: number; monthlySavings: number }
+  | { annualBonus: number; bonusSettings?: BonusSettings }
+  | { options: OptionGrant[] }
+);
 
 // Generate regular installments after an optional first cliff. Clamp month ends
 // instead of JavaScript's default date rollover (Jan 31 -> March).

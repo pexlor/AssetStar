@@ -113,14 +113,6 @@ h2 { margin: 4px 0 0; font-family: Georgia, "Songti SC", serif; font-size: 25px;
 .forecast-number { font-size: clamp(35px, 4vw, 50px); font-weight: 570; letter-spacing: -.055em; margin: 22px 0 5px; font-variant-numeric: tabular-nums; }
 .forecast-copy > p { color: var(--muted); font-size: 13px; margin: 0; }
 .forecast-copy > p b { color: var(--green); font-weight: 650; }
-.income-form { margin-top: 20px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: #f8faf8; }
-.income-form > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-.income-form label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 10px; }
-.income-form input { width: 100%; height: 36px; border: 1px solid #dbe4de; border-radius: 8px; background: white; padding: 0 9px; color: var(--ink); outline: none; }
-.income-form input:focus { border-color: #7ba590; box-shadow: 0 0 0 3px rgba(62,124,94,.09); }
-.annual-income { display: block; margin-top: 9px; color: var(--muted); font-size: 10px; }
-.income-form > button { width: 100%; margin-top: 9px; min-height: 34px; border: 0; border-radius: 8px; background: var(--green); color: white; font-size: 11px; font-weight: 700; cursor: pointer; }
-.income-form > button:disabled { cursor: wait; opacity: .65; }
 .control-block { margin-top: 28px; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--muted); }
 .segmented { display: inline-flex; padding: 3px; background: #eff3ef; border-radius: 10px; }
 .segmented button { border: 0; background: transparent; border-radius: 8px; padding: 7px 10px; color: #6d7a73; cursor: pointer; font-size: 12px; }
@@ -377,32 +369,65 @@ footer b { color: #5b6961; }
   *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 
-.income-planner { min-width: 0; }
-.income-planner h3 { margin: 0 0 14px; font-size: 16px; }
-.income-planner h4 { margin: 18px 0 10px; font-size: 14px; }
-.income-planner fieldset { min-width: 0; margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-.income-planner legend { padding: 0 6px; font-size: 12px; font-weight: 600; }
-.income-planner .planner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-.income-planner label { font-size: 12px; min-width: 0; }
-.income-planner select { width: 100%; height: 36px; border: 1px solid #dbe4de; border-radius: 8px; background: white; padding: 0 8px; color: var(--ink); }
-.income-planner .planner-help { font-size: 12px; line-height: 1.65; color: var(--muted); margin: 10px 0; }
-.bonus-preview { font-size: 12px; line-height: 1.7; background: #eaf3ee; padding: 10px; border-radius: 8px; }
-.income-planner .option-grant { background: white; }
-.income-planner .option-batches { display: block; }
+/* 月收入摘要与单项编辑器 */
+.income-summary { font: 14px system-ui, "Microsoft YaHei", sans-serif; overflow-wrap: anywhere; color: var(--ink); }
+.income-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.income-summary h2, .income-summary h3 { margin: 0; }
+.income-summary h3 { font-size: 17px; }
+.income-summary section { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.income-summary p { color: var(--muted); line-height: 1.65; margin: 6px 0 0; font-size: 13px; }
+.income-summary > p { margin-top: 20px; font-size: 12px; }
+.income-summary button { flex: none; font: inherit; font-size: 13px; font-weight: 600; min-height: 38px; padding: 8px 14px; cursor: pointer; background: white; color: var(--green); border: 1px solid var(--line); border-radius: 10px; }
+.income-summary button:hover { background: var(--mint); }
+.income-summary .income-primary, .income-summary button[type=submit] { background: var(--green); border-color: var(--green); color: white; }
+.income-summary .income-primary:hover, .income-summary button[type=submit]:hover { background: #334394; }
+.income-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 24px; background: linear-gradient(110deg, #eef0ff, #f6f7fc); border-radius: 16px; margin: 22px 0 0; }
+.income-metrics dt { color: #535e84; font-size: 13px; }
+.income-metrics dd { margin: 6px 0 0; font-size: clamp(18px, 2.2vw, 27px); font-weight: 600; font-variant-numeric: tabular-nums; color: #293675; }
+.grant-summary { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.upcoming-income summary { color: var(--green); font-weight: 600; cursor: pointer; }
+.upcoming-income ul { list-style: none; padding: 0; margin: 14px 0 0; }
+.upcoming-income li { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; padding: 8px 0; font-size: 13px; }
+body:has(.income-planner[open]) { overflow: hidden; }
+.income-planner { width: min(530px, 94vw); max-width: none; max-height: none; border: none; padding: 0; border-radius: 18px; color: var(--ink); box-shadow: var(--shadow); }
+.income-planner::backdrop { background: #161a3a66; }
+.income-planner.grant-dialog { width: min(920px, 94vw); }
+.income-planner form { display: flex; flex-direction: column; max-height: 90dvh; }
+.income-planner h3 { padding: 22px 24px 0; font-size: 19px; }
+.income-planner .income-fields { min-width: 0; min-height: 0; margin: 0; border: 0; padding: 22px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.income-planner .income-actions { padding: 16px 24px; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--line); }
+.income-actions button.planner-remove { margin-right: auto; }
+.income-planner legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.income-planner .planner-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grant-dialog .planner-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); }
+.income-planner label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; min-width: 0; color: #545d7e; }
+.income-planner input, .income-planner select { font: inherit; font-size: 15px; min-width: 0; width: 100%; height: 42px; border: 1px solid #d6d9e9; border-radius: 8px; background: white; padding: 0 10px; color: var(--ink); }
+.income-planner :focus-visible { outline: 2px solid var(--green-2); outline-offset: 1px; }
+.income-planner .planner-help { font-size: 12px; margin: 12px 0 0; }
+.income-planner .bonus-preview { font-size: 13px; color: var(--green); background: var(--mint); padding: 10px; border-radius: 8px; margin-top: 16px; }
+.income-planner .option-grant { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 .income-planner .option-batch { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
-.option-batch label { flex: 1 1 140px; }
+.option-batch label { flex: 1 1 150px; }
 .batch-net { font-size: 12px; flex: 1 1 130px; padding-bottom: 8px; }
-.income-planner .planner-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.income-planner button[type=button] { width: auto; margin: 0; border: 1px solid #ccded2; background: #eef5f0; color: var(--green); border-radius: 8px; padding: 8px 10px; font-size: 12px; cursor: pointer; }
-.income-planner button.planner-remove { background: #fff5f2; color: #a74b38; border-color: #f0d5cc; }
+.income-planner .planner-actions { margin-top: 12px; }
+.income-planner button.planner-remove { color: #a74b38; border-color: #f0d5cc; }
+.income-planner button.planner-remove:hover { background: #fff5f2; }
 .income-planner button:disabled { opacity: .5; cursor: default; }
-.income-planner .schedule-generator { padding: 10px; background: #f6f8f6; border-radius: 8px; margin: 12px 0; }
-.income-planner summary { font-size: 12px; cursor: pointer; margin-bottom: 10px; }
-.schedule-generator .planner-grid { margin-bottom: 10px; }
-.income-planner .planner-error { color: #b04035; font-size: 12px; }
-.upcoming-income ul { list-style: none; padding: 0; margin: 0; }
-.upcoming-income li { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; border-top: 1px solid var(--line); padding: 8px 0; font-size: 12px; }
-@media (max-width: 500px) { .income-planner > .planner-grid, .income-planner .planner-grid { grid-template-columns: 1fr; } .income-planner fieldset { padding: 10px; } }
+.income-planner .schedule-generator { padding: 12px; background: var(--canvas); border-radius: 8px; margin: 12px 0; }
+.income-planner summary { font-size: 13px; color: var(--green); cursor: pointer; }
+.schedule-generator .planner-grid { margin: 14px 0; }
+.income-planner .planner-error { color: #b04035; width: 100%; font-size: 13px; }
+@media (max-width: 640px) {
+  .income-summary h2 { font-size: 19px; }
+  .income-summary button { font-size: 12px; padding: 8px 10px; min-height: 40px; }
+  .income-metrics { grid-template-columns: 1fr; padding: 16px; gap: 12px; }
+  .income-metrics div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+  .income-metrics dd { margin: 0; }
+  .income-planner .planner-grid { grid-template-columns: 1fr; }
+  .income-planner h3 { padding: 18px 16px 0; }
+  .income-planner .income-fields, .income-planner .income-actions { padding: 16px; }
+  .income-planner input, .income-planner select { font-size: 16px; }
+}
 
 /* 数据导出：复用现有弹窗风格，兼容手机和键盘操作。 */
 .export-form { display: grid; gap: 18px; }
@@ -430,7 +455,6 @@ footer b { color: #5b6961; }
 /* 独立页面共享卡片间距；收入页单独承载收入编辑器。 */
 .content > .forecast-card, .content > .assets-section, .content > div > .history-section { margin-top: 0; }
 .income-page { background: var(--paper); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 34px 36px; }
-.page-description { margin: 12px 0 20px; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .forecast-copy > .retirement-form, .forecast-copy > .control-block, .forecast-copy > .sync-row { grid-column: 1 / -1; }
 @media (min-width: 641px) and (max-width: 1000px) {
   .topbar { height: auto; min-height: 72px; flex-wrap: wrap; gap: 0; }

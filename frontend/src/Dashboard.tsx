@@ -2,6 +2,7 @@
 
 "use client";
 
+import { Accounts, AccountPicker } from "./AccountPanel";
 import { DataExport } from "./DataExport";
 import { IncomePlanner } from "./IncomePlanner";
 import type { IncomeSettings, IncomeInput } from "./income";
@@ -40,7 +41,7 @@ type MarketReturnMeta = {
   priceDate?: string;
 };
 // Asset 表示前端持仓数据及关联行情，金额以最小货币单位记录。
-type Asset = {
+export type Asset = {
   id: number;
   version: number;
   name: string;
@@ -209,6 +210,12 @@ export default function Dashboard() {
   const activeMarketDays = useRef(1095);
   const marketRequestGeneration = useRef(0);
   activeMarketDays.current = lookback * 365;
+  const [accountMode,setAccountMode]=useState(false);
+  const [initialAccount,setInitialAccount]=useState(0);
+  useEffect(/* 每个登录用户独立记住资产浏览方式。 */()=>{
+    setAccountMode(user!=null&&localStorage.getItem("assets-mode-"+user.id)==="accounts");
+    setInitialAccount(0);
+  },[user?.id]);
   const [modalOpen, setModalOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -492,7 +499,7 @@ export default function Dashboard() {
         method: "POST",
         headers: mutationHeaders(),
         body: JSON.stringify({
-          name: form.get("name"), category, code,
+          name: form.get("name"), category, code, account_id: Number(form.get("account_id")),
           amount: inputAmount, quantity, currency: inputCurrency, annualRate: rate, note: form.get("note"),
         }),
       });
@@ -647,7 +654,7 @@ export default function Dashboard() {
             <p className="eyebrow">{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Shanghai" })} · {activePage.label}</p>
             <h1>{user.displayName}，{activePage.title}</h1>
           </div>
-          <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => setModalOpen(true)}><span>＋</span> 记录资产</button>
+          <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>
         </div>
 
         <section className="summary-grid" id="overview" hidden={activeNav !== "#overview"} aria-label="资产总览">
@@ -687,7 +694,7 @@ export default function Dashboard() {
               {!missingExchangeRate && <div className={`allocation-list${allocationMode === "asset" ? " detailed" : ""}`}>
                 {allocationSegments.map(/* 渲染资产分布项的交互按钮，允许筛选类别或选择资产。 */ (item) => <button key={item.key} title={item.label} onClick={/* 更新资产类别筛选与选中的资产。 */ () => {
                   if (allocationMode === "category") {
-                    setActiveFilter(item.key as Category);
+                    setAccountMode(false);setActiveFilter(item.key as Category);
                     setAssetPage(0);
                     window.location.hash = "#assets";
                   }
@@ -738,13 +745,25 @@ export default function Dashboard() {
         </div>
 
         <section className="assets-section" id="assets" hidden={activeNav !== "#assets"} aria-label="我的资产">
-          <div className="section-heading"><div><span className="card-kicker">我的资产</span><h2>每一笔，都心中有数</h2></div><div className="section-actions"><span>{assets.length} 项资产</span><button className="primary-button compact" onClick={/* 更新新增资产弹窗的显示状态。 */ () => setModalOpen(true)}><span>＋</span> 记录资产</button></div></div>
+          <div className="section-heading"><h2>{accountMode ? "我的账户" : "我的资产"}</h2><div className="section-actions"><span>{assets.length} 项资产</span></div></div>
+          <div className="account-mode" aria-label="资产视图">
+            {["按类别","按账户"].map(/* 选择查看维度，复用同一账本。 */(text,i)=><button key={text} aria-pressed={accountMode===Boolean(i)} onClick={/* 只保存当前用户的浏览偏好。 */()=>{setAccountMode(Boolean(i));localStorage.setItem("assets-mode-"+user.id,i?"accounts":"categories")}}>{text}</button>)}
+          </div>
+          {accountMode ? activeNav==="#assets"&&<Accounts key={user.id} assetsKey={assets.map(/* 同步原表单的修改和归档。 */x=>x.id+"-"+x.version).join(",")+"-"+exchangeDate}
+            onAdd={/* 默认归入用户正在查看的账户。 */id=>{setInitialAccount(id);setModalOpen(true)}}
+            onEdit={/* 通过已有持仓表单编辑或归档资产。 */x=>setSelected(x)}
+            onUpdate={/* 更新总览和预测，并阻止旧预测覆盖新资产。 */book=>{
+              if(activeForecastUser.current!==user.id)return;
+              forecastGeneration.current++;
+              setAssets(book.assets);setForecastRevision(/* 触发最新账本预测。 */n=>n+1);void refreshHistory();
+            }}
+          /> : <>
           <div className="filter-row">
             <button className={activeFilter === "all" ? "active" : ""} onClick={/* 更新资产类别筛选与资产列表页码。 */ () => { setActiveFilter("all"); setAssetPage(0); }}>全部</button>
             {(Object.keys(categoryMeta) as Category[]).map(/* 为每个资产类别渲染筛选按钮。 */ (category) => <button className={activeFilter === category ? "active" : ""} key={category} onClick={/* 更新资产类别筛选与资产列表页码。 */ () => { setActiveFilter(category); setAssetPage(0); }}>{categoryMeta[category].name}</button>)}
           </div>
           <div className="asset-list">
-            {filtered.length === 0 && <div className="empty-assets"><span>＋</span><h3>{activeFilter === "all" ? "账本还是空的" : `还没有${categoryMeta[activeFilter as Category].name}资产`}</h3><p>从记录第一项资产开始，慢慢建立属于你的全资产视图。</p><button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => setModalOpen(true)}>记录第一项资产</button></div>}
+            {filtered.length === 0 && <div className="empty-assets"><span>＋</span><h3>{activeFilter === "all" ? "账本还是空的" : `还没有${categoryMeta[activeFilter as Category].name}资产`}</h3><p>从记录第一项资产开始，慢慢建立属于你的全资产视图。</p><button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}>记录第一项资产</button></div>}
             {pagedAssets.map(/* 渲染资产分布项的交互按钮，允许筛选类别或选择资产。 */ (asset) => {
               const meta = categoryMeta[asset.category];
               const cnyAmount = toCny(asset, exchangeRates);
@@ -766,6 +785,7 @@ export default function Dashboard() {
             <span>第 {currentAssetPage + 1} / {assetPageCount} 页</span>
             <button type="button" onClick={/* 更新资产列表页码。 */ () => setAssetPage(/* 限制翻页范围，计算上一页或下一页的有效页码。 */ (page) => Math.min(assetPageCount - 1, page + 1))} disabled={currentAssetPage >= assetPageCount - 1}>下一页</button>
           </div>}
+          </>}
         </section>
       </section>
 
@@ -775,7 +795,7 @@ export default function Dashboard() {
         <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <button className="modal-close" onClick={/* 更新新增资产弹窗的显示状态。 */ () => setModalOpen(false)} aria-label="关闭">×</button>
           <span className="card-kicker">新增记录</span><h2 id="modal-title">把一项资产放进账本</h2><p>股票按股数、基金按份数记录，市值会读取最新价格自动计算。</p>
-          <AssetForm onSubmit={addAsset} saving={saving} />
+          <AssetForm onSubmit={addAsset} saving={saving} initialAccount={initialAccount} />
         </section>
       </div>}
 
@@ -871,13 +891,14 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
 });
 
 // AssetForm 渲染新增资产的表单并处理类别关联字段。
-function AssetForm({ onSubmit, saving }: /* 定义资产表单的提交回调与保存状态。 */ { onSubmit: (event: FormEvent<HTMLFormElement>) => void; saving: boolean }) {
+function AssetForm({ onSubmit, saving, initialAccount }: /* 定义资产表单的提交回调与保存状态。 */ { onSubmit: (event: FormEvent<HTMLFormElement>) => void; saving: boolean; initialAccount: number }) {
   const [category, setCategory] = useState<Category>("stock");
   const [currency, setCurrency] = useState<Currency>("CNY");
   const needsCode = ["stock", "fund", "money"].includes(category);
   const quantityAsset = category === "stock" || category === "fund";
   const needsRate = ["deposit", "housing"].includes(category);
   return <form className="asset-form" onSubmit={onSubmit}>
+    <AccountPicker initial={initialAccount} />
     <label><span>资产类型</span><select name="category" value={category} onChange={/* 更新新增资产类别。 */ (event) => setCategory(event.target.value as Category)}>{(Object.keys(categoryMeta) as Category[]).map(/* 为币种或资产类别渲染下拉选项。 */ (key) => <option value={key} key={key}>{categoryMeta[key].name}</option>)}</select></label>
     <label><span>资产名称</span><input required name="name" placeholder={category === "fixed" ? "例如：自住房产" : "例如：沪深300指数基金"} /></label>
     {needsCode && <label><span>{category === "stock" ? "股票代码" : "基金代码"}</span><input required name="code" inputMode="text" autoCapitalize="characters" placeholder="例如 510300、QQQ、VOO" maxLength={16} onChange={/* 更新资产币种。 */ (event) => {

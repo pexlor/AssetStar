@@ -166,6 +166,7 @@ func validateMySQLBackupIndexes(ctx context.Context, db *sql.DB, table backupTab
 	return nil
 }
 
+// validateMySQLBackupForeignKeys 检查应用表的用户级联约束。
 func validateMySQLBackupForeignKeys(ctx context.Context, db *sql.DB, table backupTable) error {
 	rows, err := db.QueryContext(ctx, `SELECT k.COLUMN_NAME,k.REFERENCED_TABLE_SCHEMA=DATABASE(),k.REFERENCED_TABLE_NAME,k.REFERENCED_COLUMN_NAME,r.DELETE_RULE,r.UPDATE_RULE
 FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.TABLE_NAME=k.TABLE_NAME AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME
@@ -194,7 +195,7 @@ WHERE k.TABLE_SCHEMA=DATABASE() AND k.TABLE_NAME=? AND k.REFERENCED_TABLE_NAME I
 	}
 	want := 0
 	switch table.name {
-	case "sessions", "api_tokens", "mutation_requests", "operation_logs", "assets", "retirement_goal_items":
+	case "sessions", "api_tokens", "mutation_requests", "operation_logs", "assets", "retirement_goal_items", "accounts", "asset_account_links", "asset_observations", "change_sets", "account_daily_balances":
 		want = 1
 	}
 	if count != want {

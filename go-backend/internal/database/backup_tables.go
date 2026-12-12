@@ -28,6 +28,11 @@ var backupTables = []backupTable{
 	{"market_return_cache", fields("category,code,lookback_days,calculation_date,input_version,payload,calculated_at"), fields("category,code,lookback_days,calculation_date")},
 	{"asset_daily_snapshots", fields("user_id,asset_id,snapshot_date,amount,quantity,currency,annual_rate,price_date,source,fetched_at"), fields("user_id,asset_id,snapshot_date")},
 	{"market_refresh_runs", fields("run_date,slot,job_state,started_at,finished_at,success_count,failure_count,last_error"), fields("run_date,slot")},
+	{"accounts", fields("id,user_id,name,kind,institution,version,archived_at,created_at"), fields("id")},
+	{"asset_account_links", fields("id,user_id,asset_id,account_id,created_at,ended_at"), fields("id")},
+	{"asset_observations", fields("id,user_id,asset_id,source,amount,currency,quantity,created_at"), fields("id")},
+	{"change_sets", fields("id,user_id,kind,payload,undo_of,created_at"), fields("id")},
+	{"account_daily_balances", fields("user_id,snapshot_date,account_id,currency,amount,total_cny,rate_date"), fields("user_id,snapshot_date,account_id,currency")},
 }
 
 func fields(s string) []string   { return strings.Split(s, ",") }

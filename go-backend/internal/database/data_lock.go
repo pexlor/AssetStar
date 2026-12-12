@@ -1,3 +1,5 @@
+//go:build !windows
+
 package database
 
 import (
@@ -7,6 +9,7 @@ import (
 	"syscall"
 )
 
+// AcquireDataLock 独占数据目录，避免服务与维护进程同时写入。
 // AcquireDataLock prevents two servers or a maintenance command from owning one
 // SQLite directory at once. Keep the lock file in place to preserve its inode.
 func AcquireDataLock(dataDir string) (*os.File, error) {

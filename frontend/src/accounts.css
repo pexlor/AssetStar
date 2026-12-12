@@ -1,0 +1,337 @@
+.ab {
+  font-size: 14px;
+  padding: 20px 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ab fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ab button,
+.ab select,
+.ab input:not([type="checkbox"]) {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.ab button {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+}
+.ab button:hover:not(:disabled),
+.ab button[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.ab button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.ab :focus-visible {
+  outline: 2px solid var(--green-2);
+  outline-offset: -2px;
+}
+.ab .ab-primary,
+.ab .ab-primary:hover:not(:disabled) {
+  background: var(--green);
+  color: white;
+}
+.ab-tools,
+.ab-line,
+.ab-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ab-hero {
+  justify-content: space-between;
+  color: white;
+  padding: 24px 28px;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 85% 135%, #8491eb77, transparent 58%),
+    linear-gradient(115deg, #283573, #4556ad 81%, #596bc2);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ab-hero:after {
+  content: "";
+  width: 55%;
+  height: 150%;
+  position: absolute;
+  top: -28%;
+  left: 36%;
+  border: 1px solid #ffffff30;
+  border-radius: 50%;
+  transform: rotate(-27deg);
+  box-shadow:
+    0 0 0 24px #ffffff09,
+    0 0 0 54px #ffffff06;
+  z-index: -1;
+}
+.ab-hero strong {
+  display: block;
+  font-size: clamp(23px, 4vw, 34px);
+  letter-spacing: -0.6px;
+  margin-top: 6px;
+}
+.ab-hero span,
+.ab-hero small {
+  color: #e1e6ff;
+}
+.ab-hero button,
+.ab-hero button:hover:not(:disabled) {
+  color: white;
+  background: #26367880;
+  border-color: #ffffff36;
+  padding: 12px 18px;
+}
+.ab-tabs {
+  margin: 16px 0;
+}
+.ab-tabs button {
+  border-color: transparent;
+  color: var(--muted);
+}
+.ab-tabs button[aria-pressed="true"] {
+  color: var(--green);
+}
+.ab-tabs .ab-new {
+  margin-left: auto;
+  color: var(--green);
+  border-color: var(--line);
+}
+.ab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 18px;
+  align-items: start;
+}
+.ab-box {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  overflow: hidden;
+}
+.ab-line,
+.ab .ab-choice {
+  justify-content: space-between;
+  text-align: left;
+  padding: 16px 18px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  color: var(--ink);
+  font-size: 14px;
+  border-radius: 0;
+}
+.ab-line:last-child,
+.ab .ab-choice:last-child {
+  border-bottom: none;
+}
+.ab .ab-choice[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--green);
+  border-bottom-color: var(--line);
+}
+.ab small,
+.ab-detail,
+.ab p {
+  display: block;
+  color: #636b86;
+  font-size: 12px;
+  line-height: 1.7;
+  font-weight: 400;
+  margin-top: 5px;
+}
+.ab p {
+  padding: 12px 18px;
+  margin: 0;
+}
+.ab .ab-review {
+  padding: 22px;
+  display: grid;
+  gap: 16px;
+}
+.ab-review h3,
+.ab-review p {
+  padding: 0;
+  margin: 0;
+}
+.ab-review label,
+.ab-fields {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ab-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 18px;
+}
+.ab-review input:not([type="checkbox"]) {
+  cursor: text;
+}
+.ab input[type="checkbox"] {
+  accent-color: var(--green);
+  vertical-align: middle;
+  margin: 0 7px 2px 0;
+  width: 16px;
+  height: 16px;
+}
+.ab .ab-move {
+  background: var(--canvas);
+  padding: 12px 18px;
+  font-size: 13px;
+}
+.ab-value {
+  text-align: right;
+  margin-left: auto;
+}
+.ab-value .ab-tools {
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.ab-value button {
+  padding: 4px 9px;
+  min-height: 30px;
+}
+.ab [role="alert"] {
+  padding: 12px;
+  color: #913124;
+}
+.ab [role="status"] {
+  color: var(--green);
+}
+.account-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--canvas);
+  border-radius: 11px;
+  width: fit-content;
+  padding: 4px;
+  margin-top: 20px;
+}
+.account-mode button {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 18px;
+  border-radius: 8px;
+}
+.account-mode button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--green);
+  box-shadow: 0 2px 6px #2f358017;
+}
+@media (max-width: 860px) {
+  .ab-grid {
+    grid-template-columns: 1fr;
+  }
+  .ab-hero {
+    padding: 20px;
+  }
+  .ab .ab-choice,
+  .ab-line,
+  .ab .ab-review {
+    padding: 14px;
+  }
+  .ab-tools {
+    gap: 6px;
+  }
+  .ab-tabs button {
+    padding: 7px 9px;
+  }
+  .ab-hero button {
+    padding: 10px 12px;
+  }
+  .ab .ab-move {
+    padding: 10px;
+  }
+  .ab .ab-new {
+    margin-left: 0;
+  }
+  .ab button,
+  .ab-value button,
+  .ab select {
+    min-height: 40px;
+  }
+  .ab-fields {
+    grid-template-columns: 1fr;
+  }
+  .ab input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+}
+.ab .ab-back {
+  display: none;
+}
+.ab-delta {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: var(--canvas);
+  border-radius: 12px;
+  max-width: 480px;
+}
+.ab-delta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+  font-size: 14px;
+}
+.ab-delta div:last-child {
+  font-weight: 600;
+  color: var(--ink);
+}
+.ab-delta div + div:last-child {
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  padding-top: 10px;
+}
+.ab [hidden] {
+  display: none !important;
+}
+.ab,
+.account-mode {
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+}
+@media (max-width: 860px) {
+  .ab-grid:not(.ab-focused) > .ab-box:last-child,
+  .ab-focused > .ab-box:first-child {
+    display: none;
+  }
+  .ab .ab-back {
+    display: block;
+    margin: 10px 12px 0;
+  }
+  .ab .ab-tabs {
+    gap: 4px;
+  }
+  .ab .ab-tabs button {
+    padding: 6px 7px;
+  }
+  .ab .ab-asset {
+    flex: 1;
+    min-width: 115px;
+  }
+  .ab .ab-asset small {
+    font-size: 11px;
+  }
+}

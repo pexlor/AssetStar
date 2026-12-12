@@ -52,60 +52,18 @@ func (s *Ledger) Snapshot(userID int64, trigger string) (bool, error) {
 // cannot outlive a rolled-back asset change.
 // SnapshotTx 在业务变更事务中记录当天资产快照，使资产写入和快照一起提交或回滚。
 func SnapshotTx(tx *sql.Tx, userID int64, trigger string) (bool, error) {
-	rows, err := tx.Query("SELECT amount,currency FROM assets WHERE user_id=? AND archived_at IS NULL", userID)
+	book, err := ReadAccounts(tx, userID)
 	if err != nil {
 		return false, err
 	}
-	rates := map[string]float64{"CNY": 1}
-	rateDate := ""
-	r, err := tx.Query("SELECT currency,cny_rate,rate_date FROM exchange_rates")
-	if err != nil {
-		rows.Close()
+	date := accountToday()
+	if err = snapshotAccounts(tx, userID, book, date); err != nil {
 		return false, err
 	}
-	for r.Next() {
-		var c, d string
-		var rate float64
-		if err := r.Scan(&c, &rate, &d); err != nil {
-			r.Close()
-			rows.Close()
-			return false, err
-		}
-		rates[c] = rate
-		if d > rateDate {
-			rateDate = d
-		}
+	if !book.Complete {
+		return false, nil
 	}
-	r.Close()
-	var total int64
-	for rows.Next() {
-		var amount int64
-		var currency string
-		if err := rows.Scan(&amount, &currency); err != nil {
-			rows.Close()
-			return false, err
-		}
-		rate, ok := rates[currency]
-		if !ok || rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
-			rows.Close()
-			return false, nil
-		}
-		converted := math.Round(float64(amount) * rate)
-		if converted < 0 || converted >= float64(math.MaxInt64) || math.IsNaN(converted) || math.IsInf(converted, 0) {
-			rows.Close()
-			return false, invalid("资产汇总超出可表示范围")
-		}
-		n := int64(converted)
-		if total > math.MaxInt64-n {
-			rows.Close()
-			return false, invalid("资产汇总超出可表示范围")
-		}
-		total += n
-	}
-	if err := rows.Close(); err != nil {
-		return false, err
-	}
-	date := time.Now().In(time.FixedZone("CST", 8*3600)).Format("2006-01-02")
+	total, rateDate := book.Total, book.RateDate
 	if _, err = tx.Exec(`INSERT INTO asset_history(user_id,snapshot_date,total_cny,trigger,rate_date,created_at,updated_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
 ON CONFLICT(user_id,snapshot_date) DO UPDATE SET total_cny=excluded.total_cny,trigger=excluded.trigger,rate_date=excluded.rate_date,updated_at=CURRENT_TIMESTAMP`, userID, date, total, trigger, rateDate); err != nil {
 		return false, err

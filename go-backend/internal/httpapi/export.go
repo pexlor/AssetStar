@@ -38,7 +38,7 @@ func parseExportOptions(q url.Values) (exportOptions, error) {
 	seen := map[string]bool{}
 	for _, name := range strings.Split(q.Get("datasets"), ",") {
 		switch name {
-		case "assets", "prices", "returns", "snapshots", "rates":
+		case "assets", "accounts", "prices", "returns", "snapshots", "rates":
 		default:
 			return o, fmt.Errorf("请选择有效的导出数据")
 		}
@@ -193,6 +193,9 @@ func exportCSV(ctx context.Context, tx *sql.Tx, userID int64, assets []service.A
 	case "assets":
 		headers = []string{"资产编号", "资产名称", "类别", "证券代码", "金额(原币种主单位)", "持有数量", "币种", "年化假设(%)", "备注", "创建时间", "归档时间"}
 		queries = append(queries, exportQuery{`SELECT id,name,category,code,amount,quantity,currency,annual_rate,note,created_at,archived_at FROM assets WHERE ` + filter + ` ORDER BY id`, args})
+	case "accounts":
+		headers = []string{"资产编号", "资产名称", "账户编号", "账户名称", "账户类型", "机构"}
+		queries = append(queries, exportQuery{`SELECT a.id,a.name,b.id,b.name,b.kind,b.institution FROM (SELECT * FROM assets WHERE ` + filter + `) a LEFT JOIN asset_account_links l ON l.user_id=a.user_id AND l.asset_id=a.id AND l.ended_at='' LEFT JOIN accounts b ON b.user_id=a.user_id AND b.id=l.account_id ORDER BY a.id`, args})
 	case "snapshots":
 		headers = []string{"资产编号", "资产名称", "日期", "金额(原币种主单位)", "持有数量", "币种", "年化(%)", "行情日期", "来源", "获取时间"}
 		queries = append(queries, exportQuery{`SELECT s.asset_id,a.name,s.snapshot_date,s.amount,s.quantity,s.currency,s.annual_rate,s.price_date,s.source,s.fetched_at FROM asset_daily_snapshots s JOIN assets a ON a.id=s.asset_id AND a.user_id=s.user_id WHERE s.user_id=? AND a.id IN (SELECT id FROM assets WHERE ` + filter + `)`, append([]any{userID}, args...)})

@@ -70,6 +70,9 @@ func (a *app) assets(w http.ResponseWriter, r *http.Request) {
 		}
 		a.mutate(w, r, o /* 在事务中创建资产并记录当天快照，返回新增结果或预览。 */, func(tx *sql.Tx) (service.MutationResult, error) {
 			after, err := service.CreateAsset(tx, u.ID, x)
+			if err == nil {
+				err = service.RecordAssetEdit(tx, "asset_create", asset{}, after, x.AccountID)
+			}
 			if err != nil {
 				return service.MutationResult{}, err
 			}
@@ -100,6 +103,9 @@ func (a *app) assets(w http.ResponseWriter, r *http.Request) {
 				return service.MutationResult{}, err
 			}
 			after, err := service.PatchAsset(tx, u.ID, before, x)
+			if err == nil {
+				err = service.RecordAssetEdit(tx, "asset_edit", before, after, 0)
+			}
 			if err != nil {
 				return service.MutationResult{}, err
 			}
@@ -147,6 +153,9 @@ func (a *app) archiveAsset(w http.ResponseWriter, r *http.Request) {
 			return service.MutationResult{}, err
 		}
 		after, err := service.ArchiveAsset(tx, u.ID, x.ID)
+		if err == nil {
+			err = service.RecordAssetEdit(tx, "asset_archive", before, after, 0)
+		}
 		if err != nil {
 			return service.MutationResult{}, err
 		}

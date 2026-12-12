@@ -127,6 +127,7 @@ func validAsset(a Asset) error {
 
 // AssetCreate 承载新增资产输入，金额以主货币单位传入，可选数值通过指针表示。
 type AssetCreate struct {
+	AccountID                            int64 `json:"account_id"`
 	Name, Category, Code, Currency, Note string
 	Amount, AnnualRate                   float64
 	Quantity                             *float64

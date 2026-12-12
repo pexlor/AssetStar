@@ -1,5 +1,5 @@
 // ExportDataset 列出服务端支持的可选导出数据类别。
-export type ExportDataset = 'assets' | 'prices' | 'returns' | 'snapshots' | 'rates';
+export type ExportDataset = 'assets' | 'accounts' | 'prices' | 'returns' | 'snapshots' | 'rates';
 // ExportSelection 描述用户的导出范围；assetIds 未指定表示全部当前资产。
 export type ExportSelection = {
   datasets: ExportDataset[];

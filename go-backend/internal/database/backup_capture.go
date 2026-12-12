@@ -39,7 +39,7 @@ func ReinitializeBackup(ctx context.Context, db *sql.DB) (string, error) {
 	return initializeCapture(ctx, db, true)
 }
 
-// initializeCapture 安装备份变更捕获及初始种子，已有源只加装缺失缓存表且保留检查点。
+// initializeCapture 安装备份变更捕获及初始种子，已有源只加装缺失的缓存与账户附表并保留检查点。
 func initializeCapture(ctx context.Context, db *sql.DB, reset bool) (string, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -58,7 +58,7 @@ func initializeCapture(ctx context.Context, db *sql.DB, reset bool) (string, err
 		// An existing source keeps its identity and checkpoint while additive
 		// application tables acquire capture and an initial row seed.
 		for _, table := range backupTables {
-			if !isMarketCacheTable(table.name) {
+			if !isMarketCacheTable(table.name) && !isAccountTable(table.name) {
 				continue
 			}
 			var triggers int

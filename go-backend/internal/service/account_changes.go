@@ -52,6 +52,7 @@ func CompareAccounts(before, after AccountBook) *AccountImpact {
 
 // ChangeSet 同一事务的变更前后镜像按下标配对，作为预览、审计及反向操作依据。
 type ChangeSet struct {
+	Receipt *Receipt       `json:"receipt,omitempty"`
 	Impact  *AccountImpact `json:"impact,omitempty"`
 	ID      int64          `json:"id"`
 	Kind    string         `json:"kind"`
@@ -307,6 +308,9 @@ func ApplyChanges(tx *sql.Tx, uid int64, r ChangeRequest) (ChangeSet, error) {
 
 // finishChange 仅影响归属时更新账户快照，不覆盖已有总资产历史。
 func finishChange(tx *sql.Tx, uid int64, c ChangeSet) (ChangeSet, error) {
+	if c.Kind == "receipt" && len(c.After) == 0 {
+		return saveChange(tx, uid, c)
+	}
 	switch c.Kind {
 	case "assign":
 		b, err := ReadAccounts(tx, uid)
@@ -316,7 +320,7 @@ func finishChange(tx *sql.Tx, uid int64, c ChangeSet) (ChangeSet, error) {
 		if err = snapshotAccounts(tx, uid, b, accountToday()); err != nil {
 			return c, err
 		}
-	case "balance", "asset_create", "asset_edit", "asset_archive":
+	case "receipt", "balance", "asset_create", "asset_edit", "asset_archive":
 		if _, err := SnapshotTx(tx, uid, "asset_change"); err != nil {
 			return c, err
 		}
@@ -336,6 +340,7 @@ func UndoLatest(tx *sql.Tx, uid, id int64) (ChangeSet, error) {
 	}
 	prev := history[0]
 	c.Kind = prev.Kind
+	c.Receipt = prev.Receipt
 	c.UndoOf = id
 	if prev.Account != nil {
 		current, e := getAccount(tx, uid, prev.Account.ID)
@@ -374,7 +379,7 @@ func UndoLatest(tx *sql.Tx, uid, id int64) (ChangeSet, error) {
 			switch prev.Kind {
 			case "assign":
 				e = bindAsset(tx, uid, x.ID, old.AccountID)
-			case "balance", "asset_edit", "asset_archive":
+			case "receipt", "balance", "asset_edit", "asset_archive":
 				_, e = tx.Exec("UPDATE assets SET name=?,note=?,amount=?,quantity=?,currency=?,annual_rate=?,archived_at=NULL WHERE user_id=? AND id=?", old.Name, old.Note, old.Amount, old.Quantity, old.Currency, old.AnnualRate, uid, x.ID)
 			}
 			if e == nil && old.Observation.ID != x.Observation.ID {

@@ -158,3 +158,25 @@ func (a *app) deleteSalaryDay(w http.ResponseWriter, r *http.Request, u *user) {
 		return mutationJSON(200, map[string]any{"date": x.Date, "deleted": true, "dryRun": o.DryRun})
 	})
 }
+
+// confirmReceipt 复用幂等事务提交工资单到账与可选的资产入账。
+func (a *app) confirmReceipt(w http.ResponseWriter, r *http.Request) {
+	u := a.need(w, r)
+	if u == nil {
+		return
+	}
+	var x service.ReceiptInput
+	o, err := mutationInput(r, u, &x)
+	if err != nil {
+		writeAPIError(w, err)
+		return
+	}
+	a.mutate(w, r, o, func(tx *sql.Tx) (service.MutationResult, error) {
+		// 失败或预览时由事务层整体回滚。
+		c, err := service.ConfirmReceipt(tx, u.ID, x)
+		if err != nil {
+			return service.MutationResult{}, err
+		}
+		return mutationJSON(200, c)
+	})
+}

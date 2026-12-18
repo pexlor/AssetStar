@@ -3,6 +3,7 @@
 package service
 
 import (
+	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -23,6 +24,7 @@ type BonusSettings struct {
 
 // OptionBatch 描述一批期权的归属日期、数量和变现方式。
 type OptionBatch struct {
+	ID       string  `json:"id,omitempty"`
 	VestDate string  `json:"vestDate"`
 	Quantity float64 `json:"quantity"`
 	CashMode string  `json:"cashMode"`
@@ -42,6 +44,7 @@ type OptionGrant struct {
 
 // Cashflow 表示指定日期到账的收入，金额以最小货币单位记录。
 type Cashflow struct {
+	Key         string  `json:"key,omitempty"`
 	Date        string  `json:"date"`
 	Amount      int64   `json:"amount"`
 	Currency    string  `json:"currency"`
@@ -53,6 +56,8 @@ type Cashflow struct {
 
 // compensationSettings 封装以 JSON 形式持久化的奖金和期权计划。
 type compensationSettings struct {
+	Rates         []PayRate      `json:"rates,omitempty"`
+	Bonuses       []YearBonus    `json:"bonuses,omitempty"`
 	BonusSettings *BonusSettings `json:"bonusSettings"`
 	Options       []OptionGrant  `json:"options"`
 }
@@ -113,6 +118,8 @@ func ValidateCompensation(b *BonusSettings, grants []OptionGrant) error {
 func CompensationEvents(i Income, start, end time.Time) []Cashflow {
 	events := []Cashflow{}
 	startKey, endKey := start.Format("2006-01-02"), end.Format("2006-01-02")
+	custom, skip := bonusEvents(i, startKey, endKey)
+	events = append(events, custom...)
 	if i.AnnualBonus > 0 {
 		if b := i.BonusSettings; b != nil {
 			work, _ := time.Parse("2006-01-02", b.WorkStartDate)
@@ -124,6 +131,9 @@ func CompensationEvents(i Income, start, end time.Time) []Cashflow {
 					continue
 				}
 				earningYear := year - b.YearOffset
+				if skip[earningYear] {
+					continue
+				}
 				a := time.Date(earningYear, 1, 1, 0, 0, 0, 0, time.UTC)
 				z := a.AddDate(1, 0, 0)
 				from := a
@@ -133,7 +143,7 @@ func CompensationEvents(i Income, start, end time.Time) []Cashflow {
 				ratio := math.Max(0, z.Sub(from).Hours()/z.Sub(a).Hours())
 				amount := int64(math.Round(float64(i.AnnualBonus) * ratio * 0.9))
 				if amount > 0 {
-					events = append(events, Cashflow{Date: key, Amount: amount, Currency: "CNY", Kind: "bonus", Name: "年终奖", WorkRatio: ratio, EarningYear: earningYear})
+					events = append(events, Cashflow{Key: fmt.Sprintf("bonus:%d:1", earningYear), Date: key, Amount: amount, Currency: "CNY", Kind: "bonus", Name: "年终奖", WorkRatio: ratio, EarningYear: earningYear})
 				}
 			}
 
@@ -153,7 +163,7 @@ func CompensationEvents(i Income, start, end time.Time) []Cashflow {
 			}
 			amount := int64(math.Round(b.Quantity * math.Max(0, g.MarketPrice-g.StrikePrice) * 100 * (1 - g.TaxRate/100)))
 			if amount > 0 {
-				events = append(events, Cashflow{Date: key, Amount: amount, Currency: g.Currency, Kind: "option", Name: g.Name})
+				events = append(events, Cashflow{Key: "option:" + b.ID, Date: key, Amount: amount, Currency: g.Currency, Kind: "option", Name: g.Name})
 			}
 		}
 	}

@@ -155,7 +155,7 @@ const navigationPages = [
 
 // readNavigationPage 将有效页面地址映射为独立视图，首页及未知地址返回总览。
 function readNavigationPage() {
-  if (window.location.hash === "#salary" || window.location.hash === "#income-settings") {
+  if (window.location.hash === "#payslips" || window.location.hash === "#salary" || window.location.hash === "#income-settings") {
     return { hash: window.location.hash, label: "收入", title: "管理你的收入" };
   }
   return navigationPages.find(/* 按当前地址匹配导航页面。 */ page => page.hash === window.location.hash) ?? navigationPages[0];
@@ -165,7 +165,7 @@ function readNavigationPage() {
 export default function Dashboard() {
   const [activePage, setActivePage] = useState(readNavigationPage);
   const activeNav = activePage.hash;
-  const inIncome = activeNav === "#salary" || activeNav === "#income" || activeNav === "#income-settings";
+  const inIncome = activeNav === "#payslips" || activeNav === "#salary" || activeNav === "#income" || activeNav === "#income-settings";
   useEffect(/* 同步独立页面地址，支持直接打开、刷新及浏览器前进和后退。 */ () => {
     // syncNavigation 按当前地址切换唯一可见页面。
     function syncNavigation() {
@@ -600,12 +600,14 @@ export default function Dashboard() {
 
         {inIncome && <section className="salary-page" aria-label="收入">
           <div className="income-tabs" aria-label="收入视图">
-            {[["#income","收入概览"],["#salary","薪资日历"],["#income-settings","收入设置"]].map(
+            {[["#income","收入概览"],["#salary","薪资日历"],["#payslips","工资单"],["#income-settings","收入设置"]].map(
               /* 保留旧日历地址及浏览器前进后退。 */ ([hash,label]) =>
                 <a key={hash} href={hash} aria-current={activeNav === hash ? "page" : undefined}>{label}</a>
             )}
           </div>
-          <SalaryCalendarPage key={user.id} tab={activeNav} onUnauthorized={/* 会话过期时退出。 */ () => setUser(null)} />
+          <SalaryCalendarPage key={user.id} tab={activeNav} onBook={/* 到账后同步资产及历史。 */ book=>{
+            if(activeUserId.current===user.id){setAssets(book.assets);void refreshHistory()}
+          }} onUnauthorized={/* 会话过期时退出。 */ () => setUser(null)} />
         </section>}
 
         {activeNav === "#market" && <MarketCenter key={user.id} />}

@@ -3,9 +3,12 @@
 package service
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -21,6 +24,7 @@ func ReadIncome(q Queryer, userID int64) (Income, error) {
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return i, err
 		}
+		i.BaseSalary = i.MonthlySalary
 		i.Options = []OptionGrant{}
 		i.Cashflows = []Cashflow{}
 		i.ForecastAsOf = time.Now().In(planningZone).Format("2006-01-02")
@@ -35,6 +39,17 @@ func ReadIncome(q Queryer, userID int64) (Income, error) {
 	}
 	i.BonusSettings = c.BonusSettings
 	i.Options = c.Options
+	i.BaseSalary = i.MonthlySalary
+	i.Rates, i.Bonuses = c.Rates, c.Bonuses
+	i.MonthlySalary = rateAt(i.BaseSalary, i.Rates, accountToday()[:7])
+	// 旧期权在首次保存时固化原批次标识，列表重排后仍能识别同一笔。
+	for g, grant := range i.Options {
+		for n, b := range grant.Batches {
+			if b.ID == "" {
+				grant.Batches[n].ID = fmt.Sprintf("legacy-%d-%d", g, n)
+			}
+		}
+	}
 	if i.Options == nil {
 		i.Options = []OptionGrant{}
 	}
@@ -46,6 +61,9 @@ func ReadIncome(q Queryer, userID int64) (Income, error) {
 
 // IncomePatch 承载收入计划部分更新字段和版本，指针表示字段是否由请求提供。
 type IncomePatch struct {
+	Rates                                      *[]PayRate
+	Bonuses                                    *[]YearBonus
+	BaseSalary                                 *int64
 	BonusSettings                              *BonusSettings
 	Options                                    *[]OptionGrant
 	Version                                    *int64
@@ -65,13 +83,51 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 	if x.BonusSettings != nil && !x.BonusSettings.CustomStart && settings.StartDate != nil {
 		x.BonusSettings.WorkStartDate = *settings.StartDate
 	}
-	if x.MonthlySalary == nil && x.MonthlySavings == nil && x.AnnualBonus == nil && x.BonusSettings == nil && x.Options == nil {
+	if x.Rates == nil && x.Bonuses == nil && x.BaseSalary == nil && x.MonthlySalary == nil && x.MonthlySavings == nil && x.AnnualBonus == nil && x.BonusSettings == nil && x.Options == nil {
 		return after, invalid("至少提供一个收入字段")
+	}
+	if x.MonthlySalary != nil {
+		if x.Rates != nil || x.BaseSalary != nil {
+			return before, invalid("请分别修改调薪记录与本月工资")
+		}
+		amount, e := Money(*x.MonthlySalary, true)
+		if e != nil {
+			return before, e
+		}
+		after.setMonthlySalary(amount, false)
+	}
+	if x.BaseSalary != nil {
+		after.BaseSalary = *x.BaseSalary
+	}
+	if x.Rates != nil {
+		after.Rates = *x.Rates
+	}
+	if x.Bonuses != nil {
+		after.Bonuses = *x.Bonuses
+		// 防止旧页面重排已确认的分期，造成重复入账。
+		receipts, e := ReadReceipts(tx, userID)
+		if e != nil {
+			return before, e
+		}
+		plans := func(list []YearBonus) map[int]YearBonus {
+			m := map[int]YearBonus{}
+			for _, b := range list {
+				m[b.Year] = b
+			}
+			return m
+		}
+		old, next := plans(before.Bonuses), plans(after.Bonuses)
+		for _, r := range receipts {
+			y := r.Slip.EarningYear
+			if r.Slip.Kind == "bonus" && !reflect.DeepEqual(old[y], next[y]) {
+				return before, accountConflict("该年度已有到账记录，请刷新后核对分期计划")
+			}
+		}
 	}
 	fields := [] /* 关联输入金额指针和待写入的整数金额字段。 */ struct {
 		src *float64
 		dst *int64
-	}{{x.MonthlySalary, &after.MonthlySalary}, {x.MonthlySavings, &after.MonthlySavings}, {x.AnnualBonus, &after.AnnualBonus}}
+	}{{x.MonthlySavings, &after.MonthlySavings}, {x.AnnualBonus, &after.AnnualBonus}}
 	for _, f := range fields {
 		if f.src == nil {
 			continue
@@ -87,6 +143,19 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 	}
 	if x.Options != nil {
 		after.Options = *x.Options
+		seen := map[string]bool{}
+		for _, g := range after.Options {
+			for n, b := range g.Batches {
+				if b.ID == "" {
+					b.ID = rand.Text()
+					g.Batches[n].ID = b.ID
+				}
+				if len(b.ID) > 80 || seen[b.ID] {
+					return before, invalid("期权批次编号无效或重复")
+				}
+				seen[b.ID] = true
+			}
+		}
 	}
 	if after.AnnualBonus > 0 && after.BonusSettings == nil {
 		return after, invalid("年终奖金额大于零时必须提供领取日期与入职日期")
@@ -102,7 +171,7 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 			return before, err
 		}
 	}
-	if x.MonthlySalary != nil && settings.Version > 0 {
+	if (x.MonthlySalary != nil || x.Rates != nil || x.BaseSalary != nil) && settings.Version > 0 {
 		if _, err = tx.Exec(`UPDATE salary_settings SET settings=json_remove(settings,'$.monthly_salary'),updated_at=CURRENT_TIMESTAMP WHERE user_id=?`, userID); err != nil {
 			return before, err
 		}
@@ -112,11 +181,14 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 
 // storeIncome 在当前事务中写入收入，保留其他收入项及其金额精度。
 func storeIncome(tx *sql.Tx, userID int64, after Income) (Income, error) {
-	raw, err := json.Marshal(compensationSettings{after.BonusSettings, after.Options})
+	if err := validatePayPlan(after); err != nil {
+		return after, err
+	}
+	raw, err := json.Marshal(compensationSettings{BonusSettings: after.BonusSettings, Options: after.Options, Rates: after.Rates, Bonuses: after.Bonuses})
 	if err != nil {
 		return after, err
 	}
-	_, err = tx.Exec(`INSERT INTO income_settings(user_id,monthly_salary,monthly_savings,annual_bonus,compensation) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET monthly_salary=excluded.monthly_salary,monthly_savings=excluded.monthly_savings,annual_bonus=excluded.annual_bonus,compensation=excluded.compensation,updated_at=CURRENT_TIMESTAMP`, userID, after.MonthlySalary, after.MonthlySavings, after.AnnualBonus, string(raw))
+	_, err = tx.Exec(`INSERT INTO income_settings(user_id,monthly_salary,monthly_savings,annual_bonus,compensation) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET monthly_salary=excluded.monthly_salary,monthly_savings=excluded.monthly_savings,annual_bonus=excluded.annual_bonus,compensation=excluded.compensation,updated_at=CURRENT_TIMESTAMP`, userID, after.BaseSalary, after.MonthlySavings, after.AnnualBonus, string(raw))
 	if err != nil {
 		return after, err
 	}

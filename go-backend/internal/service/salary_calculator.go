@@ -17,6 +17,8 @@ const (
 
 // salaryCalculator 持有一次薪资计算所需的配置、出勤记录、节假日表和入职日期。
 type salaryCalculator struct {
+	base      int64
+	rates     []PayRate
 	settings  SalarySettingsData
 	records   map[string]SalaryDayRecord
 	holidays  salaryHolidayTable
@@ -234,7 +236,7 @@ func (c *salaryCalculator) baseDailyRate(date time.Time) float64 {
 	if days <= 0 {
 		return 0
 	}
-	return float64(c.settings.MonthlySalary) / float64(days)
+	return c.monthlyRate(date) / float64(days)
 }
 
 // overtimeDailyRate 返回指定日期所在月份的加班日薪，单位为分。
@@ -533,7 +535,7 @@ func (c *salaryCalculator) projectedPayoutForCycle(cycleStart, cycleEnd time.Tim
 			overtime += c.overtimeEarnings(day)
 		}
 	}
-	base := float64(c.settings.MonthlySalary)
+	base := c.monthlyRate(cycleStart)
 	total := math.Max(0, base-leaveDeduction+overtime)
 	return &salaryPayoutFloat{
 		base:           base,

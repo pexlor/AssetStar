@@ -23,6 +23,7 @@ export type Entry = Asset & {
 export type Book = { assets: Entry[]; accounts: Account[]; total_cny: number; complete: boolean };
 // Change 描述预览或已提交的批次。
 export type Change = {
+  receipt?:import("./salary").Receipt;
   impact?: { complete: boolean; delta: number; accounts: Record<string, number> };
   id: number;
   kind: string;

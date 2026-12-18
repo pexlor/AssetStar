@@ -17,6 +17,7 @@ const actions: Record<string, string> = {
   edit: "编辑账户",
   archive: "归档账户",
   assign: "调整归属",
+  receipt: "收入到账",
   balance: "余额校正",
   pending: "暂存差异",
   confirm: "确认原值",
@@ -103,6 +104,7 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
     accounts.find(/* 按编号对应历史账户。 */ (a) => a.id === id)?.name ?? "待分配";
   return (
     <div className="ab-detail">
+      {c.receipt && <span>{c.receipt.slip.name} · {c.receipt.received} · {money(c.receipt.actual,c.receipt.slip.currency)} · {c.receipt.target} {c.receipt.credit?"已入账":"仅确认"}</span>}
       {c.account && (
         <span>
           {c.old && c.old.name !== c.account.name ? c.old.name + " → " : ""}

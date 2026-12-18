@@ -674,3 +674,55 @@ body:has(.income-planner[open]) { overflow: hidden; }
   .schedule-list time { grid-column:1/-1; font-size:12px; }
   .salary-day small { font-size:9px; }
 }
+
+/* 三张概览卡共用标题、金额及补充信息的基线。 */
+.salary-detail-grid {grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.salary-detail-grid .salary-card {display:flex;flex-direction:column}
+.salary-detail-grid h3 {margin-bottom:12px}
+.salary-detail-grid .salary-countdown {margin:0;gap:10px}
+.salary-detail-grid .salary-countdown strong,.salary-detail-grid .salary-cumulative-amount {
+  margin:0;font-size:clamp(23px,2.15vw,32px);line-height:1.25;letter-spacing:-.04em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+}
+.salary-detail-grid .salary-cumulative-days,.salary-detail-grid details,.slips details {margin-top:10px;font-size:12px}
+.salary-detail-grid .salary-card-note {margin-top:9px;font-size:12px}
+.salary-detail-grid summary,.slips summary,.slip-link {color:var(--green);cursor:pointer;font-size:13px;font-weight:600}
+.slip-link {margin-top:12px;text-decoration:none}
+.slips .income-row {flex-wrap:wrap}
+.slips h3 {margin:0}
+.slips section {border-top:1px solid var(--line);padding:18px 0}
+.slips .salary-card-note {margin:12px 0 18px;font-size:13px}
+.slip-line,.pay-editor footer {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.slip-line {font-size:15px;overflow-wrap:anywhere}
+.slip-line div+div {text-align:right;color:var(--green)}
+.slip-line small,.pay-editor small {display:block;margin-top:5px;color:var(--muted);line-height:1.6}
+.slips button,.pay-editor button {cursor:pointer;border:1px solid var(--line);background:var(--paper);color:var(--green);font-weight:600;border-radius:10px;padding:9px 13px;white-space:nowrap;font-size:13px}
+.slips button:hover,.pay-editor button:hover {background:#eef0ff}
+.slips details dl,.salary-detail-grid details dl {margin-top:12px}
+.pay-editor {width:min(510px,94vw);max-width:96vw;border:0;border-radius:20px;padding:0;background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}
+.pay-editor::backdrop {background:rgb(18 23 54 / 44%)}
+.pay-editor form {display:flex;flex-direction:column;max-height:88dvh;padding:22px;gap:16px}
+.pay-editor h3,.pay-editor p {margin:0}
+.pay-editor fieldset {display:grid;gap:16px;overflow:auto;min-width:0;min-height:0;border:0;padding:3px}
+.pay-editor label {display:grid;gap:6px;font-size:13px;font-weight:600;min-width:0}
+.pay-editor input,.pay-editor select {box-sizing:border-box;min-width:0;width:100%;height:42px;border-radius:9px;border:1px solid var(--line);background:white;color:inherit;padding:0 9px;font-size:15px}
+.pay-editor p {font-size:13px;line-height:1.7;color:var(--muted)}
+.pay-editor p[role=alert] {color:#ac3542}
+.pay-editor footer {justify-content:flex-end;flex-direction:row;margin:0;padding:0;width:100%;flex:none}
+.pay-editor fieldset {min-block-size:0;grid-auto-rows:max-content}
+.pay-editor form {overflow-y:auto}
+.pay-editor h3 {flex:none}
+.salary-detail-grid .salary-card-note,.salary-detail-grid .salary-cumulative-days,.salary-detail-grid .salary-countdown span {line-height:1.65;font-size:12px;margin-top:10px}
+.salary-detail-grid .salary-countdown {gap:0}
+.salary-detail-grid details,.salary-detail-grid .slip-link {order:5;margin-top:auto;padding-top:12px;line-height:1.6}
+.pay-editor .income-primary,.pay-editor .income-primary:hover {background:var(--green);color:white}
+.pay-fields {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:end;gap:10px}
+@media(max-width:960px){.salary-detail-grid {grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){
+ .pay-editor form {padding:16px}
+ .pay-fields {gap:5px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto}
+ .pay-fields button {padding:10px 5px}
+ .pay-fields input {padding:0 3px;font-size:13px}
+ .slip-line {flex-wrap:wrap}
+ .slip-line div+div {text-align:left}
+ .income-tabs a {font-size:12px}
+}

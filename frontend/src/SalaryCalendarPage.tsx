@@ -1,6 +1,8 @@
 // 薪资日历页面：展示实时收入、税后拆解、发薪计划、月历和计薪设置。
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { PaySettings,PaySlips } from "./Payroll";
+import type { Book } from "./accounts";
 import { IncomePlanner } from "./IncomePlanner";
 import { IncomeSchedule, monthEvents } from "./IncomeSchedule";
 import type { IncomeInput } from "./income";
@@ -65,6 +67,7 @@ const INSURANCE_START_OPTIONS = [
 
 // SalaryCalendarPageProps 定义薪资页面接收的激活状态与登录失效回调。
 type SalaryCalendarPageProps = {
+  onBook:(book:Book)=>void;
   tab: string;
   onUnauthorized: () => void;
 };
@@ -90,7 +93,7 @@ type SalarySettingsDrawerProps = {
 };
 
 // SalaryCalendarPage 承载薪资日历页面的实时收入、月历和配置交互。
-export default function SalaryCalendarPage({ tab, onUnauthorized }: SalaryCalendarPageProps) {
+export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: SalaryCalendarPageProps) {
   const [month, setMonth] = useState(/* 首次进入展示上海当前月。 */ () => shanghaiClock(new Date()).month);
   const [calendar, setCalendar] = useState<SalaryCalendar | null>(null);
   const [loading, setLoading] = useState(true);
@@ -330,7 +333,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized }: SalaryCalend
 
   const {income}=calendar;
   const conflict=settings.income_salary!=null || !!settings.bonus_start;
-  const firstPay=summary.paydays.find(/* 入职前的工资不列入待发放。 */ p=>!settings.start_date || p.salary_month>=settings.start_date.slice(0,7));
+  const firstPay=summary.paydays.find(/* 入职前的工资不列入待发放。 */ p=>!calendar.receipts["salary:"+p.salary_month] && (!settings.start_date || p.salary_month>=settings.start_date.slice(0,7)));
   const net=summary.payroll?.net_pay;
   const saving=income.monthly_savings;
   const configured=settings.monthly_salary>0;
@@ -359,6 +362,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized }: SalaryCalend
           <div><dt>入职日期</dt><dd>{settings.start_date || "未设置"}</dd></div>
           <div><dt>发薪日 · 发上月工资</dt><dd>每月 {settings.payday} 日</dd></div>
         </dl>
+        <PaySettings calendar={calendar} disabled={plan} save={savePlan}/>
         <section className="income-row"><div><h3>工作安排</h3>
           <p>{salaryTimeValue(settings.work_start_minutes)} – {salaryTimeValue(settings.work_end_minutes)} · 每周 {settings.workdays.length} 天 <span style={{whiteSpace:"nowrap"}}>· 加班 {settings.overtime_multiplier} 倍</span></p>
         </div><button disabled={plan} onClick={/* 仅打开工作规则。 */ ()=>setSettingsOpen("工作安排")}>编辑工作安排</button></section>
@@ -369,6 +373,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized }: SalaryCalend
       <IncomePlanner income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
     </article>}
 
+    {tab==="#payslips" && <PaySlips calendar={calendar} disabled={plan} onBook={onBook} onUnauthorized={onUnauthorized} selectMonth={setMonth} refresh={()=>{setReloadToken(n=>n+1);setToast("已确认到账")}}/>}
     {tab==="#income" && !configured && <article className="salary-card income-summary">
       <h2>先设置税前月薪</h2><p>填写一次，即可查看实时收入和发薪计划。入职日期可同时用于年终奖折算。</p>
       <button className="income-primary" disabled={plan} onClick={openBasic}>设置基本薪资</button>
@@ -445,13 +450,18 @@ export default function SalaryCalendarPage({ tab, onUnauthorized }: SalaryCalend
           <strong>{salaryPaydayCountdown(firstPay.days_remaining)}</strong>
           <span>{salaryDateTitle(firstPay.payday)} · {salaryMonthTitle(firstPay.salary_month)}工资</span>
         </div> : <p>暂无近期发薪计划</p>}
-        <p className="salary-card-note">税前月薪 × 12 · {formatSalaryMoney(settings.monthly_salary*12)}</p>
-        <p className="salary-card-note">每月储蓄目标 · {saving ? formatSalaryMoney(saving) : "未设置"}</p>
-        {saving>0 && net!=null && net>0 && <p className="salary-card-note">计划可支配 {formatSalaryMoney(net-saving)} · 目标储蓄率 {(saving/net*100).toFixed(1)}%</p>}
+        <a className="slip-link" href="#payslips">查看工资单与确认到账 →</a>
+        <p className="salary-card-note">当前月薪 × 12 · {formatSalaryMoney(settings.monthly_salary*12)}</p>
+        {firstPay?.payout && <p className="salary-card-note">该期预计{displayNet && firstPay.net_pay!=null?"到手":"应发"} {formatSalaryMoney(displayNet && firstPay.net_pay!=null?firstPay.net_pay:firstPay.payout.total)}</p>}
       </article>
       <article className="salary-card salary-breakdown-card">
         <span className="card-kicker">工资构成</span>
-        <h3>本月预计工资</h3>
+        <h3>{displayNet?"本月预计到手":"本月预计应发"}</h3>
+        <strong className="salary-cumulative-amount">{formatSalaryMoney(displayNet && net!=null?net:summary.payout?.total??0)}</strong>
+        {summary.payout && <p className="salary-card-note">基本月薪 {formatSalaryMoney(summary.payout.base)} · 加班 {formatSalaryMoney(summary.payout.overtime)}</p>}
+        <p className="salary-card-note">每月储蓄目标 · {saving ? formatSalaryMoney(saving) : "未设置"}</p>
+        {saving>0 && net!=null && net>0 && <p className="salary-card-note">计划可支配 {formatSalaryMoney(net-saving)} · 目标储蓄率 {(saving/net*100).toFixed(1)}%</p>}
+        <details><summary>查看工资明细</summary>
         <dl className="salary-breakdown-list">
           {summary.payout && <>
             <div><dt>基本月薪</dt><dd>{formatSalaryMoney(summary.payout.base)}</dd></div>
@@ -467,6 +477,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized }: SalaryCalend
           </>}
         </dl>
         {summary.payroll && <p className="salary-card-note">累计应纳税所得额 {formatSalaryMoney(summary.payroll.cumulative_taxable_income)} · 累计已预扣 {formatSalaryMoney(summary.payroll.cumulative_tax_withheld)}</p>}
+        </details>
       </article>
 
       <article className="salary-card salary-cumulative-card">
@@ -474,7 +485,9 @@ export default function SalaryCalendarPage({ tab, onUnauthorized }: SalaryCalend
         <h3>{displayNet ? "入职以来累计到手" : "入职以来累计收入"}</h3>
         {settings.start_date ? <>
           <strong className="salary-cumulative-amount">{formatSalaryMoney(cumulativeAmount)}</strong>
-          <p className="salary-cumulative-days">已入职 {summary.days_since_start} 天 · 按当前薪资设置估算</p>
+          <p className="salary-cumulative-days">{settings.start_date} 入职 · 已入职 {summary.days_since_start} 天</p>
+          <p className="salary-card-note">按调薪记录与出勤估算，不含奖金和期权</p>
+          <a className="slip-link" href="#income-settings">管理薪资与调薪历史 →</a>
         </> : <>
           <p className="salary-empty">尚未设置入职日期，设置后可按当前配置估算累计收入。</p>
           <button type="button" className="salary-text-button" onClick={openBasic}>去设置入职日期</button>
@@ -767,6 +780,7 @@ function SalarySettingsDrawer({ group, settings, onClose, onUnauthorized, onSave
                 <option value="calendar">薪资日历 · {formatSalaryMoney(settings.monthly_salary)}</option>
               </select>
             </label> : <label className="salary-field"><span>税前月薪（元）</span><input required type="number" min="0" step="0.01" defaultValue={draft.monthlySalary || (settings.version ? 0 : "")} onChange={/* 更新税前月薪。 */ event => patchDraft({ monthlySalary: Number(event.target.value) })} /></label>}
+            {settings.monthly_salary>0 && <p className="salary-card-note salary-field-wide">修改月薪从本月生效。补录往月或安排未来调薪，请使用「管理调薪」。</p>}
             <label className="salary-field"><span>每月发薪日</span><input required type="number" min="1" max="31" value={draft.payday} onChange={/* 更新每月发薪日。 */ event => patchDraft({ payday: Number(event.target.value) })} /></label>
             {settings.bonus_start ? <label className="salary-field salary-field-wide"><span>选择入职日期与奖金起算日</span>
               <select required value={dateChoice} onChange={/* 支持保留两个原始日期的不同含义。 */ e=>setDateChoice(e.target.value)}>

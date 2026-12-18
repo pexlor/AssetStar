@@ -190,12 +190,12 @@ export function IncomePlanner(props: PlannerProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const savings = income.monthly_savings / 100;
   const bonus = income.annual_bonus / 100;
-  const next = income.cashflows.find(/* 从服务端结果读取下一次实际有金额的奖金。 */ e => e.kind === 'bonus');
+  const next = income.cashflows.find(/* 从服务端结果读取下一次实际有金额的奖金。 */ e => e.kind === 'bonus' && !income.bonuses?.some(b=>b.year===e.earning_year));
 
   return <div className="income-summary">
     <section>
       <div className="income-row">
-        <h3>年终奖</h3>
+        <div><h3>常规年终奖</h3><p>仅用于未单独设置的年度。</p></div>
         <button type="button" disabled={props.saving} onClick={/* 编辑奖金规则。 */ () => setEditor('bonus')}>{bonus ? '修改年终奖' : '设置年终奖'}</button>
       </div>
       {bonus > 0 ? <>
@@ -217,7 +217,7 @@ export function IncomePlanner(props: PlannerProps) {
       <div><h3>储蓄目标</h3><p>{savings ? '每月计划储蓄 ' + amountText(savings) : '暂未设置每月目标'}</p></div>
       <button type="button" disabled={props.saving} onClick={/* 仅更新目标。 */ () => setEditor('savings')}>设置储蓄目标</button>
     </section>
-    <p>收入计划不会自动计入资产。实际到账后，请在资产页更新余额。</p>
+    <p>实际到账后，可在工资单中确认金额并关联存款。</p>
     {editor !== null && <IncomeEditor {...props} editor={editor} onClose={/* 关闭时销毁草稿。 */ () => setEditor(null)} />}
   </div>;
 }

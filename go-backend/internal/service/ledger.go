@@ -18,6 +18,10 @@ func NewLedger(db *sql.DB) *Ledger { return &Ledger{db: db} }
 
 // Income 表示收入设置及据此生成的未来现金流和预测基准日期。
 type Income struct {
+	// BaseSalary 是第一条调薪记录之前的原始工资。
+	BaseSalary     int64          `json:"base_salary"`
+	Rates          []PayRate      `json:"rates,omitempty"`
+	Bonuses        []YearBonus    `json:"bonuses,omitempty"`
 	BonusSettings  *BonusSettings `json:"bonus_settings"`
 	Options        []OptionGrant  `json:"options"`
 	Cashflows      []Cashflow     `json:"cashflows"`

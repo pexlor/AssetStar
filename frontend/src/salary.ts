@@ -199,6 +199,8 @@ export type SalarySummary = {
 
 // SalaryCalendar 汇总薪资页面一次读取所需的配置、月历和实时收入汇总。
 export type SalaryCalendar = {
+  slips:PaySlip[];
+  receipts:Record<string,Receipt>;
   income: IncomeSettings;
   events: Cashflow[];
   month_payout: SalaryPayout | null;
@@ -480,3 +482,8 @@ export function salarySettingsToInput(settings: SalarySettings): SalarySettingsI
     },
   };
 }
+
+// PaySlip 按工资所属月或额外收入发放月展示，已到账时使用保存的快照。
+export type PaySlip=Cashflow & {key:string;month:string;name:string;kind:string;payout?:SalaryPayout;payroll?:SalaryPayrollBreakdown};
+// Receipt 保存实际到账日期、金额及资产关联方式。
+export type Receipt={slip:PaySlip;received:string;actual:number;target?:string;credit:boolean};

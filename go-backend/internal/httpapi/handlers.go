@@ -57,6 +57,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("/api/export", a.exportData)
 	mux.HandleFunc("/api/assets/archive", a.archiveAsset)
 	mux.HandleFunc("/api/income", a.income)
+	mux.HandleFunc("POST /api/income/receipts", a.confirmReceipt)
 	mux.HandleFunc("/api/salary-calendar", a.salaryCalendar)
 	mux.HandleFunc("/api/salary-calendar/settings", a.salaryCalendarSettings)
 	mux.HandleFunc("/api/salary-calendar/days", a.salaryCalendarDays)

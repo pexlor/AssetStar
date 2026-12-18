@@ -340,7 +340,9 @@ type SalarySummary struct {
 
 // SalaryCalendar 汇总薪资页面一次读取所需的配置、月历和实时收入汇总。
 type SalaryCalendar struct {
-	Income Income `json:"income"`
+	Slips    []PaySlip          `json:"slips"`
+	Receipts map[string]Receipt `json:"receipts"`
+	Income   Income             `json:"income"`
 	// MonthPayout 按正在查看的月份计算，独立于今日的实时汇总。
 	MonthPayout *SalaryPayout `json:"month_payout"`
 	// Events 只包含本月奖金与期权变现，不参与日薪汇总。
@@ -612,7 +614,7 @@ func SaveSalarySettings(tx *sql.Tx, userID int64, input SalarySettingsInput) (Sa
 	if err != nil {
 		return SalarySettings{}, err
 	}
-	income.MonthlySalary = data.MonthlySalary
+	income.setMonthlySalary(data.MonthlySalary, current.IncomeSalary != nil)
 	if b := income.BonusSettings; b != nil && !b.CustomStart {
 		if current.BonusStart != "" && input.KeepBonusDate {
 			b.CustomStart = true
@@ -736,7 +738,13 @@ func ReadSalaryCalendar(q Queryer, userID int64, month string, now time.Time) (S
 		return SalaryCalendar{}, err
 	}
 	calc := newSalaryCalculator(settings.SalarySettingsData, records)
+	calc.base, calc.rates = income.BaseSalary, income.Rates
+	receipts, err := ReadReceipts(q, userID)
+	if err != nil {
+		return SalaryCalendar{}, err
+	}
 	return SalaryCalendar{
+		Receipts: receipts, Slips: calc.annualSlips(income, monthStart.Year(), now, receipts),
 		Income:      income,
 		MonthPayout: salaryPayoutFromFloat(calc.projectedPayout(monthStart)),
 		Events:      CompensationEvents(income, monthStart.AddDate(0, 0, -1), monthStart.AddDate(0, 1, -1)),

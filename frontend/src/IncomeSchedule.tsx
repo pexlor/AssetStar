@@ -21,7 +21,7 @@ export function monthEvents(calendar: SalaryCalendar) {
   }
   for (const event of calendar.events) {
     if (event.kind === "bonus")
-      events.push({ date: event.date, label: "奖金", detail: "年终奖 · 预计到手 " + amount(event) });
+      events.push({ date: event.date, label: "奖金", detail: (event.name || "年终奖")+" · 预计到手 " + amount(event) });
   }
   for (const grant of income.options) {
     for (const batch of grant.batches ?? []) {
@@ -41,7 +41,7 @@ export function IncomeSchedule({ calendar, net }: { calendar: SalaryCalendar; ne
   const { income, summary, settings } = calendar;
   const until = String(Number(summary.date.slice(0, 4)) + 1) + summary.date.slice(4);
   const items = income.cashflows
-    .filter(/* 限制在未来一年，避免远期奖金占满近期安排。 */ (e) => e.date <= until)
+    .filter(/* 限制在未来一年，避免远期奖金占满近期安排。 */ (e) => e.date <= until && (!e.key || !calendar.receipts[e.key]))
     .slice(0, 8)
     .map(
       /* 保留原币净额。 */ (e) => ({
@@ -52,7 +52,7 @@ export function IncomeSchedule({ calendar, net }: { calendar: SalaryCalendar; ne
     );
   for (const pay of summary.paydays) {
     if (
-      !pay.payout ||
+      !pay.payout || calendar.receipts["salary:"+pay.salary_month] ||
       !settings.monthly_salary ||
       (settings.start_date && settings.start_date.slice(0, 7) > pay.salary_month)
     )
@@ -70,7 +70,7 @@ export function IncomeSchedule({ calendar, net }: { calendar: SalaryCalendar; ne
     <article className="salary-card schedule-list">
       <h3>近期预计到账</h3>
       <p className="salary-card-note">
-        按最近两次发薪和未来一年内的奖金、期权变现计划排序。仅供参考，实际到账后请在资产页更新余额。
+        按最近两次发薪和未来一年内的奖金、期权变现计划排序。到账后可在工资单中确认并关联存款。
       </p>
       {items.slice(0, 8).map(
         /* 同日不同款项分行展示。 */ (item, i) => (

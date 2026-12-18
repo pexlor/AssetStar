@@ -204,7 +204,7 @@ func (c *marketCache) startSync(cat, code string, force bool) <-chan struct{} {
 	return done
 }
 
-// sync 补取历史和必要汇率，原子写入日数据，再重算各档年化。
+// sync 补取历史和必要汇率；汇率超时时由年化计算逐个校验缓存是否可用。
 func (c *marketCache) sync(ctx context.Context, cat, code string, force bool) error {
 	from := time.Now().UTC().AddDate(0, 0, -3695)
 	var covered, full string
@@ -259,8 +259,14 @@ func (c *marketCache) sync(ctx context.Context, cat, code string, force bool) er
 	}
 	// Do all external work before beginning SQLite's single-connection transaction.
 	if series.Currency == "USD" {
-		if err = c.ensureUSDFX(ctx, time.Now().UTC().AddDate(0, 0, -3702).Format("2006-01-02"), series.Rows[len(series.Rows)-1].Date, force); err != nil {
-			return err
+		latest := series.Rows[len(series.Rows)-1].Date
+		if err = c.ensureUSDFX(ctx, time.Now().UTC().AddDate(0, 0, -3702).Format(time.DateOnly), latest, force); err != nil {
+			if !errors.Is(err, errFXTimeout) {
+				return err
+			}
+			if _, cacheErr := c.historicalUSD(latest); cacheErr != nil {
+				return err
+			}
 		}
 	}
 	now := cacheTime()
@@ -461,7 +467,7 @@ func (c *marketCache) ensureUSDFX(ctx context.Context, from, to string, force bo
 	return c.ensureFX(ctx, "USD", from, to, force)
 }
 
-// ensureFX 串行补齐所需外币历史，保存共享覆盖状态；可供预测与历史人民币收益共用。
+// ensureFX 按年补齐覆盖范围两端，已覆盖的历史年份长期复用，仅近期数据定期复查。
 func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, force bool) (err error) {
 	c.fxMu.Lock()
 	defer c.fxMu.Unlock()
@@ -484,6 +490,7 @@ func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, f
 	if oldFrom != "" && oldFrom <= from && oldTo >= to && ((!force && time.Since(last) < 7*24*time.Hour) || time.Since(last) < time.Minute) {
 		return nil
 	}
+	recent := time.Now().In(shanghai).AddDate(0, 0, -6).Format(time.DateOnly)
 	for cursor := start; !cursor.After(stop); {
 		end := time.Date(cursor.Year(), 12, 31, 0, 0, 0, 0, time.UTC)
 		if end.After(stop) {
@@ -491,17 +498,40 @@ func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, f
 		}
 		key := fmt.Sprintf("%s:%d", currency, cursor.Year())
 		var segmentFrom, segmentTo, segmentChecked string
-		c.db.QueryRowContext(ctx, "SELECT covered_from,covered_to,checked_at FROM market_sync_state WHERE category='fx_segment' AND code=?", key).Scan(&segmentFrom, &segmentTo, &segmentChecked)
+		e := c.db.QueryRowContext(ctx, "SELECT covered_from,covered_to,checked_at FROM market_sync_state WHERE category='fx_segment' AND code=?", key).Scan(&segmentFrom, &segmentTo, &segmentChecked)
+		if e != nil && !errors.Is(e, sql.ErrNoRows) {
+			return e
+		}
 		at, _ := time.Parse(time.RFC3339Nano, segmentChecked)
-		if segmentFrom == "" || segmentFrom > cursor.Format(time.DateOnly) || segmentTo < end.Format(time.DateOnly) || time.Since(at) >= 7*24*time.Hour || force && time.Since(at) >= time.Minute {
-			requestFrom, requestTo := cursor.Format(time.DateOnly), end.Format(time.DateOnly)
-			if segmentFrom != "" && segmentFrom < requestFrom {
-				requestFrom = segmentFrom
+		left, right := cursor.Format(time.DateOnly), end.Format(time.DateOnly)
+		if segmentFrom == "" || segmentTo == "" {
+			if err = c.fetchFXSegment(ctx, currency, left, right, key, left, right); err != nil {
+				return err
 			}
-			if segmentTo > requestTo {
-				requestTo = segmentTo
+		} else {
+			if left < segmentFrom {
+				// 向前补齐时包含原起点附近的交易日，避免仅请求周末或节假日。
+				first, e := time.Parse(time.DateOnly, segmentFrom)
+				if e != nil {
+					return e
+				}
+				until := min(segmentTo, first.AddDate(0, 0, 6).Format(time.DateOnly))
+				if err = c.fetchFXSegment(ctx, currency, left, until, key, left, segmentTo); err != nil {
+					return err
+				}
+				segmentFrom = left
 			}
-			if err = c.fetchFXSegment(ctx, currency, requestFrom, requestTo, key); err != nil {
+			if right > segmentTo {
+				last, e := time.Parse(time.DateOnly, segmentTo)
+				if e != nil {
+					return e
+				}
+				since := max(segmentFrom, last.AddDate(0, 0, -6).Format(time.DateOnly))
+				err = c.fetchFXSegment(ctx, currency, since, right, key, segmentFrom, right)
+			} else if right >= recent && (time.Since(at) >= 7*24*time.Hour || force && time.Since(at) >= time.Minute) {
+				err = c.fetchFXSegment(ctx, currency, max(segmentFrom, recent), right, key, segmentFrom, segmentTo)
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -512,8 +542,10 @@ func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, f
 	return err
 }
 
-// fetchFXSegment 为年度汇率单独设置超时，等待响应超时后重试一次，成功后原子写入汇率和检查点。
-func (c *marketCache) fetchFXSegment(ctx context.Context, currency, from, to, key string) error {
+var errFXTimeout = errors.New("历史汇率请求超时")
+
+// fetchFXSegment 仅下载 from 至 to，超时重试一次，成功后原子保存汇率与扩展后的完整覆盖范围。
+func (c *marketCache) fetchFXSegment(ctx context.Context, currency, from, to, key, coveredFrom, coveredTo string) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", "https://api.frankfurter.dev/v2/rates?"+url.Values{"base": {currency}, "quotes": {"CNY"}, "from": {from}, "to": {to}}.Encode(), nil)
 	if err != nil {
 		return err
@@ -530,7 +562,7 @@ func (c *marketCache) fetchFXSegment(ctx context.Context, currency, from, to, ke
 			return ctx.Err()
 		}
 		if errors.As(err, &timeout) && timeout.Timeout() {
-			return fmt.Errorf("%s/CNY 历史汇率请求超时（%s 至 %s），请稍后重试", currency, from, to)
+			return fmt.Errorf("%s/CNY %w（%s 至 %s），请稍后重试", currency, errFXTimeout, from, to)
 		}
 		return err
 	}
@@ -567,7 +599,7 @@ func (c *marketCache) fetchFXSegment(ctx context.Context, currency, from, to, ke
 	if valid == 0 {
 		return errors.New("没有有效历史汇率")
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO market_sync_state(category,code,covered_from,covered_to,checked_at,last_success) VALUES('fx_segment',?,?,?,?,?) ON CONFLICT(category,code) DO UPDATE SET covered_from=excluded.covered_from,covered_to=excluded.covered_to,checked_at=excluded.checked_at,last_success=excluded.last_success,last_error=''`, key, from, to, now, now); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO market_sync_state(category,code,covered_from,covered_to,checked_at,last_success) VALUES('fx_segment',?,?,?,?,?) ON CONFLICT(category,code) DO UPDATE SET covered_from=excluded.covered_from,covered_to=excluded.covered_to,checked_at=excluded.checked_at,last_success=excluded.last_success,last_error=''`, key, coveredFrom, coveredTo, now, now); err != nil {
 		return err
 	}
 	return tx.Commit()

@@ -1,0 +1,20 @@
+frontend/src/Dashboard.tsx
+  h_98f6acd36e7809 354-356,358
+frontend/src/ForecastPanel.tsx
+  h_98f6acd36e7809 34-36,56-57
+go-backend/internal/service/forecast_store.go
+  h_98f6acd36e7809 258-266
+go-backend/internal/service/forecast_test.go
+  h_98f6acd36e7809 5,8,12-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b3662c84d7d822b12c8472ea1601a248067dd5f8",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

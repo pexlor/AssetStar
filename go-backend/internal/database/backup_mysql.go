@@ -119,14 +119,14 @@ func InitializeBackupTarget(ctx context.Context, target *sql.DB, sourceID string
 		// Validate the owned legacy schema before creating only the explicitly
 		// known new cache tables. Never repair an incompatible existing table.
 		for _, table := range backupTables {
-			if !isMarketCacheTable(table.name) {
+			if !isAdditiveBackupTable(table.name) {
 				if err := validateMySQLBackupTable(ctx, target, table); err != nil {
 					return err
 				}
 			}
 		}
 		for _, table := range backupTables {
-			if isMarketCacheTable(table.name) && !tables[table.name] {
+			if isAdditiveBackupTable(table.name) && !tables[table.name] {
 				if _, err := target.ExecContext(ctx, mysqlBackupDDL(table)); err != nil {
 					return err
 				}
@@ -173,7 +173,7 @@ func mysqlBackupDDL(table backupTable) string {
 		parts = append(parts, "UNIQUE KEY user_day (user_id,snapshot_date)")
 	}
 	switch table.name {
-	case "sessions", "api_tokens", "mutation_requests", "operation_logs", "assets", "retirement_goal_items":
+	case "sessions", "api_tokens", "mutation_requests", "operation_logs", "assets", "retirement_goal_items", "salary_settings", "salary_day_records":
 		parts = append(parts, "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE")
 	}
 	return fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (%s) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin", quoteIdent(table.name), strings.Join(parts, ","))
@@ -186,7 +186,7 @@ func mysqlBackupNullable(table backupTable, column string) bool {
 // mysqlBackupType 将应用字段映射为严格的 MySQL 备份类型，保证金额及缓存精度。
 func mysqlBackupType(column string) string {
 	switch column {
-	case "id", "user_id", "password_iterations", "expires_at", "amount", "investment_amount", "version", "monthly_salary", "monthly_savings", "annual_bonus", "status", "total_cny", "lookback_days", "requested_days", "actual_days", "history_limited", "asset_id", "inception_known", "input_version", "observation_count", "success_count", "failure_count":
+	case "id", "user_id", "password_iterations", "expires_at", "amount", "investment_amount", "version", "monthly_salary", "monthly_savings", "annual_bonus", "status", "total_cny", "lookback_days", "requested_days", "actual_days", "history_limited", "asset_id", "inception_known", "input_version", "observation_count", "success_count", "failure_count", "leave_start_minutes", "leave_end_minutes":
 		return "BIGINT"
 	case "quantity", "annual_rate", "cny_rate", "period_return", "price", "return_price", "income":
 		return "DOUBLE"
@@ -196,7 +196,7 @@ func mysqlBackupType(column string) string {
 		return "VARBINARY(512)"
 	case "code":
 		return "VARBINARY(1024)"
-	case "currency", "rate_date", "snapshot_date", "calculation_date", "price_date", "run_date", "slot":
+	case "currency", "rate_date", "snapshot_date", "calculation_date", "price_date", "run_date", "slot", "date":
 		return "VARBINARY(64)"
 	default:
 		return "LONGTEXT"

@@ -10,12 +10,3 @@ CREATE TABLE IF NOT EXISTS market_return_cache(category TEXT NOT NULL,code TEXT 
 CREATE TABLE IF NOT EXISTS asset_daily_snapshots(user_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,snapshot_date TEXT NOT NULL,amount INTEGER NOT NULL,quantity REAL NOT NULL,currency TEXT NOT NULL,annual_rate REAL NOT NULL,price_date TEXT NOT NULL,source TEXT NOT NULL,fetched_at TEXT NOT NULL,PRIMARY KEY(user_id,asset_id,snapshot_date));
 CREATE TABLE IF NOT EXISTS market_refresh_runs(run_date TEXT NOT NULL,slot TEXT NOT NULL,job_state TEXT NOT NULL,started_at TEXT NOT NULL,finished_at TEXT NOT NULL DEFAULT '',success_count INTEGER NOT NULL DEFAULT 0,failure_count INTEGER NOT NULL DEFAULT 0,last_error TEXT NOT NULL DEFAULT '',PRIMARY KEY(run_date,slot));
 `
-
-// isMarketCacheTable 标识本次新增的缓存表，使已有备份只能进行已知的加法迁移。
-func isMarketCacheTable(name string) bool {
-	switch name {
-	case "market_daily_prices", "market_quotes", "market_sync_state", "market_return_cache", "asset_daily_snapshots", "market_refresh_runs":
-		return true
-	}
-	return false
-}

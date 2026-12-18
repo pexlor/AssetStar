@@ -58,7 +58,7 @@ func initializeCapture(ctx context.Context, db *sql.DB, reset bool) (string, err
 		// An existing source keeps its identity and checkpoint while additive
 		// application tables acquire capture and an initial row seed.
 		for _, table := range backupTables {
-			if !isMarketCacheTable(table.name) {
+			if !isAdditiveBackupTable(table.name) {
 				continue
 			}
 			var triggers int

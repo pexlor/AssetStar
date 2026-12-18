@@ -19,6 +19,8 @@ func seedBackupApplication(t *testing.T, db *sql.DB) {
 	execBackupTest(t, db, `INSERT INTO operation_logs(id,user_id,operation,request_key,response) VALUES(1,1,'asset','key','{}')`)
 	execBackupTest(t, db, `INSERT INTO assets(id,user_id,name,category,amount,quantity,code,note) VALUES(1,1,'中文资产','deposit',9007199254740993,NULL,NULL,'')`)
 	execBackupTest(t, db, `INSERT INTO income_settings(user_id,monthly_salary,compensation) VALUES(1,200000,'{"options":[]}')`)
+	execBackupTest(t, db, `INSERT INTO salary_settings(user_id,settings) VALUES(1,'{"monthly_salary":2000000}')`)
+	execBackupTest(t, db, `INSERT INTO salary_day_records(user_id,date,day_status,leave_start_minutes,leave_end_minutes) VALUES(1,'2026-12-18','personal_leave_part',840,960)`)
 	execBackupTest(t, db, `INSERT INTO retirement_goal_items(id,user_id,name,category,amount) VALUES(1,1,'住房','deposit',9007199254740993)`)
 	execBackupTest(t, db, `INSERT INTO exchange_rates VALUES('USD',7.25,'2026-10-04','2026-10-04 00:00:00'),('usd',8,'2026-10-04','2026-10-04 00:00:00'),('USD ',9,'2026-10-04','2026-10-04 00:00:00')`)
 	execBackupTest(t, db, `INSERT INTO exchange_rate_history VALUES(1,'USD',7.25,'2026-10-04','provider','2026-10-04T00:00:00Z')`)

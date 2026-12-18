@@ -1,0 +1,56 @@
+frontend/src/Dashboard.tsx
+  h_98f6acd36e7809 7,161,652,712-715
+frontend/src/SalaryCalendarPage.tsx
+  h_98f6acd36e7809 1-783
+frontend/src/globals.css
+  h_98f6acd36e7809 440-624
+frontend/src/salary.ts
+  h_98f6acd36e7809 1-478
+frontend/tests/salary.test.mjs
+  h_98f6acd36e7809 1-187
+go-backend/docs/cli-api.md
+  h_98f6acd36e7809 25,40,68-70,85-92
+go-backend/internal/database/backup_capture.go
+  h_98f6acd36e7809 61
+go-backend/internal/database/backup_mysql.go
+  h_98f6acd36e7809 122,129,176,189,199
+go-backend/internal/database/backup_mysql_schema.go
+  h_98f6acd36e7809 197
+go-backend/internal/database/backup_mysql_test.go
+  h_98f6acd36e7809 145-146,154,166
+go-backend/internal/database/backup_replication_test.go
+  h_98f6acd36e7809 22-23
+go-backend/internal/database/backup_tables.go
+  h_98f6acd36e7809 20-21,46-54
+go-backend/internal/database/salary_calendar_schema.go
+  h_98f6acd36e7809 1-10
+go-backend/internal/database/salary_calendar_test.go
+  h_98f6acd36e7809 1-102
+go-backend/internal/database/sqlite.go
+  h_98f6acd36e7809 54
+go-backend/internal/httpapi/handlers.go
+  h_98f6acd36e7809 54-56
+go-backend/internal/httpapi/salary_calendar.go
+  h_98f6acd36e7809 1-160
+go-backend/internal/httpapi/salary_calendar_test.go
+  h_98f6acd36e7809 1-165
+go-backend/internal/service/salary_calculator.go
+  h_98f6acd36e7809 1-1072
+go-backend/internal/service/salary_calculator_test.go
+  h_98f6acd36e7809 1-260
+go-backend/internal/service/salary_calendar.go
+  h_98f6acd36e7809 1-689
+go-backend/internal/service/salary_holidays.go
+  h_98f6acd36e7809 1-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f13af029a4b26e2c017ba19a7eedc66522eaba56",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

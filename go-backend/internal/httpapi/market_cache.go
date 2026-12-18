@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -511,14 +512,26 @@ func (c *marketCache) ensureFX(ctx context.Context, currency, from, to string, f
 	return err
 }
 
-// fetchFXSegment 原子写入一段年度汇率和检查点，失败不影响已成功年份。
+// fetchFXSegment 为年度汇率单独设置超时，等待响应超时后重试一次，成功后原子写入汇率和检查点。
 func (c *marketCache) fetchFXSegment(ctx context.Context, currency, from, to, key string) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", "https://api.frankfurter.dev/v2/rates?"+url.Values{"base": {currency}, "quotes": {"CNY"}, "from": {from}, "to": {to}}.Encode(), nil)
 	if err != nil {
 		return err
 	}
-	res, err := c.client.Do(req)
+	client := *c.client
+	client.Timeout = 25 * time.Second
+	res, err := client.Do(req)
+	var timeout net.Error
+	if errors.As(err, &timeout) && timeout.Timeout() && ctx.Err() == nil {
+		res, err = client.Do(req.Clone(ctx))
+	}
 	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if errors.As(err, &timeout) && timeout.Timeout() {
+			return fmt.Errorf("%s/CNY 历史汇率请求超时（%s 至 %s），请稍后重试", currency, from, to)
+		}
 		return err
 	}
 	defer res.Body.Close()

@@ -3,11 +3,61 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+// TestFXSegmentTimeout 验证年度汇率超时后仅重试失败年份，且不修改共享行情客户端。
+func TestFXSegmentTimeout(t *testing.T) {
+	db, _, _ := apiFixture(t)
+	c := marketCacheFor(db)
+	calls := 0
+	c.client.Transport = localQuoteTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if calls == 1 {
+			return nil, context.DeadlineExceeded
+		}
+		body := `[{"base":"USD","quote":"CNY","date":"2023-01-03","rate":6.9}]`
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	timeout := c.client.Timeout
+	for i := 0; i < 2; i++ {
+		if err := c.ensureUSDFX(context.Background(), "2023-01-01", "2023-12-31", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 2 || c.client.Timeout != timeout {
+		t.Fatalf("calls=%d timeout=%s", calls, c.client.Timeout)
+	}
+}
+
+// TestFXSegmentRetryLimit 验证连续超时只重试一次，取消任务后不再发起请求。
+func TestFXSegmentRetryLimit(t *testing.T) {
+	db, _, _ := apiFixture(t)
+	c := marketCacheFor(db)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	c.client.Transport = localQuoteTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if calls == 3 {
+			cancel()
+		}
+		return nil, context.DeadlineExceeded
+	})
+	err := c.ensureUSDFX(ctx, "2023-01-01", "2023-12-31", false)
+	if calls != 2 || err == nil || !strings.Contains(err.Error(), "USD/CNY 历史汇率请求超时") {
+		t.Fatalf("calls=%d err=%v", calls, err)
+	}
+	err = c.ensureUSDFX(ctx, "2023-01-01", "2023-12-31", false)
+	if calls != 3 || !errors.Is(err, context.Canceled) {
+		t.Fatalf("calls=%d err=%v", calls, err)
+	}
+}
 
 // TestMarketCachePersistsAllIntervalsAndDeduplicates 验证一次同步生成四档持久化年化，并合并同证券的并发请求。
 func TestMarketCachePersistsAllIntervalsAndDeduplicates(t *testing.T) {

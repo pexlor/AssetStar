@@ -2,10 +2,26 @@
 package service
 
 import (
+	"encoding/json"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 )
+
+// TestForecastSnapshotEmptyPortfolioKeepsArrays 验证空持仓预测响应仍返回空数组，避免前端拿到 null 崩溃。
+func TestForecastSnapshotEmptyPortfolioKeepsArrays(t *testing.T) {
+	out := ForecastFromSnapshot(ForecastInput{AsOf: day("2026-01-01"), Rates: map[string]float64{"CNY": 1}}, Retirement{Complete: true}, nil, ForecastOptions{Years: 1, Paths: 1})
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{`"assets":[]`, `"series":[`, `"benchmarks":{}`} {
+		if !strings.Contains(string(raw), fragment) {
+			t.Fatalf("missing %s in %s", fragment, raw)
+		}
+	}
+}
 
 // TestForecastCompoundsAssetsSeparately 验证五年逐项复利不会被加权平均复利替代。
 func TestForecastCompoundsAssetsSeparately(t *testing.T) {

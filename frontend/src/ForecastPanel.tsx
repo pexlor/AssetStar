@@ -31,7 +31,9 @@ export function ForecastPanel({ data, loading, error, assets, scenario, onChange
     return /* 卸载或变更情景时取消旧回测。 */ () => controller.abort();
   }, [url, run]);
   const ready = data?.state === 'ready' && !loading;
-  const series = ready ? data.series : [];
+  const series = ready ? (data.series ?? []) : [];
+  const warnings = data?.warnings ?? [];
+  const missing = data?.missing ?? [];
   const end = series[series.length - 1];
   const min = Math.min(...series.map(/* 提取区间下界用于统一图轴。 */ point => point.p10));
   const max = Math.max(...series.map(/* 提取区间上界用于统一图轴。 */ point => point.p90));
@@ -51,8 +53,8 @@ export function ForecastPanel({ data, loading, error, assets, scenario, onChange
       <div className="forecast-metrics"><div><span>模型情景范围 · P10—P90</span><strong>{money(end.p10)} ～ {money(end.p90)}</strong></div><div><span>按今日购买力 · 中位数</span><strong>{money(end.realP50)}</strong></div><div><span>计入退休目标 · 中位数</span><strong>{money(end.liquidP50)}</strong></div>{data.retirement.target_cny > 0 && <div><span>{years}年末达到通胀后目标的概率</span><strong>{(end.probability * 100).toFixed(1)}%</strong></div>}</div>
       <div className="forecast-curve"><div className="chart-top"><span>资产增长情景</span><span>中位数与 P10—P90 范围</span></div><svg viewBox="0 0 700 270" role="img" aria-label={`未来${years}年资产中位数及模型情景范围`}><text x="40" y="22">{money(max)}</text><text x="40" y="248">{money(min)}</text><path d={band} fill="#6575d9" opacity="0.16" /><path d={line} fill="none" stroke="#6575d9" strokeWidth="3" /><text x="40" y="266">现在</text><text x="625" y="266">{years}年后</text></svg></div>
       <details className="forecast-table"><summary>查看逐年金额与概率</summary><div className="forecast-table-scroll"><table><thead><tr><th>年份</th><th>P10</th><th>中位数</th><th>P90</th><th>期末达标概率</th></tr></thead><tbody>{series.map(/* 用同一后端结果呈现年度明细。 */ row => <tr key={row.year}><td>{row.year ? `${row.year}年` : '现在'}</td><td>{money(row.p10)}</td><td>{money(row.p50)}</td><td>{money(row.p90)}</td><td>{data.retirement.target_cny > 0 ? `${(row.probability * 100).toFixed(1)}%` : '未设目标'}</td></tr>)}</tbody></table></div></details>
-    </> : <div className="unavailable-chart" role="status">{loading ? '正在计算预测情景…' : error || data?.missing.join('；') || '等待预测数据'}</div>}
-    {data?.warnings.length ? <details className="forecast-warnings"><summary>数据与计算假设（{data.warnings.length}项）</summary><ul>{data.warnings.map(/* 展示影响结果解释的数据与模型限制。 */ (warning, index) => <li key={index}>{warning}</li>)}</ul></details> : null}
+    </> : <div className="unavailable-chart" role="status">{loading ? '正在计算预测情景…' : error || missing.join('；') || '等待预测数据'}</div>}
+    {warnings.length ? <details className="forecast-warnings"><summary>数据与计算假设（{warnings.length}项）</summary><ul>{warnings.map(/* 展示影响结果解释的数据与模型限制。 */ (warning, index) => <li key={index}>{warning}</li>)}</ul></details> : null}
     <p className="disclaimer">现有资产分别计算收益，新增储蓄、奖金和期权只计本金。全部已记录资产均计入退休目标；固定资产按当前估值保持不变。通胀为情景假设；达标只表示积累到目标金额，不表示退休后支出可持续。模拟范围不能覆盖所有未来风险。</p>
     <div className="backtest-control"><button type="button" disabled={testing || loading} onClick={/* 用户主动请求滚动回测。 */ () => setRun(value => ({url,count:value.count+1}))}>{testing ? '正在回测…' : '运行历史回测'}</button><small>仅用历史时点之前的数据，比较1、3、5年预测</small></div>
     {testError && <p role="status">{testError}</p>}

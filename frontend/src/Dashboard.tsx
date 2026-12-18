@@ -5,6 +5,7 @@
 import { Accounts, AccountPicker } from "./AccountPanel";
 import { DataExport } from "./DataExport";
 import { IncomePlanner } from "./IncomePlanner";
+import SalaryCalendarPage from "./SalaryCalendarPage";
 import type { IncomeSettings, IncomeInput } from "./income";
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -152,6 +153,7 @@ const navigationPages = [
   { hash: "#overview", label: "总览", title: "看看财富生长到哪里了" },
   { hash: "#assets", label: "资产", title: "管理你的每一笔资产" },
   { hash: "#income", label: "月收入记录", title: "管理你的收入计划" },
+  { hash: "#salary", label: "薪资日历", title: "实时收入与每日计薪日历" },
   { hash: "#market", label: "行情中心", title: "查看行情更新与数据覆盖" },
   { hash: "#history", label: "历史", title: "回顾资产走过的轨迹" },
 ] as const;
@@ -572,7 +574,7 @@ export default function Dashboard() {
             <p className="eyebrow">{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Shanghai" })} · {activePage.label}</p>
             <h1>{user.displayName}，{activePage.title}</h1>
           </div>
-          {activeNav !== "#income" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>}
+          {activeNav !== "#income" && activeNav !== "#salary" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>}
         </div>
 
         <section className="summary-grid" id="overview" hidden={activeNav !== "#overview"} aria-label="资产总览">
@@ -626,6 +628,10 @@ export default function Dashboard() {
 
         <section className="income-page" id="income" hidden={activeNav !== "#income"} aria-label="月收入记录">
           <IncomePlanner key={user.id} income={income} saving={savingIncome} onSave={saveIncome} />
+        </section>
+
+        <section className="salary-page" id="salary" hidden={activeNav !== "#salary"} aria-label="薪资日历">
+          <SalaryCalendarPage active={activeNav === "#salary"} onUnauthorized={/* 薪资日历登录失效时离开当前账号。 */ () => setUser(null)} />
         </section>
 
         {activeNav === "#market" && <MarketCenter key={user.id} />}

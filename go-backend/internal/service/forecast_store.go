@@ -255,6 +255,15 @@ func ForecastFromSnapshot(in ForecastInput, summary Retirement, warnings []strin
 	if err != nil {
 		result = ForecastResult{State: "unavailable", Model: "joint-block-v1", AsOf: in.AsOf.Format("2006-01-02"), Options: o, Series: []ForecastPoint{}, Assets: []ForecastAsset{}, Warnings: []string{}, Missing: []string{err.Error()}, ValuationBasis: "stored_assets"}
 	}
+	if result.Series == nil {
+		result.Series = []ForecastPoint{}
+	}
+	if result.Assets == nil {
+		result.Assets = []ForecastAsset{}
+	}
+	if result.Options.Benchmarks == nil {
+		result.Options.Benchmarks = map[int64]string{}
+	}
 	result.Warnings = append(warnings, result.Warnings...)
 	summary.ProjectedYears = nil
 	summary.ProjectedDate = ""

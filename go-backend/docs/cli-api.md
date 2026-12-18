@@ -22,6 +22,7 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 
 - 写入金额参数使用主货币单位：`amount: 100` 表示 100 元/美元等。
 - 资产 `amount`、工资/储蓄/奖金及退休目标响应金额均为整数分；新增响应标注 `moneyUnit: "minor"`。期权每份 `strikePrice`、`marketPrice` 在请求和响应中均为所选币种的主单位，详见 [收入到账与退休预测](compensation.md)。
+- 薪资日历响应中的金额和基数均为整数分并标注 `moneyUnit: "minor"`；保存计薪配置时请求金额使用主货币单位元。
 - 总览使用 `totalCnyMinor` / `valueCnyMinor`，单位是人民币分；`share` 为 0–1 的比例。
 - `annualRate` 写入值为百分数，`2` 表示 2%；这是预测假设，不是真实个人投资收益。
 - 日期筛选采用 `YYYY-MM-DD`，资产历史为 Asia/Shanghai 的业务日期。
@@ -36,6 +37,7 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 | `GET /api/portfolio/summary` | 无 | 总额、类别/币种汇总、assetCount、汇率日期与 stale；不会写资产或快照 |
 | `GET /api/history` | 可选 `from`、`to`、`limit`（默认 365，最多 3650） | 范围内最近 limit 条，以日期升序返回；范围包含两端 |
 | `GET /api/income` | 无 | `income`，包含 version |
+| `GET /api/salary-calendar` | 可选 `month=YYYY-MM`，默认当前上海月份 | `month`、`settings`（含 version）、`days`、`summary` 和 `moneyUnit: "minor"`；`summary` 始终按当前上海时刻计算 |
 | `GET /api/retirement` | 无 | 退休目标汇总和含各自 version 的 items |
 | `GET /api/retirement/items` | 无 | `items` 目标明细 |
 | `GET /api/market` | 指定 `code`、`category`、`days`；不指定 code 查询当前证券持仓 | 复用现有行情格式，含来源、日期、可能的 stale / errors |
@@ -63,6 +65,9 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 | `PATCH /api/assets` | id、version；可选 name、note、amount、quantity、currency、annualRate | 200；before/after，更新后的完整资产在 after 中 |
 | `POST /api/assets/archive` | id、version | 200；保留原资产，记录 archived_at；后续当前总览、行情刷新、退休计算及快照排除它 |
 | `PATCH /api/income` | version；可选 monthlySalary、monthlySavings、annualBonus、bonusSettings、options | 200；只修改指定字段，零值合法 |
+| `PUT /api/salary-calendar/settings` | version；完整计薪配置，金额字段使用元 | 200；返回保存后的 `settings` 和新版本；首次保存传 version 0 |
+| `PUT /api/salary-calendar/days` | date、version、status；时段事假另需 leaveStartMinutes、leaveEndMinutes | 200；返回保存后的每日出勤记录 `record`；首次标记传 version 0 |
+| `DELETE /api/salary-calendar/days` | JSON 对象：date、version | 200；清除指定日期的手工出勤标记；支持编号重放和 dryRun |
 | `POST /api/retirement` | name、amount；可选 category、currency（默认 CNY） | 201；新增目标明细，返回退休汇总和 before/after |
 | `PATCH /api/retirement/items` | id、version；可选 name、category、amount、currency | 200；修改指定明细并返回汇总和 before/after |
 | `DELETE /api/retirement/items` | JSON 对象：id、version | 200；仅网页会话，删除指定明细；支持编号重放和 dryRun |
@@ -76,6 +81,14 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 估值刷新获取行情后再提交事务。如果期间持仓版本改变或归档，返回 version_conflict，不应用那次刷新。部分行情失败时保留失败资产原估值，响应 complete 为 false，并在 errors 逐项说明；成功项目仍可写入。snapshotRecorded 为 false 时不能宣称历史已记录，通常是缺失汇率。重试已成功请求直接返回原响应，不重新获取行情。
 
 每天只有一个资产总额快照：实际资产变更/归档会更新当日快照，过去日期的历史保持原值。只有修改工资或退休计划不会改变资产历史。
+
+## 薪资日历
+
+`GET /api/salary-calendar` 返回指定月份的月历和当前收入汇总。`days` 只包含请求月份，`summary` 始终代表当前上海时刻；`summary.live` 给出前端按秒推进当日收入所需的工作区间、休息区间、时段事假和每秒税前收入（分/秒），税后展示按 `net_ratio` 换算。节假日与调休补班内置 2025–2027 年安排，法定节假日按带薪处理。
+
+`PUT /api/salary-calendar/settings` 是完整替换请求，字段使用 camelCase：`monthlySalary`、`workStartMinutes`、`workEndMinutes`、`breaks`、`workdays`、`overtimeMultiplier`、`earlyOffWeekdays`、`earlyOffDates`、`payday`、`startDate` 和 `payroll`。`workdays` 使用 1=周一 到 7=周日；`breaks` 的起止时间为当天零点起的分钟数。`payroll` 包含税后估算开关、默认展示方式、城市预设（`custom` / `shanghai`）、社保与公积金基数方式、比例、固定扣除和社保开始时间；响应使用 snake_case，金额和基数均以分返回。
+
+单日出勤标记的 `status` 支持：`workday`（加班，按加班倍率计薪）、`off`（休息，不计薪）、`annual_leave`（年假，按基础日薪计薪）、`personal_leave_full`（全天事假，不计薪）和 `personal_leave_part`（时段事假，按起止分钟扣除）。时段事假的 `leaveStartMinutes` 与 `leaveEndMinutes` 取值范围为 0–1440，且开始必须早于结束。配置和出勤标记均使用整数 `version` 乐观锁，写入必须带 `Idempotency-Key`，并支持 `?dryRun=true` 预览。
 
 ## 示例
 

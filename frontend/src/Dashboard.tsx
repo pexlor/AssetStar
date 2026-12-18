@@ -351,9 +351,11 @@ export default function Dashboard() {
   const currentPortfolio = useMemo(/* 仅汇总当前资产，未来预测统一读取后端。 */ () => calculatePortfolio(displayAssets, exchangeRates, 0), [displayAssets, exchangeRates]);
   const total=currentPortfolio?.total??0;
   const weightedRate=currentPortfolio?.weightedRate??0;
-  const endForecast=forecastData?.state==="ready"&&!forecastLoading?forecastData.series[forecastData.series.length-1]:null;
+  const forecastSeries=forecastData?.series??[];
+  const forecastAssets=forecastData?.assets??[];
+  const endForecast=forecastData?.state==="ready"&&!forecastLoading?forecastSeries[forecastSeries.length-1]??null:null;
   const monthlyForecast=forecastData?.state==="ready"&&!forecastLoading?forecastData.thisMonth:null;
-  const selectedForecast=forecastData?.state==="ready"&&!forecastLoading?forecastData.assets.find(/* 查找当前详情资产的本币预测。 */ item=>item.id===selected?.id):undefined;
+  const selectedForecast=forecastData?.state==="ready"&&!forecastLoading?forecastAssets.find(/* 查找当前详情资产的本币预测。 */ item=>item.id===selected?.id):undefined;
 
   useEffect(/* 身份切换后只读取该用户的本机情景，避免旧账号设置影响新账号。 */ ()=>{
     const owner=user?.id??null;

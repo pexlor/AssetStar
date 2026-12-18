@@ -16,6 +16,11 @@ func ReadIncome(q Queryer, userID int64) (Income, error) {
 	var raw string
 	err := q.QueryRow(`SELECT monthly_salary,monthly_savings,annual_bonus,updated_at,version,compensation FROM income_settings WHERE user_id=?`, userID).Scan(&i.MonthlySalary, &i.MonthlySavings, &i.AnnualBonus, &i.UpdatedAt, &i.Version, &raw)
 	if errors.Is(err, sql.ErrNoRows) {
+		// 旧用户可能只保存过日历。仅读取，不在浏览时执行迁移。
+		err = q.QueryRow(`SELECT COALESCE(json_extract(settings,'$.monthly_salary'),0) FROM salary_settings WHERE user_id=?`, userID).Scan(&i.MonthlySalary)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return i, err
+		}
 		i.Options = []OptionGrant{}
 		i.Cashflows = []Cashflow{}
 		i.ForecastAsOf = time.Now().In(planningZone).Format("2006-01-02")
@@ -50,6 +55,16 @@ type IncomePatch struct {
 // PatchIncome 合并已提供的收入字段，校验并持久化奖金和期权安排。
 func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income, error) {
 	after := before
+	settings, err := salaryForIncome(tx, userID, before)
+	if err != nil {
+		return before, err
+	}
+	if settings.IncomeSalary != nil || settings.BonusStart != "" {
+		return before, &APIError{409, "income_conflict", "请先确认两处收入设置的差异"}
+	}
+	if x.BonusSettings != nil && !x.BonusSettings.CustomStart && settings.StartDate != nil {
+		x.BonusSettings.WorkStartDate = *settings.StartDate
+	}
 	if x.MonthlySalary == nil && x.MonthlySavings == nil && x.AnnualBonus == nil && x.BonusSettings == nil && x.Options == nil {
 		return after, invalid("至少提供一个收入字段")
 	}
@@ -79,6 +94,24 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 	if err := ValidateCompensation(after.BonusSettings, after.Options); err != nil {
 		return after, err
 	}
+	// 兼容旧客户端改薪，同时使已打开的计薪设置版本失效。
+	if x.BonusSettings != nil && x.BonusSettings.CustomStart && settings.StartDate != nil && before.BonusSettings != nil && !before.BonusSettings.CustomStart {
+		// 旧入职日可能仅存在于奖金规则中，改用独立日期之前先保留它。
+		if _, err = tx.Exec(`INSERT INTO salary_settings(user_id,settings) VALUES(?,json_object('start_date',?))
+        ON CONFLICT(user_id) DO UPDATE SET settings=json_set(settings,'$.start_date',?),updated_at=CURRENT_TIMESTAMP`, userID, *settings.StartDate, *settings.StartDate); err != nil {
+			return before, err
+		}
+	}
+	if x.MonthlySalary != nil && settings.Version > 0 {
+		if _, err = tx.Exec(`UPDATE salary_settings SET settings=json_remove(settings,'$.monthly_salary'),updated_at=CURRENT_TIMESTAMP WHERE user_id=?`, userID); err != nil {
+			return before, err
+		}
+	}
+	return storeIncome(tx, userID, after)
+}
+
+// storeIncome 在当前事务中写入收入，保留其他收入项及其金额精度。
+func storeIncome(tx *sql.Tx, userID int64, after Income) (Income, error) {
 	raw, err := json.Marshal(compensationSettings{after.BonusSettings, after.Options})
 	if err != nil {
 		return after, err

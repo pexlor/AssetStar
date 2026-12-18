@@ -1,3 +1,4 @@
+import type { IncomeSettings, Cashflow } from "./income";
 // 薪资日历数据模型与计算工具：处理上海时区、实时计薪快照、月历网格和配置转换。
 
 export type SalaryDayStatus = "workday" | "off" | "annual_leave" | "personal_leave_full" | "personal_leave_part";
@@ -54,7 +55,7 @@ export type SalarySettingsData = {
 };
 
 // SalarySettings 在计薪配置之外附带乐观锁版本与更新时间。
-export type SalarySettings = SalarySettingsData & { version: number; updated_at?: string };
+export type SalarySettings = SalarySettingsData & { income_version: number; income_salary?: number; bonus_start?: string; version: number; updated_at?: string };
 
 // SalaryPayrollInput 描述写入请求中的税后配置，金额使用主货币单位。
 export type SalaryPayrollInput = {
@@ -198,6 +199,9 @@ export type SalarySummary = {
 
 // SalaryCalendar 汇总薪资页面一次读取所需的配置、月历和实时收入汇总。
 export type SalaryCalendar = {
+  income: IncomeSettings;
+  events: Cashflow[];
+  month_payout: SalaryPayout | null;
   month: string;
   settings: SalarySettings;
   days: SalaryCalendarDay[];

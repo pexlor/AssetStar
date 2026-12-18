@@ -1,7 +1,7 @@
 // 收入计划数据模型与计算工具：生成期权归属批次并预览下次年终奖。
 
 // BonusSettings 描述入职日期、奖金领取月日和奖金所属年度偏移。
-export type BonusSettings = { workStartDate: string; payMonth: number; payDay: number; yearOffset: number };
+export type BonusSettings = { customStart?: boolean; workStartDate: string; payMonth: number; payDay: number; yearOffset: number };
 // OptionBatch 描述一批期权的归属日期、数量和变现方式。
 export type OptionBatch = { vestDate: string; quantity: number; cashMode: 'immediate' | 'date' | 'hold'; cashDate: string };
 // OptionGrant 描述一份期权授予的币种、价格、税率与归属批次。
@@ -12,7 +12,7 @@ export type Cashflow = { date: string; amount: number; currency: string; kind?: 
 export type IncomeSettings = { version: number; monthly_salary: number; monthly_savings: number; annual_bonus: number; updated_at: string | null; bonus_settings: BonusSettings | null; options: OptionGrant[]; cashflows: Cashflow[]; forecast_as_of: string };
 // IncomeInput 按版本局部更新，金额以元提交，未编辑的部分由服务端保留。
 export type IncomeInput = { version: number } & (
-  | { monthlySalary: number; monthlySavings: number }
+  | { monthlySavings: number }
   | { annualBonus: number; bonusSettings?: BonusSettings }
   | { options: OptionGrant[] }
 );

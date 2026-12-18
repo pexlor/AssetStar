@@ -19,6 +19,7 @@ func salaryTestTime(value string) time.Time {
 // salaryTestSettings 构造与 Swift 基准测试一致的薪资配置。
 func salaryTestSettings() SalarySettingsData {
 	settings := defaultSalarySettings()
+	settings.MonthlySalary = 1_000_000
 	start := "2025-01-01"
 	settings.StartDate = &start
 	settings.Payroll.IsEnabled = true

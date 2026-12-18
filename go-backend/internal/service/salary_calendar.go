@@ -153,8 +153,12 @@ type SalarySettingsData struct {
 
 // SalarySettings 在持久化配置之外附带版本与更新时间，供接口返回。
 type SalarySettings struct {
-	Version   int64  `json:"version"`
-	UpdatedAt string `json:"updated_at,omitempty"`
+	IncomeVersion int64 `json:"income_version"`
+	// 仅在两份旧数据不一致时返回另一个候选值。
+	IncomeSalary *int64 `json:"income_salary,omitempty"`
+	BonusStart   string `json:"bonus_start,omitempty"`
+	Version      int64  `json:"version"`
+	UpdatedAt    string `json:"updated_at,omitempty"`
 	SalarySettingsData
 }
 
@@ -202,6 +206,10 @@ type SalaryEarlyOffDateInput struct {
 
 // SalarySettingsInput 描述薪资日历配置的完整写入请求，金额使用主货币单位。
 type SalarySettingsInput struct {
+	IncomeVersion      *int64                       `json:"incomeVersion"`
+	ResolveSalary      bool                         `json:"resolveSalary"`
+	ResolveDate        bool                         `json:"resolveDate"`
+	KeepBonusDate      bool                         `json:"keepBonusDate"`
 	Version            *int64                       `json:"version"`
 	MonthlySalary      float64                      `json:"monthlySalary"`
 	WorkStartMinutes   int                          `json:"workStartMinutes"`
@@ -332,6 +340,11 @@ type SalarySummary struct {
 
 // SalaryCalendar 汇总薪资页面一次读取所需的配置、月历和实时收入汇总。
 type SalaryCalendar struct {
+	Income Income `json:"income"`
+	// MonthPayout 按正在查看的月份计算，独立于今日的实时汇总。
+	MonthPayout *SalaryPayout `json:"month_payout"`
+	// Events 只包含本月奖金与期权变现，不参与日薪汇总。
+	Events   []Cashflow          `json:"events"`
 	Month    string              `json:"month"`
 	Settings SalarySettings      `json:"settings"`
 	Days     []SalaryCalendarDay `json:"days"`
@@ -341,7 +354,7 @@ type SalaryCalendar struct {
 // defaultSalarySettings 构造未保存配置时使用的默认计薪设置。
 func defaultSalarySettings() SalarySettingsData {
 	return SalarySettingsData{
-		MonthlySalary:      salaryDefaultMonthlyMinor,
+		MonthlySalary:      0,
 		WorkStartMinutes:   9 * 60,
 		WorkEndMinutes:     18*60 + 30,
 		Breaks:             []SalaryBreak{{Name: "午休", StartMinutes: 12 * 60, EndMinutes: 13 * 60}, {Name: "晚休", StartMinutes: 18 * 60, EndMinutes: 18*60 + 30}},
@@ -532,28 +545,38 @@ func normalizeSalaryPayroll(x SalaryPayrollInput) (SalaryPayroll, error) {
 	}, nil
 }
 
-// ReadSalarySettings 读取用户的计薪配置；首次使用时沿用月收入记录中的工资并填入默认值。
+// ReadSalarySettings 读取统一的税前工资及日历规则。
 func ReadSalarySettings(q Queryer, userID int64) (SalarySettings, error) {
-	var raw string
-	var version int64
-	var updated sql.NullString
-	err := q.QueryRow(`SELECT settings,version,updated_at FROM salary_settings WHERE user_id=?`, userID).Scan(&raw, &version, &updated)
-	if errors.Is(err, sql.ErrNoRows) {
-		data := defaultSalarySettings()
-		var incomeSalary int64
-		if incomeErr := q.QueryRow(`SELECT monthly_salary FROM income_settings WHERE user_id=?`, userID).Scan(&incomeSalary); incomeErr == nil && incomeSalary > 0 {
-			data.MonthlySalary = incomeSalary
-		} else if incomeErr != nil && !errors.Is(incomeErr, sql.ErrNoRows) {
-			return SalarySettings{}, incomeErr
-		}
-		return SalarySettings{SalarySettingsData: data}, nil
-	}
+	income, err := ReadIncome(q, userID)
 	if err != nil {
 		return SalarySettings{}, err
 	}
-	data := defaultSalarySettings()
-	if err = json.Unmarshal([]byte(raw), &data); err != nil {
-		return SalarySettings{}, err
+	return salaryForIncome(q, userID, income)
+}
+
+// salaryForIncome 在读取时合并旧记录，冲突项保持原值，等用户分别确认。
+func salaryForIncome(q Queryer, userID int64, income Income) (SalarySettings, error) {
+	s := SalarySettings{IncomeVersion: income.Version, SalarySettingsData: defaultSalarySettings()}
+	data := &s.SalarySettingsData
+	data.MonthlySalary = income.MonthlySalary
+	var raw string
+	err := q.QueryRow(`SELECT settings,version,updated_at FROM salary_settings WHERE user_id=?`, userID).Scan(&raw, &s.Version, &s.UpdatedAt)
+	if err == nil {
+		if err = json.Unmarshal([]byte(raw), data); err != nil {
+			return s, err
+		}
+		if data.MonthlySalary != income.MonthlySalary {
+			s.IncomeSalary = &income.MonthlySalary
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return s, err
+	}
+	if b := income.BonusSettings; b != nil && !b.CustomStart {
+		if data.StartDate == nil {
+			data.StartDate = &b.WorkStartDate
+		} else if *data.StartDate != b.WorkStartDate {
+			s.BonusStart = b.WorkStartDate
+		}
 	}
 	if data.Breaks == nil {
 		data.Breaks = []SalaryBreak{}
@@ -567,20 +590,49 @@ func ReadSalarySettings(q Queryer, userID int64) (SalarySettings, error) {
 	if data.EarlyOffDates == nil {
 		data.EarlyOffDates = []SalaryEarlyOffDate{}
 	}
-	return SalarySettings{Version: version, UpdatedAt: updated.String, SalarySettingsData: data}, nil
+	return s, nil
 }
 
-// SaveSalarySettings 在事务中保存完整计薪配置，并返回由数据库触发器递增后的版本。
+// SaveSalarySettings 在同一事务保存工资、关联的奖金日期及工作规则，冲突时不写入。
 func SaveSalarySettings(tx *sql.Tx, userID int64, input SalarySettingsInput) (SalarySettings, error) {
+	income, err := ReadIncome(tx, userID)
+	if err != nil {
+		return SalarySettings{}, err
+	}
+	current, err := salaryForIncome(tx, userID, income)
+	if err != nil {
+		return SalarySettings{}, err
+	}
+	if (input.IncomeVersion != nil && *input.IncomeVersion != income.Version) ||
+		(current.IncomeSalary != nil && !input.ResolveSalary) || (current.BonusStart != "" && !input.ResolveDate) ||
+		((current.IncomeSalary != nil || current.BonusStart != "") && input.IncomeVersion == nil) {
+		return SalarySettings{}, &APIError{409, "income_conflict", "收入设置有差异，请重新确认"}
+	}
 	data, err := normalizeSalarySettings(input)
 	if err != nil {
 		return SalarySettings{}, err
 	}
+	income.MonthlySalary = data.MonthlySalary
+	if b := income.BonusSettings; b != nil && !b.CustomStart {
+		if current.BonusStart != "" && input.KeepBonusDate {
+			b.CustomStart = true
+		} else if data.StartDate != nil {
+			b.WorkStartDate = *data.StartDate
+		} else if income.AnnualBonus > 0 {
+			return SalarySettings{}, invalid("请先为年终奖设置独立起算日，再清除入职日期")
+		} else {
+			b.CustomStart = true
+		}
+	}
+	if _, err = storeIncome(tx, userID, income); err != nil {
+		return SalarySettings{}, err
+	}
+	// 月薪仅写入 income_settings，日历不再保存另一份工资。
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return SalarySettings{}, err
 	}
-	if _, err = tx.Exec(`INSERT INTO salary_settings(user_id,settings) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET settings=excluded.settings,updated_at=CURRENT_TIMESTAMP`, userID, string(raw)); err != nil {
+	if _, err = tx.Exec(`INSERT INTO salary_settings(user_id,settings) VALUES(?,json_remove(?,'$.monthly_salary')) ON CONFLICT(user_id) DO UPDATE SET settings=excluded.settings,updated_at=CURRENT_TIMESTAMP`, userID, string(raw)); err != nil {
 		return SalarySettings{}, err
 	}
 	return ReadSalarySettings(tx, userID)
@@ -666,7 +718,11 @@ func DeleteSalaryDay(tx *sql.Tx, userID int64, date string) error {
 
 // ReadSalaryCalendar 读取配置和出勤标记，生成指定月份月历与当前时刻的收入汇总。
 func ReadSalaryCalendar(q Queryer, userID int64, month string, now time.Time) (SalaryCalendar, error) {
-	settings, err := ReadSalarySettings(q, userID)
+	income, err := ReadIncome(q, userID)
+	if err != nil {
+		return SalaryCalendar{}, err
+	}
+	settings, err := salaryForIncome(q, userID, income)
 	if err != nil {
 		return SalaryCalendar{}, err
 	}
@@ -681,9 +737,12 @@ func ReadSalaryCalendar(q Queryer, userID int64, month string, now time.Time) (S
 	}
 	calc := newSalaryCalculator(settings.SalarySettingsData, records)
 	return SalaryCalendar{
-		Month:    monthStart.Format("2006-01"),
-		Settings: settings,
-		Days:     calc.calendarDays(monthStart, now),
-		Summary:  calc.summary(now),
+		Income:      income,
+		MonthPayout: salaryPayoutFromFloat(calc.projectedPayout(monthStart)),
+		Events:      CompensationEvents(income, monthStart.AddDate(0, 0, -1), monthStart.AddDate(0, 1, -1)),
+		Month:       monthStart.Format("2006-01"),
+		Settings:    settings,
+		Days:        calc.calendarDays(monthStart, now),
+		Summary:     calc.summary(now),
 	}, nil
 }

@@ -56,30 +56,31 @@ function GrantEditor({ grant, onChange }: /* 定义单份授予编辑器的数�
 
 // PlannerProps 包含已保存的收入、提交状态与局部更新回调。
 type PlannerProps = {
+  startDate: string;
   income: IncomeSettings;
   saving: boolean;
   onSave: (input: IncomeInput) => Promise<void>;
 };
 
 // Editor 用数组下标定位单份授予，末尾下标代表新增。
-type Editor = 'salary' | 'bonus' | number;
+type Editor = 'savings' | 'bonus' | number;
 
 // IncomeEditor 仅在打开时创建单项草稿，提交成功或取消后丢弃。
-function IncomeEditor({ income, saving, onSave, editor, onClose }: PlannerProps & {
+function IncomeEditor({ startDate, income, saving, onSave, editor, onClose }: PlannerProps & {
   editor: Editor;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const original = typeof editor === 'number' ? income.options[editor] : undefined;
-  const [grant, setGrant] = useState<OptionGrant>(original ?? {
+  const [grant, setGrant] = useState<OptionGrant>(original ? {...original, batches:original.batches ?? []} : {
     name: '', currency: 'CNY', quantity: 100, strikePrice: 0, marketPrice: 0, taxRate: 0, batches: [],
   });
   const [bonus, setBonus] = useState(income.annual_bonus ? String(income.annual_bonus / 100) : '');
   const [settings, setSettings] = useState(income.bonus_settings ?? {
-    workStartDate: '', payMonth: 2, payDay: 28, yearOffset: 1,
+    workStartDate: startDate, customStart: !startDate, payMonth: 2, payDay: 28, yearOffset: 1,
   });
-  const title = editor === 'salary' ? '工资与储蓄' : editor === 'bonus' ? '年终奖' : original ? '编辑期权授予' : '添加期权授予';
+  const title = editor === 'savings' ? '每月储蓄目标' : editor === 'bonus' ? '年终奖' : original ? '编辑期权授予' : '添加期权授予';
   const preview = Number(bonus) > 0 && settings.workStartDate
     ? nextBonus(Number(bonus), settings, income.forecast_as_of) : null;
   const { version } = income;
@@ -105,9 +106,9 @@ function IncomeEditor({ income, saving, onSave, editor, onClose }: PlannerProps 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
-    if (editor === 'salary') {
+    if (editor === 'savings') {
       const data = new FormData(event.currentTarget);
-      void save({ version, monthlySalary: Number(data.get('salary')), monthlySavings: Number(data.get('savings')) });
+      void save({ version, monthlySavings: Number(data.get('savings')) });
     } else if (editor === 'bonus') {
       void save({ version, annualBonus: Number(bonus), bonusSettings: Number(bonus) > 0 ? settings : undefined });
     } else {
@@ -136,17 +137,20 @@ function IncomeEditor({ income, saving, onSave, editor, onClose }: PlannerProps 
     <form onSubmit={submit}>
       <h3 id="income-editor-title">{title}</h3>
       <div className="income-fields" inert={saving}>
-        {editor === 'salary' ? <div className="planner-grid">
-          <label>月工资（元）<input required type="number" inputMode="decimal" min="0" step="0.01" name="salary"
-            defaultValue={income.monthly_salary || income.monthly_savings ? income.monthly_salary / 100 : ''} placeholder="0.00" /></label>
-          <label>每月预计储蓄（元）<input type="number" inputMode="decimal" min="0" step="0.01" name="savings"
+        {editor === 'savings' ? <div className="planner-grid">
+          <label>每月计划储蓄（元）<input type="number" inputMode="decimal" min="0" step="0.01" name="savings"
             defaultValue={income.monthly_savings / 100 || ''} placeholder="选填，默认 0" /></label>
         </div> : editor === 'bonus' ? <>
           <div className="planner-grid">
             <label>全年税前年终奖（元）<input required type="number" inputMode="decimal" min="0" step="0.01"
               value={bonus} placeholder="0.00" onChange={/* 暂时允许清空金额。 */ e => setBonus(e.target.value)} /></label>
-            <label>入职日期<input required={Number(bonus) > 0} type="date" value={settings.workStartDate}
-              onChange={/* 更新奖金起算日。 */ e => setSettings({ ...settings, workStartDate: e.target.value })} /></label>
+            <label>奖金起算方式<select value={settings.customStart || !startDate ? "custom" : "hire"}
+              onChange={/* 默认跟随基本薪资，特殊情况允许独立起算。 */ e => setSettings({ ...settings, customStart: e.target.value === 'custom', workStartDate: startDate })}>
+              {startDate && <option value="hire">跟随入职日 · {startDate}</option>}
+              <option value="custom">自定义起算日</option>
+            </select></label>
+            {(settings.customStart || !startDate) && <label>奖金起算日<input required={Number(bonus) > 0} type="date" value={settings.workStartDate}
+              onChange={/* 独立日期仅影响年终奖。 */ e => setSettings({ ...settings, customStart:true, workStartDate:e.target.value })} /></label>}
             <label>发放月份<select value={settings.payMonth} onChange={/* 切换月份时将日期限定在月末以内。 */ e => {
               const payMonth = Number(e.target.value);
               setSettings({ ...settings, payMonth, payDay: Math.min(settings.payDay, bonusMonthDays(payMonth)) });
@@ -162,7 +166,7 @@ function IncomeEditor({ income, saving, onSave, editor, onClose }: PlannerProps 
           </div>
           {preview && preview.amount > 0 && <p className="bonus-preview">{preview.date} 预计到手 <b>{amountText(preview.amount / 100)}</b>
             （{preview.earningYear} 年在职比例 {(preview.ratio * 100).toFixed(2)}%）</p>}
-          <p className="planner-help">按所属年度在职天数折算，预计到手 90%。入职当天计入在职天数，2 月 29 日在平年按 28 日发放。填 0 可停用年终奖。</p>
+          <p className="planner-help">按所属年度在职天数折算，预计到手 90%。起算当天计入在职天数，2 月 29 日在平年按 28 日发放。填 0 可停用年终奖。</p>
         </> : <GrantEditor grant={grant} onChange={setGrant} />}
       </div>
       <div className="income-actions">
@@ -180,32 +184,19 @@ function bonusMonthDays(month: number) {
   return new Date(Date.UTC(2000, month, 0)).getUTCDate();
 }
 
-// IncomePlanner 默认展示已保存金额和近期到账，按需打开一个编辑框。
+// IncomePlanner 管理年终奖、期权与储蓄目标，按需打开一个编辑框。
 export function IncomePlanner(props: PlannerProps) {
   const { income } = props;
   const [editor, setEditor] = useState<Editor | null>(null);
-  const salary = income.monthly_salary / 100;
   const savings = income.monthly_savings / 100;
   const bonus = income.annual_bonus / 100;
-  const upcoming = income.cashflows.slice(0, 8);
   const next = income.cashflows.find(/* 从服务端结果读取下一次实际有金额的奖金。 */ e => e.kind === 'bonus');
 
   return <div className="income-summary">
-    <div className="income-row">
-      <h2>工资与储蓄</h2>
-      <button type="button" className="income-primary" onClick={/* 编辑月度金额。 */ () => setEditor('salary')}>
-        {salary || savings ? '修改工资与储蓄' : '记录工资'}
-      </button>
-    </div>
-    <dl className="income-metrics">
-      <div><dt>月工资</dt><dd>{amountText(salary)}</dd></div>
-      <div><dt>每月预计储蓄</dt><dd>{amountText(savings)}</dd></div>
-      <div><dt>全年工资</dt><dd>{amountText(salary * 12)}</dd></div>
-    </dl>
     <section>
       <div className="income-row">
         <h3>年终奖</h3>
-        <button type="button" onClick={/* 编辑奖金规则。 */ () => setEditor('bonus')}>{bonus ? '修改年终奖' : '设置年终奖'}</button>
+        <button type="button" disabled={props.saving} onClick={/* 编辑奖金规则。 */ () => setEditor('bonus')}>{bonus ? '修改年终奖' : '设置年终奖'}</button>
       </div>
       {bonus > 0 ? <>
         <p>全年税前 {amountText(bonus)} · 预计到手 {amountText(bonus * .9)}</p>
@@ -215,22 +206,17 @@ export function IncomePlanner(props: PlannerProps) {
     <section>
       <div className="income-row">
         <div><h3>期权授予</h3>{!income.options.length && <p>暂无授予</p>}</div>
-        <button type="button" onClick={/* 新增授予。 */ () => setEditor(income.options.length)}>添加期权授予</button>
+        <button type="button" disabled={props.saving} onClick={/* 新增授予。 */ () => setEditor(income.options.length)}>添加期权授予</button>
       </div>
       {income.options.map(/* 每份授予只显示摘要。 */ (item, i) => <div className="income-row grant-summary" key={i}>
-        <div><b>{item.name}</b><p>{item.quantity} 份 · {item.currency} · {item.batches.length} 期归属</p></div>
-        <button type="button" aria-label={'编辑期权 ' + item.name} onClick={/* 编辑指定授予。 */ () => setEditor(i)}>编辑</button>
+        <div><b>{item.name}</b><p>{item.quantity} 份 · {item.currency} · {item.batches?.length ?? 0} 期归属</p></div>
+        <button type="button" disabled={props.saving} aria-label={'编辑期权 ' + item.name} onClick={/* 编辑指定授予。 */ () => setEditor(i)}>编辑</button>
       </div>)}
     </section>
-    {upcoming.length > 0 && <section className="upcoming-income">
-      <details>
-        <summary>近期到账 · {upcoming[0].date} {upcoming[0].name} {amountText(upcoming[0].amount / 100, upcoming[0].currency)}</summary>
-        <ul>{upcoming.map(/* 按日期展示接下来最多八次到账。 */ (e, i) => <li key={i}>
-          <span>{e.date} · {e.name}{e.earning_year ? `（${e.earning_year} 年度）` : ''}</span>
-          <b>{amountText(e.amount / 100, e.currency)}</b>
-        </li>)}</ul>
-      </details>
-    </section>}
+    <section className="income-row">
+      <div><h3>储蓄目标</h3><p>{savings ? '每月计划储蓄 ' + amountText(savings) : '暂未设置每月目标'}</p></div>
+      <button type="button" disabled={props.saving} onClick={/* 仅更新目标。 */ () => setEditor('savings')}>设置储蓄目标</button>
+    </section>
     <p>收入计划不会自动计入资产。实际到账后，请在资产页更新余额。</p>
     {editor !== null && <IncomeEditor {...props} editor={editor} onClose={/* 关闭时销毁草稿。 */ () => setEditor(null)} />}
   </div>;

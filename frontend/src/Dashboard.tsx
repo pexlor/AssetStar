@@ -4,9 +4,7 @@
 
 import { Accounts, AccountPicker } from "./AccountPanel";
 import { DataExport } from "./DataExport";
-import { IncomePlanner } from "./IncomePlanner";
 import SalaryCalendarPage from "./SalaryCalendarPage";
-import type { IncomeSettings, IncomeInput } from "./income";
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { calculatePortfolio } from "./portfolio";
@@ -65,8 +63,6 @@ type HistoryEntry = {
   rate_date: string | null;
 };
 
-// emptyIncome 构造带初始版本和上海日期的空收入设置。
-const emptyIncome = (): IncomeSettings => ({ version: 0, monthly_salary: 0, monthly_savings: 0, annual_bonus: 0, updated_at: null, bonus_settings: null, options: [], cashflows: [], forecast_as_of: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" }) });
 
 
 const categoryMeta: Record<Category, /* 定义资产类别的中文名称、缩写和展示颜色。 */ { name: string; short: string; color: string }> = {
@@ -152,14 +148,16 @@ function StarMapMark() {
 const navigationPages = [
   { hash: "#overview", label: "总览", title: "看看财富生长到哪里了" },
   { hash: "#assets", label: "资产", title: "管理你的每一笔资产" },
-  { hash: "#income", label: "月收入记录", title: "管理你的收入计划" },
-  { hash: "#salary", label: "薪资日历", title: "实时收入与每日计薪日历" },
+  { hash: "#income", label: "收入", title: "管理你的收入" },
   { hash: "#market", label: "行情中心", title: "查看行情更新与数据覆盖" },
   { hash: "#history", label: "历史", title: "回顾资产走过的轨迹" },
 ] as const;
 
 // readNavigationPage 将有效页面地址映射为独立视图，首页及未知地址返回总览。
 function readNavigationPage() {
+  if (window.location.hash === "#salary" || window.location.hash === "#income-settings") {
+    return { hash: window.location.hash, label: "收入", title: "管理你的收入" };
+  }
   return navigationPages.find(/* 按当前地址匹配导航页面。 */ page => page.hash === window.location.hash) ?? navigationPages[0];
 }
 
@@ -167,6 +165,7 @@ function readNavigationPage() {
 export default function Dashboard() {
   const [activePage, setActivePage] = useState(readNavigationPage);
   const activeNav = activePage.hash;
+  const inIncome = activeNav === "#salary" || activeNav === "#income" || activeNav === "#income-settings";
   useEffect(/* 同步独立页面地址，支持直接打开、刷新及浏览器前进和后退。 */ () => {
     // syncNavigation 按当前地址切换唯一可见页面。
     function syncNavigation() {
@@ -186,7 +185,6 @@ export default function Dashboard() {
   const [marketPending, setMarketPending] = useState(false);
   const [marketChecked, setMarketChecked] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [income, setIncome] = useState<IncomeSettings>(emptyIncome());
   const [activeFilter, setActiveFilter] = useState<"all" | Category>("all");
   const [assetPage, setAssetPage] = useState(0);
   const [allocationMode, setAllocationMode] = useState<"category" | "asset">("category");
@@ -207,7 +205,6 @@ export default function Dashboard() {
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const [savingIncome, setSavingIncome] = useState(false);
   const [toast, setToast] = useState("");
   const [selected, setSelected] = useState<Asset | null>(null);
   const [exchangeRates, setExchangeRates] = useState<Partial<Record<Currency, number>>>({ CNY: 1 });
@@ -253,7 +250,7 @@ export default function Dashboard() {
           return null;
         }
         const data = await response.json() as /* 定义仪表盘接口返回的用户、持仓、历史、收入和汇率数据。 */ {
-          user?: User; assets?: Asset[]; history?: HistoryEntry[]; income?: IncomeSettings;
+          user?: User; assets?: Asset[]; history?: HistoryEntry[];
           rates?: Partial<Record<Currency, number>>; date?: string; stale?: boolean; error?: string; marketResults?: MarketReturnMeta[];
         };
         if (!response.ok) throw new Error(data.error || "读取本地账本失败");
@@ -265,7 +262,6 @@ export default function Dashboard() {
         setAssets(dashboard.assets ?? []);
         setMarketRates(mergeMarketResults({}, dashboard.marketResults ?? [], 1095));
         setHistory(dashboard.history ?? []);
-        setIncome(dashboard.income ?? emptyIncome());
         setExchangeRates(dashboard.rates ?? { CNY: 1 });
         setExchangeDate(dashboard.date ?? "");
         setExchangeStale(Boolean(dashboard.stale));
@@ -365,29 +361,6 @@ export default function Dashboard() {
       setHistory(data.history ?? []);
     } catch {
       setToast("资产已保存，但历史走势读取失败");
-    }
-  }
-
-  // saveIncome 仅更新当前编辑的收入项，失败时由编辑框保留草稿并提示。
-  async function saveIncome(input: IncomeInput) {
-    setSavingIncome(true);
-    try {
-      const response = await fetch("/api/income", {
-        method: "PATCH",
-        headers: mutationHeaders(),
-        body: JSON.stringify(input),
-      });
-      const data = await response.json();
-      if (activeUserId.current !== user?.id) return;
-      if (response.status === 401) {
-        setUser(null);
-        return;
-      }
-      if (!response.ok) throw new Error(data.error || "保存失败，请重试");
-      setIncome(data.income);
-      setToast("收入计划已更新");
-    } finally {
-      setSavingIncome(false);
     }
   }
 
@@ -536,7 +509,6 @@ export default function Dashboard() {
     setAssets([]);
     setMarketRates({});
     setHistory([]);
-    setIncome(emptyIncome());
     setAssetsLoading(false);
     setSelected(null);
     setExchangeRates({ CNY: 1 });
@@ -557,7 +529,7 @@ export default function Dashboard() {
           <StarMapMark /><span>资产星图</span>
         </a>
         <nav aria-label="主要导航">
-          {navigationPages.map(/* 渲染独立页面入口，并标记当前所在页面。 */ page => <a key={page.hash} className={activeNav === page.hash ? "nav-active" : ""} aria-current={activeNav === page.hash ? "page" : undefined} href={page.hash}>{page.label}</a>)}
+          {navigationPages.map(/* 渲染独立页面入口，并标记当前所在页面。 */ page => <a key={page.hash} className={(inIncome ? "#income" : activeNav) === page.hash ? "nav-active" : ""} aria-current={(inIncome ? "#income" : activeNav) === page.hash ? "page" : undefined} href={page.hash}>{page.label}</a>)}
         </nav>
         <div className="header-actions">
           <div className="user-chip"><span className="avatar">{user.displayName.slice(0, 1)}</span><span className="user-meta"><strong>{user.displayName}</strong><small>{user.email}</small></span></div>
@@ -574,7 +546,7 @@ export default function Dashboard() {
             <p className="eyebrow">{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Shanghai" })} · {activePage.label}</p>
             <h1>{user.displayName}，{activePage.title}</h1>
           </div>
-          {activeNav !== "#income" && activeNav !== "#salary" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>}
+          {!inIncome && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>}
         </div>
 
         <section className="summary-grid" id="overview" hidden={activeNav !== "#overview"} aria-label="资产总览">
@@ -626,13 +598,15 @@ export default function Dashboard() {
           </article>
         </section>
 
-        <section className="income-page" id="income" hidden={activeNav !== "#income"} aria-label="月收入记录">
-          <IncomePlanner key={user.id} income={income} saving={savingIncome} onSave={saveIncome} />
-        </section>
-
-        <section className="salary-page" id="salary" hidden={activeNav !== "#salary"} aria-label="薪资日历">
-          <SalaryCalendarPage active={activeNav === "#salary"} onUnauthorized={/* 薪资日历登录失效时离开当前账号。 */ () => setUser(null)} />
-        </section>
+        {inIncome && <section className="salary-page" aria-label="收入">
+          <div className="income-tabs" aria-label="收入视图">
+            {[["#income","收入概览"],["#salary","薪资日历"],["#income-settings","收入设置"]].map(
+              /* 保留旧日历地址及浏览器前进后退。 */ ([hash,label]) =>
+                <a key={hash} href={hash} aria-current={activeNav === hash ? "page" : undefined}>{label}</a>
+            )}
+          </div>
+          <SalaryCalendarPage key={user.id} tab={activeNav} onUnauthorized={/* 会话过期时退出。 */ () => setUser(null)} />
+        </section>}
 
         {activeNav === "#market" && <MarketCenter key={user.id} />}
         <div hidden={activeNav !== "#history"}>

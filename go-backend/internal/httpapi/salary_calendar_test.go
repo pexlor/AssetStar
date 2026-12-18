@@ -100,7 +100,10 @@ func TestSalaryCalendarSettingsVersioning(t *testing.T) {
 
 // TestSalaryCalendarDayMarksAndBearer 验证出勤标记写入、删除、版本校验和写令牌权限。
 func TestSalaryCalendarDayMarksAndBearer(t *testing.T) {
-	_, h, c := apiFixture(t)
+	db, h, c := apiFixture(t)
+	if _, err := db.Exec(`INSERT INTO income_settings(user_id,monthly_salary) VALUES(1,1000000)`); err != nil {
+		t.Fatal(err)
+	}
 	payload := `{"date":"2026-12-18","version":0,"status":"personal_leave_part","leaveStartMinutes":840,"leaveEndMinutes":960}`
 	status, v := requestAPI(t, h, c, "", "PUT", "/api/salary-calendar/days", payload, "day-1")
 	if status != 200 {
@@ -124,8 +127,7 @@ func TestSalaryCalendarDayMarksAndBearer(t *testing.T) {
 	if marked == nil || marked["record"] == nil || marked["record"].(map[string]any)["status"] != "personal_leave_part" {
 		t.Fatalf("calendar day=%v", marked)
 	}
-	summary := v["summary"].(map[string]any)
-	payout := summary["payout"].(map[string]any)
+	payout := v["month_payout"].(map[string]any)
 	if payout["leave_deduction"].(float64) <= 0 {
 		t.Fatalf("partial leave did not reduce payout: %v", payout)
 	}

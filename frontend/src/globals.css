@@ -647,3 +647,30 @@ body:has(.income-planner[open]) { overflow: hidden; }
   .salary-leave-range { grid-template-columns: 1fr; }
   .salary-weekday-toggles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* 收入子导航、到账和归属时间表 */
+.income-tabs { display:flex; gap:6px; background:#e8ebf7; border-radius:14px; padding:5px; width:fit-content; max-width:100%; }
+.income-tabs a { padding:10px 21px; font-size:14px; font-weight:600; color:#595f80; border-radius:10px; text-decoration:none; }
+.income-tabs a[aria-current] { background:white; color:var(--green); box-shadow:0 2px 6px #33397714; }
+.salary-page { font-family:system-ui,"Microsoft YaHei",sans-serif; grid-template-columns:minmax(0,1fr); }
+.salary-page .income-summary > .income-primary { margin-top:18px; }
+.salary-page .income-metrics dd { font-size:clamp(17px,2vw,23px); }
+.salary-page .income-summary > section { padding:18px 0; }
+.salary-page .salary-stat-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.schedule-list { overflow-wrap:anywhere; font-size:14px; }
+.salary-calendar-card .schedule-list { margin-top:24px; }
+.schedule-list > div { display:grid; grid-template-columns:100px minmax(0,1fr) auto; gap:16px; padding:14px 0; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; align-items:center; }
+.schedule-list > div:first-of-type { margin-top:16px; }
+.schedule-list time { color:var(--muted); font-size:13px; }
+.schedule-list b,.salary-day small { color:var(--green); }
+.salary-day small { font-size:11px; line-height:1.2; }
+@media(max-width:720px) {
+  .income-tabs { width:100%; gap:2px; }
+  .income-tabs a { padding:10px 0; text-align:center; font-size:13px; flex:1; }
+  .salary-page .salary-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .salary-page .salary-detail-grid { grid-template-columns: minmax(0,1fr); }
+  .salary-page .salary-stat-card strong { font-size:clamp(15px,4.5vw,20px); }
+  .schedule-list > div { grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; font-size:13px; }
+  .schedule-list time { grid-column:1/-1; font-size:12px; }
+  .salary-day small { font-size:9px; }
+}

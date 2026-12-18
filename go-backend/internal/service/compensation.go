@@ -13,6 +13,8 @@ var planningZone = time.FixedZone("Asia/Shanghai", 8*60*60)
 
 // BonusSettings 描述入职日期、奖金领取月日和奖金所属年度偏移。
 type BonusSettings struct {
+	// CustomStart 为真时奖金独立起算，否则跟随入职日期。
+	CustomStart   bool   `json:"customStart,omitempty"`
 	WorkStartDate string `json:"workStartDate"`
 	PayMonth      int    `json:"payMonth"`
 	PayDay        int    `json:"payDay"`

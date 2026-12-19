@@ -381,7 +381,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
     {tab==="#income" && !configured && settings.start_date && <LifetimeCard calendar={calendar} liveDelta={liveDelta} openBasic={openBasic}/>}
     {tab==="#income" && configured && <>
     <div className="salary-toolbar">
-      <div><h2>本月收入</h2><p className="salary-toolbar-note">按上海时间估算，实际金额以工资条为准。</p></div>
+      <div><h2>本月收入</h2></div>
       <div className="salary-toolbar-actions">
         {payrollEnabled ? <div className="segmented salary-mode-switch" role="group" aria-label="计薪口径">
           <button type="button" className={!displayNet ? "active" : ""} onClick={/* 切换为税前口径。 */ () => setUseNet(false)}>税前</button>

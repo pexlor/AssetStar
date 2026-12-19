@@ -424,22 +424,18 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
       <article className="salary-stat-card">
         <span>{displayNet ? "本周已赚（税后）" : "本周已赚"}</span>
         <strong>{formatSalaryMoney(weekAmount)}</strong>
-        <small>周一至当前时刻</small>
       </article>
       <article className="salary-stat-card">
         <span>{displayNet ? "本月已赚（税后）" : "本月已赚"}</span>
         <strong>{formatSalaryMoney(monthAmount)}</strong>
-        <small>本月 1 日至当前时刻</small>
       </article>
       <article className="salary-stat-card">
         <span>{displayNet ? "本月日均（税后）" : "本月日均收入"}</span>
         <strong>{formatSalaryMoney(averageDaily)}</strong>
-        <small>按 {summary.paid_days_in_month} 个有薪日计算</small>
       </article>
       <article className="salary-stat-card">
         <span>{displayNet ? "本月预计到手" : "本月预计应发"}</span>
         <strong>{formatSalaryMoney((displayNet ? net : summary.payout?.total) ?? 0)}</strong>
-        <small>含已标记的加班和请假</small>
       </article>
     </div>
 

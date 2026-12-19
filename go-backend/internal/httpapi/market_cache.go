@@ -88,7 +88,8 @@ func (c *marketCache) lastError(cat, code string) string {
 func (c *marketCache) busy(cat, code string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.flights[cat+":"+code] != nil
+	key := cat + ":" + code
+	return c.flights[key] != nil || c.flights["recent:"+key] != nil
 }
 
 // read 仅从数据库读取最近成功的年化及报价，并标记旧版本或同步失败状态。
@@ -152,11 +153,28 @@ func (c *marketCache) get(category, code string, days int, force bool) (marketRe
 
 // startSync 合并同证券的同步任务，限制并发及重试，并返回任务完成信号。
 func (c *marketCache) startSync(cat, code string, force bool) <-chan struct{} {
+	// 保留常规任务的全量检查和修复策略。
+	return c.startTask(cat, code, false, func(ctx context.Context, cat, code string) error {
+		return c.sync(ctx, cat, code, force)
+	})
+}
+
+// startTask 按证券合并手动与定时任务，统一管理并发、重试和失败记录。
+func (c *marketCache) startTask(cat, code string, recent bool, run func(context.Context, string, string) error) <-chan struct{} {
 	key := cat + ":" + code
 	c.mu.Lock()
 	if done := c.flights[key]; done != nil {
 		c.mu.Unlock()
 		return done
+	}
+	// 常规任务包含年化计算，若手动补齐正在运行，须等待它完成后再执行。
+	wait := c.flights["recent:"+key]
+	if recent {
+		if wait != nil {
+			c.mu.Unlock()
+			return wait
+		}
+		key = "recent:" + key
 	}
 	done := make(chan struct{})
 	c.flights[key] = done
@@ -164,6 +182,13 @@ func (c *marketCache) startSync(cat, code string, force bool) <-chan struct{} {
 	c.mu.Unlock()
 	go func() {
 		defer func() { c.mu.Lock(); delete(c.flights, key); close(done); c.mu.Unlock() }()
+		if wait != nil {
+			select {
+			case <-wait:
+			case <-parent.Done():
+				return
+			}
+		}
 		ctx, cancel := context.WithTimeout(parent, 10*time.Minute)
 		defer cancel()
 		select {
@@ -183,7 +208,7 @@ func (c *marketCache) startSync(cat, code string, force bool) <-chan struct{} {
 				case <-timer.C:
 				}
 			}
-			err = c.sync(ctx, cat, code, force)
+			err = run(ctx, cat, code)
 			if err == nil {
 				break
 			}

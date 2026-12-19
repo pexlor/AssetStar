@@ -618,7 +618,7 @@ func (a *app) cachedMarketPrice(userID int64, category, code string, days int) (
 }
 
 // market handles one or many market quote requests.
-// market 处理单个证券或当前用户全部持仓的行情查询，并提供缓存回退结果。
+// market 处理单个证券或当前用户全部持仓的行情查询，手动刷新持仓时仅排队更新报价和近期缺口。
 func (a *app) market(w http.ResponseWriter, r *http.Request) {
 	u := a.need(w, r)
 	if u == nil {
@@ -684,6 +684,16 @@ func (a *app) market(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		seen[key] = true
+		if r.URL.Query().Get("refresh") == "recent" {
+			cat, code, err := marketIdentity(asset.Category, *asset.Code)
+			if err != nil {
+				errors = append(errors, map[string]string{"code": *asset.Code, "error": err.Error()})
+				continue
+			}
+			cache := marketCacheFor(a.db)
+			cache.startTask(cat, code, true, cache.syncRecent)
+			continue
+		}
 		result, err := marketCacheFor(a.db).get(asset.Category, *asset.Code, days, r.URL.Query().Get("refresh") == "1")
 		if err != nil {
 			if cached, ok := a.cachedMarketPrice(u.ID, asset.Category, *asset.Code, days); ok {

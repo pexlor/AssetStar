@@ -229,10 +229,6 @@ func fetchUSSeries(ctx context.Context, client *http.Client, code string, from t
 	}
 	latest := series.Rows[len(series.Rows)-1]
 	series.Quote, series.QuoteDate = latest.Price, latest.Date
-	if price, _, date, e := fetchLiveQuote(contextClient(ctx, client), "stock", code); e == nil {
-		series.Quote, series.QuoteDate = price, date
-		series.QuoteSource = "腾讯财经报价"
-	}
 	return series, nil
 }
 
@@ -336,15 +332,22 @@ func fetchTencentSeries(ctx context.Context, client *http.Client, category, code
 			series.InceptionKnown = !first.Before(from) && oldest.Sub(first) >= 0 && oldest.Sub(first) <= 7*24*time.Hour
 		}
 	}
-	if price, date, err := fetchTencentQuote(contextClient(ctx, client), symbol); err == nil {
-		series.Quote, series.QuoteDate = price, date
-		series.QuoteSource = "腾讯财经报价"
-	}
 	return series, nil
 }
 
 // fetchMarketSeries 按证券市场和基金类别选择可复用的每日行情采集器。
 func fetchMarketSeries(ctx context.Context, client *http.Client, category, code string, from time.Time) (marketSeries, error) {
+	series, err := fetchMarketHistory(ctx, client, category, code, from)
+	if err == nil && (category == "stock" || isExchangeFund(code) || isUSSecurity(code)) {
+		if price, _, date, e := fetchLiveQuote(contextClient(ctx, client), category, code); e == nil {
+			series.Quote, series.QuoteDate, series.QuoteSource = price, date, "腾讯财经报价"
+		}
+	}
+	return series, err
+}
+
+// fetchMarketHistory 只读取日线，避免手动刷新时重复请求实时价格。
+func fetchMarketHistory(ctx context.Context, client *http.Client, category, code string, from time.Time) (marketSeries, error) {
 	if isUSSecurity(code) {
 		return fetchUSSeries(ctx, client, code, from)
 	}

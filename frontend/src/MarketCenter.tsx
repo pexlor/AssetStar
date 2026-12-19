@@ -92,13 +92,13 @@ export function MarketCenter() {
     },
     [revision],
   );
-  // refresh 复用行情缓存入口发起异步补齐，结束后立即检查最新状态。
+  // refresh 请求最新报价和近期缺失日线，随后立即读取任务状态。
   async function refresh() {
     setBusy(true);
     setNotice("");
     setError("");
     try {
-      const res = await fetch("/api/market?days=1095&refresh=1");
+      const res = await fetch("/api/market?refresh=recent");
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "发起同步失败");
       setNotice("已请求同步");

@@ -8,6 +8,7 @@ import SalaryCalendarPage from "./SalaryCalendarPage";
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pollQuotes, valueHolding, type LiveQuote } from "./live-quotes";
+import { historyPath, nearestHistoryIndex } from "./history-chart";
 import { calculatePortfolio } from "./portfolio";
 import { MarketCenter } from "./MarketCenter";
 import { exchangePairs } from "./exchange-rates";
@@ -721,7 +722,7 @@ const HISTORY_CHART_PADDING_X = 34;
 const HISTORY_CHART_PADDING_Y = 28;
 
 const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存历史变化和图形坐标的计算结果。 */ function HistorySection({ history }: /* 定义历史图表组件接收的快照列表。 */ { history: HistoryEntry[] }) {
-  const { rows, chartHistory, min, max, points, totalChange } = useMemo(/* 缓存历史变化、图表采样点和金额上下界，供表格与走势图复用。 */ () => {
+  const { rows, min, max, points, path, totalChange } = useMemo(/* 缓存历史变化、平滑曲线和金额上下界，供表格与走势图复用。 */ () => {
     // Keep the table compact while the chart continues to represent the full
     // retained history.
     const listHistory = history.slice(-7);
@@ -732,20 +733,35 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
       const changeRate = previous && previous.total_cny ? (change! / previous.total_cny) * 100 : null;
       return { ...entry, change, changeRate };
     });
-    const chartPointCount = Math.min(300, history.length);
-    const chartHistory = history.length <= chartPointCount ? history : Array.from({ length: chartPointCount }, /* 从完整历史中均匀采样，限制走势图的点数。 */ (_, index) => history[Math.round(index * (history.length - 1) / Math.max(1, chartPointCount - 1))]);
     const values = history.map(/* 提取全部历史资产总额，用于确定图表纵轴范围。 */ (entry) => entry.total_cny);
     const min = values.length ? Math.min(...values) : 0;
     const max = values.length ? Math.max(...values) : 0;
-    const points = chartHistory.map(/* 将历史日期索引和资产总额换算为 SVG 图表坐标。 */ (entry, index) => {
-      const x = HISTORY_CHART_PADDING_X + index / Math.max(1, chartHistory.length - 1) * (HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X * 2);
+    const points = history.map(/* 将历史日期索引和资产总额换算为 SVG 图表坐标。 */ (entry, index) => {
+      const x = HISTORY_CHART_PADDING_X + index / Math.max(1, history.length - 1) * (HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X * 2);
       const y = HISTORY_CHART_PADDING_Y + (max === min ? 0.5 : (max - entry.total_cny) / (max - min)) * (HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y * 2);
       return { x, y };
     });
     const latestHistory = history[history.length - 1];
     const totalChange = history.length > 1 ? latestHistory.total_cny - history[0].total_cny : 0;
-    return { rows, chartHistory, min, max, points, totalChange };
+    return { rows, min, max, points, path: historyPath(points), totalChange };
   }, [history]);
+
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const point = hoverIndex === null ? null : points[hoverIndex];
+  const entry = hoverIndex === null ? null : history[hoverIndex];
+
+  // 按实际显示宽度换算指针横坐标，无需精确命中曲线。
+  function inspectHistory(event: React.PointerEvent<SVGSVGElement>) {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - left) / width * HISTORY_CHART_WIDTH;
+    const fraction = (x - HISTORY_CHART_PADDING_X) / (HISTORY_CHART_WIDTH - 2 * HISTORY_CHART_PADDING_X);
+    setHoverIndex(nearestHistoryIndex(fraction, history.length));
+  }
+
+  // 指针离开图表时隐藏提示和参考线。
+  function clearHistoryHover() {
+    setHoverIndex(null);
+  }
 
   return <section className="history-section" id="history">
     <div className="section-heading history-heading">
@@ -754,15 +770,31 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
     </div>
     {history.length === 0 ? <div className="history-empty"><strong>还没有历史记录</strong><span>新增、修改或归档资产后，这里会保存当天最后一次总资产。</span></div> : <>
       {history.length >= 2 ? <div className="history-chart-grid">
-        <div className="history-chart" aria-label="历史总资产折线图">
+        <div className="history-chart" aria-label="历史总资产曲线图">
           <div className="history-chart-labels"><span>{money(max)}</span><span>{money(min)}</span></div>
-            <svg viewBox={`0 0 ${HISTORY_CHART_WIDTH} ${HISTORY_CHART_HEIGHT}`} role="img" aria-label="按日期排列的历史总资产走势">
+          <div className="history-plot">
+            <svg preserveAspectRatio="none" onPointerEnter={inspectHistory} onPointerMove={inspectHistory}
+              onPointerLeave={clearHistoryHover} onPointerCancel={clearHistoryHover}
+              viewBox={`0 0 ${HISTORY_CHART_WIDTH} ${HISTORY_CHART_HEIGHT}`} role="img" aria-label="按日期排列的历史总资产走势">
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_PADDING_Y} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_PADDING_Y} />
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_HEIGHT / 2} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_HEIGHT / 2} />
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} />
-            <polyline points={points.map(/* 将图表坐标点转换为 SVG 折线需要的坐标文本。 */ (point) => `${point.x},${point.y}`).join(" ")} />
-            {points.map(/* 渲染历史曲线的数据点，并附上日期与金额提示。 */ (point, index) => <circle key={chartHistory[index].snapshot_date} cx={point.x} cy={point.y} r="4"><title>{chartHistory[index].snapshot_date} · {money(chartHistory[index].total_cny)}</title></circle>)}
-          </svg>
+              <path d={path} />
+              {point && <line className="history-guide" x1={point.x} x2={point.x} y1={HISTORY_CHART_PADDING_Y} y2={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} />}
+            </svg>
+            {point && entry && <div className="history-marker" style={{
+              left: `${point.x / HISTORY_CHART_WIDTH * 100}%`,
+              top: `${point.y / HISTORY_CHART_HEIGHT * 100}%`,
+            }}>
+              <div className="history-tooltip" style={{
+                [point.x > HISTORY_CHART_WIDTH / 2 ? "right" : "left"]: 12,
+                [point.y > HISTORY_CHART_HEIGHT / 2 ? "bottom" : "top"]: 8,
+              }}>
+                {entry.snapshot_date}
+                <strong>{money(entry.total_cny, 2)}</strong>
+              </div>
+            </div>}
+          </div>
           <div className="history-axis"><span>{history[0].snapshot_date}</span><span>{history[history.length - 1].snapshot_date}</span></div>
         </div>
         <div className="history-summary">

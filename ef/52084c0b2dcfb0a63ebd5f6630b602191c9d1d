@@ -1,0 +1,14 @@
+frontend/src/globals.css
+  h_98f6acd36e7809 748-761
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ef52084c0b2dcfb0a63ebd5f6630b602191c9d1d",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

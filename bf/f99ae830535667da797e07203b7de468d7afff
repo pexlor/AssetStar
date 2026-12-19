@@ -1,0 +1,18 @@
+frontend/src/IncomePlanner.tsx
+  h_b23a6a8439c0dd 170,200-206
+frontend/src/Payroll.tsx
+  h_b23a6a8439c0dd 88,105,249
+frontend/src/globals.css
+  h_b23a6a8439c0dd 380-383
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bff99ae830535667da797e07203b7de468d7afff",
+  "prompts": {},
+  "humans": {
+    "h_b23a6a8439c0dd": {
+      "author": "unknown"
+    }
+  }
+}

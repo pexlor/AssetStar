@@ -1,0 +1,14 @@
+frontend/src/SalaryCalendarPage.tsx
+  h_b23a6a8439c0dd 382,386,466
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df71fd55dd4e544d52b4fc2c01625f827f7d0a2f",
+  "prompts": {},
+  "humans": {
+    "h_b23a6a8439c0dd": {
+      "author": "unknown"
+    }
+  }
+}

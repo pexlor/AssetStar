@@ -654,7 +654,7 @@ export default function Dashboard() {
 
         {activeNav === "#market" && <MarketCenter key={user.id} />}
         <div hidden={activeNav !== "#history"}>
-          <HistorySection history={history} />
+          <HistorySection key={user.id} history={history} />
         </div>
 
         <section className="assets-section" id="assets" hidden={activeNav !== "#assets"} aria-label="我的资产">
@@ -741,14 +741,15 @@ const HISTORY_CHART_HEIGHT = 240;
 const HISTORY_CHART_PADDING_X = 34;
 const HISTORY_CHART_PADDING_Y = 28;
 
-const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存历史变化和图形坐标的计算结果。 */ function HistorySection({ history }: /* 定义历史图表组件接收的快照列表。 */ { history: HistoryEntry[] }) {
+const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存历史变化和图形坐标的计算结果。 */ function HistorySection({ history: all }: /* 定义历史图表组件接收的快照列表。 */ { history: HistoryEntry[] }) {
+  const [from,setFrom]=useState("");
+  const [to,setTo]=useState("");
+  const history=useMemo(/* 包含起止日，图表与明细共用范围。 */ ()=>all.filter(
+    /* 空日期表示不限制该端。 */ x=>(!from || x.snapshot_date>=from) && (!to || x.snapshot_date<=to)
+  ),[all,from,to]);
   const { rows, min, max, points, path, totalChange } = useMemo(/* 缓存历史变化、平滑曲线和金额上下界，供表格与走势图复用。 */ () => {
-    // Keep the table compact while the chart continues to represent the full
-    // retained history.
-    const listHistory = history.slice(-7);
-    const firstVisibleIndex = Math.max(0, history.length - listHistory.length);
-    const rows = listHistory.map(/* 比较相邻快照，计算可见历史记录的金额变化。 */ (entry, index) => {
-      const previous = history[firstVisibleIndex + index - 1];
+    const rows = history.map(/* 比较相邻快照，计算可见历史记录的金额变化。 */ (entry, index) => {
+      const previous = history[index - 1];
       const change = previous ? entry.total_cny - previous.total_cny : null;
       const changeRate = previous && previous.total_cny ? (change! / previous.total_cny) * 100 : null;
       return { ...entry, change, changeRate };
@@ -786,9 +787,14 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
   return <section className="history-section" id="history">
     <div className="section-heading history-heading">
       <div><span className="card-kicker">资产历史</span><h2>总资产走过的轨迹</h2></div>
-      <span className="history-count">最近 7 天 · 共 {history.length} 天记录</span>
+      <span className="history-count">共 {history.length} 天记录</span>
     </div>
-    {history.length === 0 ? <div className="history-empty"><strong>还没有历史记录</strong><span>新增、修改或归档资产后，这里会保存当天最后一次总资产。</span></div> : <>
+    <div className="history-range">
+      <label>开始日期<input type="date" value={from} max={to || undefined} onChange={/* 更新起始日期。 */ e=>{setFrom(e.target.value);clearHistoryHover()}}/></label>
+      <label>结束日期<input type="date" value={to} min={from || undefined} onChange={/* 更新截止日期。 */ e=>{setTo(e.target.value);clearHistoryHover()}}/></label>
+      <button onClick={/* 清除筛选。 */ ()=>{setFrom("");setTo("");clearHistoryHover()}}>全部时间</button>
+    </div>
+    {from && to && from>to ? <p role="alert">开始日期不能晚于结束日期</p> : !history.length && all.length ? <p>所选时间内没有记录</p> : history.length === 0 ? <div className="history-empty"><strong>还没有历史记录</strong><span>新增、修改或归档资产后，这里会保存当天最后一次总资产。</span></div> : <>
       {history.length >= 2 ? <div className="history-chart-grid">
         <div className="history-chart" aria-label="历史总资产曲线图">
           <div className="history-chart-labels"><span>{money(max)}</span><span>{money(min)}</span></div>
@@ -821,7 +827,7 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
           <span>最新总资产</span><strong>{money(history[history.length - 1].total_cny)}</strong>
           <small>区间变化</small><b className={totalChange < 0 ? "negative" : "positive"}>{totalChange > 0 ? "+" : ""}{money(totalChange)}</b>
         </div>
-      </div> : <div className="history-empty compact"><strong>已记录今天的总资产</strong><span>再产生一天记录后显示走势。</span></div>}
+      </div> : <div className="history-empty compact"><strong>{history[0].snapshot_date} · 仅一条记录</strong><span>至少需要两条记录才能显示走势。</span></div>}
       <div className="history-table-wrap">
         <table className="history-table">
           <thead><tr><th>日期</th><th>总资产</th><th>较上次</th><th>变化率</th></tr></thead>

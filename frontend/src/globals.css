@@ -751,3 +751,9 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .pay-editor progress {width:100%;height:7px;accent-color:var(--green);display:block;margin-top:8px}
 
 .holding-part {display:flex;justify-content:space-between;gap:12px;width:100%;padding:14px 5%;background:var(--mint);color:inherit;border:0;border-radius:10px;flex-wrap:wrap}
+
+.history-range,.history-range label {display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--muted);font-size:14px}
+.history-range {margin:16px 0}
+.history-range input,.history-range button {font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;padding:8px;background:white}
+.history-range button {color:var(--green)}
+.history-table-wrap {max-height:520px;overflow:auto}

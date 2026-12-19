@@ -6,7 +6,10 @@ function assetLabel(x: Asset, currencyName: string) {
   if (x.category === "housing") return x.currency === "CNY" ? "公积金" : currencyName + "公积金";
   const name = x.name.split(/[｜|]/).pop()?.trim() || x.name;
   if (x.category === "fixed" || name !== x.name.trim()) return name;
-  return name.replace(/^(?:(?:复星|富途|星财富)(?:证券)?[\s·：:]+|富途(?:证券)?(?=谷歌))/, "") || x.code || name;
+  // 保留公司本名，例如复星医药和富途控股。
+  const short = name.replace(/^(?:复星|富途|星财富)(?:证券)?[\s·：:]+/, "");
+  if (short !== name) return short || x.code || name;
+  return name.replace(/^(?:富途(?!控股)|星财富)(?:证券)?(?=.{2,})/, "");
 }
 
 // groupHoldings 合并同币种余额和同类别同代码证券，跨币种市值先折算，保留原始明细。
@@ -33,7 +36,11 @@ export function groupHoldings(assets: Asset[], currencies: Record<Asset["currenc
       weighted += value * x.annual_rate;
       units += x.quantity ?? 0;
     }
-    const name = assetLabel(first, first.currency === "HKD" ? "港元" : currencies[first.currency]);
+    const labels = parts.map(/* 对同代码不同账户分别去掉前缀。 */ x =>
+      assetLabel(x, x.currency === "HKD" ? "港元" : currencies[x.currency]));
+    // 若别名末尾包含另一条记录的完整资产名，优先采用短名。
+    const name = labels.reduce(/* 忽略代码或英文分级的大小写差异。 */ (best, label) =>
+      label.length >= 2 && best.toUpperCase().endsWith(label.toUpperCase()) ? label : best);
     return {
       ...first, parts, name, amount, currency, missing,
       quantity: parts.every(/* 缺少份额时不显示部分合计。 */ x => x.quantity != null) ? units : null,

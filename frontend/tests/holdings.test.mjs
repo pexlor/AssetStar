@@ -24,3 +24,11 @@ test("同代码持仓合并且去掉来源前缀",()=>{
   assert.equal(rows[0].amount,800);
   assert.equal(groupHoldings([a,b],{},{} )[0].missing,true);
 });
+
+// 账户前缀不应影响名称，证券本名中的相同文字需要保留。
+test("证券名称保留公司本名，优先显示不带前缀的名称",()=>{
+  const stock={category:"stock",amount:100,currency:"CNY",annual_rate:0};
+  const entries=["复星医药","富途控股","券商甲谷歌C","谷歌C"].map(
+    /* 后两笔为同一证券。 */ (name,id)=>({...stock,name,id,code:String(Math.min(id,2))}));
+  assert.deepEqual(groupHoldings(entries,{},{}).map(x=>x.name),["复星医药","富途控股","谷歌C"]);
+});

@@ -757,3 +757,11 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .history-range input,.history-range button {font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;padding:8px;background:white}
 .history-range button {color:var(--green)}
 .history-table-wrap {max-height:520px;overflow:auto}
+
+.schedule-list .history-table {min-width:0;overflow-wrap:normal}
+.schedule-list .history-table th {font-size:13px;white-space:nowrap}
+.schedule-list .history-table td:nth-child(n+3) {white-space:nowrap}
+@media(max-width:600px) {
+  .schedule-list .history-table :is(th,td) {padding:12px 3px;font-size:12px}
+  .schedule-list .history-table time {display:block;width:5.5em}
+}

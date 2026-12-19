@@ -658,7 +658,8 @@ export default function Dashboard() {
         </div>
 
         <section className="assets-section" id="assets" hidden={activeNav !== "#assets"} aria-label="我的资产">
-          <div className="section-heading"><h2>{accountMode ? "我的账户" : "我的资产"}</h2><div className="section-actions"><span>{assets.length} 项资产</span></div></div>
+          <div className="section-heading"><h2>我的资产</h2><div className="section-actions"><span>{assets.length} 项资产</span></div></div>
+          <div className="ab-hero"><div><span>总资产</span><strong>{missingExchangeRate ? "等待汇率" : money(total)}</strong></div></div>
           <div className="account-mode" aria-label="资产视图">
             {["按类别","按账户"].map(/* 选择查看维度，复用同一账本。 */(text,i)=><button key={text} aria-pressed={accountMode===Boolean(i)} onClick={/* 只保存当前用户的浏览偏好。 */()=>{setAccountMode(Boolean(i));localStorage.setItem("assets-mode-"+user.id,i?"accounts":"categories")}}>{text}</button>)}
           </div>

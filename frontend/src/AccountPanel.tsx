@@ -319,7 +319,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
         version: edit?.version,
         name: form.get("name"),
         kind: form.get("kind"),
-        institution: form.get("institution"),
+        institution: edit?.institution ?? "",
       },
       edit ? "PATCH" : "POST",
     );
@@ -390,24 +390,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
   const cash = check && check.quantity == null && check.category !== "fixed";
   return (
     <div className="ab">
-      <div className="ab-hero">
-        <div>
-          <span>{book.complete ? "总资产" : "已折算部分"} · 含待分配</span>
-          <strong>{money(book.total_cny)}</strong>
-          {!book.complete && (
-            <small>
-              以下币种缺汇率：
-              {Array.from(
-                new Set(
-                  book.assets
-                    .filter(/* 仅列出缺失的汇率。 */ (x) => x.cny == null)
-                    .map(/* 提取原币。 */ (x) => x.currency),
-                ),
-              ).join("、")}
-            </small>
-          )}
-        </div>
-        <div className="ab-tools">
+      <div><div className="ab-tools">
           <button disabled={busy} onClick={/* 查看待分配资产。 */ () => open(0)}>
             {unassigned.items.length} 待分配
           </button>
@@ -537,15 +520,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                       )}
                   </select>
                 </label>
-                <label>
-                  所属机构（可选）
-                  <input
-                    name="institution"
-                    maxLength={100}
-                    defaultValue={edit?.institution}
-                    placeholder="无需填写卡号"
-                  />
-                </label>
+
               </div>
               <div className="ab-tools">
                 <button className="ab-primary">预览账户</button>
@@ -680,7 +655,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                       <span>
                         <b>{g.name}</b>
                         <small>
-                          {g.institution || kinds[g.kind]} · {g.items.length} 项资产
+                          {kinds[g.kind]} · {g.items.length} 项资产
                           {g.items.some(/* 标记未处理的差异。 */ (x) => x.observation.source === "pending")
                             ? " · 待核对"
                             : ""}
@@ -782,7 +757,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                       </form>
                     )}
                     {current.items.map(
-                      /* 逐项展示确认、价格和汇率日期。 */ (x) => (
+                      /* 展示持有数量和待核对提示。 */ (x) => (
                         <div className="ab-line" key={x.id}>
                           <div className="ab-asset">
                             <label>
@@ -802,20 +777,8 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                               )}
                               <b>{x.name}</b>
                             </label>
-                            <small>
-                              {x.observation.source === "pending" ? "差异待核对 · " : ""}
-                              {x.confirmed ? "手动确认 " + date(x.confirmed) : "原账本 · 未确认"}
-                            </small>
-                            {x.quantity != null && (
-                              <small>
-                                持有 {x.quantity} · 行情 {x.price_date || "日期未知"}
-                              </small>
-                            )}
-                            {x.currency !== "CNY" && (
-                              <small>
-                                汇率 {x.rate_date || "缺失"} · {x.cny == null ? "暂未折算" : money(x.cny)}
-                              </small>
-                            )}
+                            {x.observation.source === "pending" && <small>差异待核对</small>}
+                            {x.quantity != null && <small>持有 {x.quantity}</small>}
                           </div>
                           <div className="ab-value">
                             <b>{money(x.amount, x.currency)}</b>

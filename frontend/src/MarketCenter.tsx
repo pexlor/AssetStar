@@ -61,7 +61,7 @@ async function readStatus(signal: AbortSignal): Promise<Status> {
   return data;
 }
 
-// MarketCenter 定时读取本人持仓行情，手动同步复用已有去重和后台重试。
+// MarketCenter 定时读取持仓报价与同步状态，展开可查来源和历史覆盖。
 export function MarketCenter() {
   const [data, setData] = useState<Status>();
   const [error, setError] = useState("");
@@ -101,7 +101,7 @@ export function MarketCenter() {
       const res = await fetch("/api/market?days=1095&refresh=1");
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "发起同步失败");
-      setNotice("已请求同步，完成情况将在下方更新。");
+      setNotice("已请求同步");
       setRevision(/* 立即重读。 */ (n) => n + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : "发起同步失败");
@@ -112,20 +112,17 @@ export function MarketCenter() {
   return (
     <section className="history-section market-center" aria-label="行情中心">
       <div className="section-heading">
-        <div>
-          <span className="card-kicker">行情中心</span>
-          <h2>行情与数据覆盖</h2>
-        </div>
+        <h2>持仓{data && <small>{data.securities.length}</small>}</h2>
         <button
           className="primary-button compact"
           disabled={busy || !data?.securities.length}
           onClick={refresh}
         >
-          {busy ? "正在请求…" : "同步持仓行情"}
+          {busy ? "正在请求…" : "同步行情"}
         </button>
       </div>
       {error && (
-        <p role="alert">
+        <p role="alert" className="mc-error">
           {error}{" "}
           <button
             onClick={/* 失败时允许重新读取。 */ () => setRevision((n) => n + 1)}
@@ -135,131 +132,106 @@ export function MarketCenter() {
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      <p className="mc-caption">
-        北京时间 {data?.date || "—"} · 自动同步 09:30 / 17:00
-      </p>
-      {!data && !error && <p>正在读取行情…</p>}
+      {!data && !error && <p>读取中…</p>}
       {data && (
         <>
-          <div className="mc-providers">
-            {[
-              ["腾讯财经", "证券报价 · A 股日线"],
-              ["Yahoo Finance", "美股 / 港股日线"],
-              ["东方财富", "基金净值 · 货币基金收益"],
-              ["Frankfurter", "汇率 · 按年回补"],
-            ].map(
-              /* 数据源说明不伪装为实时连通状态。 */ ([title, detail]) => (
-                <div key={title}>
-                  <strong>{title}</strong>
-                  <span>{detail}</span>
-                </div>
-              ),
-            )}
-          </div>
-          <h3>我的持仓行情</h3>
-          {data.securities.length === 0 && (
-            <p>当前还没有需要行情的证券或基金。记录持仓后会显示数据覆盖。</p>
+          {data.securities.length === 0 ? (
+            <p>暂无证券或基金持仓</p>
+          ) : (
+            <div className="mc-columns mc-head">
+              <span>名称 / 代码</span>
+              <span>最新报价</span>
+              <span>报价日期</span>
+              <span>同步状态</span>
+            </div>
           )}
-          <div className="mc-securities">
-            {data.securities.map(
-              /* 一行区分两种价格日期。 */ (s) => (
-                <article key={s.category + ":" + s.code}>
-                  <div className="mc-row">
-                    <div>
+          {data.securities.map(
+            /* 日线与报价日期不一致时，在列表中直接提示。 */ (s) => (
+              <article className="mc-item" key={s.category + ":" + s.code}>
+                <details>
+                  <summary className="mc-columns">
+                    <span className="mc-name">
                       <strong>{s.name}</strong>
-                      <span>{s.code}</span>
-                    </div>
-                    <b>
-                      {s.pending
-                        ? "同步中"
-                        : s.error
-                          ? "同步异常"
-                          : s.dailyRows
-                            ? "已有缓存"
-                            : "等待补齐"}
-                    </b>
+                      <small>{s.code}</small>
+                    </span>
+                    <strong className="mc-price">
+                      {s.quote > 0
+                        ? s.quote.toLocaleString("zh-CN", {
+                            maximumFractionDigits: 6,
+                          }) + " " + s.currency
+                        : "暂无报价"}
+                    </strong>
+                    <span className="mc-date">
+                      {s.quoteDate || (s.quote > 0 ? "日期未知" : "—")}
+                      {s.lastDate && s.quoteDate && s.quoteDate !== s.lastDate && (
+                        <small>日线至 {s.lastDate}</small>
+                      )}
+                    </span>
+                    <span className={s.error ? "mc-error" : s.pending || !s.dailyRows ? "mc-wait" : "mc-ok"}>
+                      {s.pending ? "同步中" : s.error ? "异常" : s.dailyRows ? "已缓存" : "待补齐"}
+                    </span>
+                  </summary>
+                  <div className="mc-info">
+                    <span>报价来源　{s.quoteSource || "未知"}</span>
+                    <span>
+                      日线　{s.dailyRows.toLocaleString()} 条
+                      {s.firstDate && ` · ${s.firstDate} 至 ${s.lastDate}`}
+                      {s.historySource && " · " + s.historySource}
+                    </span>
+                    <span>最近检查　{timeText(s.checkedAt)}</span>
                   </div>
-                  <div className="mc-grid">
-                    <div>
-                      <span>最新报价</span>
-                      <strong>
-                        {s.quote > 0
-                          ? s.quote.toLocaleString("zh-CN", {
-                              maximumFractionDigits: 6,
-                            }) +
-                            " " +
-                            s.currency
-                          : "暂无报价"}
-                      </strong>
-                      <span>
-                        {s.quoteDate || "日期未知"} ·{" "}
-                        {s.quoteSource || "来源待确认"}
-                      </span>
-                    </div>
-                    <div>
-                      <span>历史日线</span>
-                      <strong>{s.dailyRows.toLocaleString()} 条</strong>
-                      <span>
-                        {s.firstDate
-                          ? s.firstDate + " 至 " + s.lastDate
-                          : "暂无历史"}
-                      </span>
-                      <span>{s.historySource}</span>
-                    </div>
-                  </div>
-                  {s.quoteDate && s.lastDate && s.quoteDate !== s.lastDate && (
-                    <p className="mc-difference">
-                      报价日期 {s.quoteDate} · 日线截止 {s.lastDate}
-                    </p>
-                  )}
-                  <div className="mc-caption">
-                    最近检查 {timeText(s.checkedAt)}
-                  </div>
-                  {s.error && <p className="mc-error">{s.error}</p>}
-                </article>
-              ),
-            )}
-          </div>
-          <h3>汇率与回补进度</h3>
-          {data.fx.length === 0 && <p>当前资产均使用人民币。</p>}
+                </details>
+                {s.error && <p className="mc-error">{s.error}</p>}
+              </article>
+            ),
+          )}
+          {data.fx.length > 0 && <h3>汇率</h3>}
           {data.fx.map(
-            /* 完整覆盖与成功年度片段分别呈现。 */ (fx) => (
-              <div className="mc-fx" key={fx.currency}>
-                <div className="mc-row">
-                  <strong>{fx.currency} / CNY</strong>
-                  <strong>
-                    {fx.rate > 0 ? fx.rate.toFixed(6) : "暂无汇率"}
-                  </strong>
-                </div>
-                <p>
-                  汇率日期 {fx.date || "未知"} · 历史 {fx.days.toLocaleString()}{" "}
-                  条 · 已完成 {fx.segments} 个年度片段
-                </p>
-                <p>
-                  {fx.from
-                    ? "完整回补区间 " + fx.from + " 至 " + fx.to
-                    : "完整区间尚未回补"}
-                </p>
+            /* 展开汇率可查看完整区间和已完成的年度片段。 */ (fx) => (
+              <div className="mc-item" key={fx.currency}>
+                <details>
+                  <summary className="mc-columns mc-fx">
+                    <strong>{fx.currency} / CNY</strong>
+                    <strong className="mc-price">
+                      {fx.rate > 0 ? fx.rate.toFixed(6) : "暂无汇率"}
+                    </strong>
+                    <span className="mc-date">{fx.date || (fx.rate > 0 ? "日期未知" : "—")}</span>
+                  </summary>
+                  <div className="mc-info">
+                    <span>历史 {fx.days.toLocaleString()} 条 · 已完成 {fx.segments} 个年度片段</span>
+                    <span>{fx.from ? `完整回补区间　${fx.from} 至 ${fx.to}` : "尚未完整回补"}</span>
+                  </div>
+                </details>
                 {fx.error && <p className="mc-error">{fx.error}</p>}
               </div>
             ),
           )}
-          <h3>今日自动任务</h3>
-          {data.scheduledRuns.length === 0 && <p>今日尚无自动任务记录。</p>}
+          <div className="mc-schedule">
+            <h3>今日自动同步</h3>
+            <span>北京时间 09:30 / 17:00</span>
+          </div>
           {data.scheduledRuns.map(
-            /* 仅显示真实保存的运行结果。 */ (job) => (
+            /* 仅显示当天已保存的任务结果。 */ (job) => (
               <div className="mc-run" key={job.slot}>
                 <strong>{job.slot}</strong>
-                <span>
+                <span className={job.failureCount || job.state === "failed" ? "mc-error" : ""}>
                   {{ complete: "已完成", failed: "失败", running: "运行中" }[
                     job.state
-                  ] || job.state}{" "}
-                  · 成功 {job.successCount} · 失败 {job.failureCount}
+                  ] || job.state} · 成功 {job.successCount} · 失败 {job.failureCount}
                 </span>
                 {job.error && <p className="mc-error">{job.error}</p>}
               </div>
             ),
           )}
+          <details className="mc-sources">
+            <summary>数据来源</summary>
+            <div className="mc-info">
+              <span>腾讯财经 · 证券报价、A 股日线</span>
+              <span>Yahoo Finance · 美股、港股日线</span>
+              <span>东方财富 · 基金净值、货币基金收益</span>
+              <span>Frankfurter · 汇率、年度回补</span>
+            </div>
+          </details>
         </>
       )}
     </section>

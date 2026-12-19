@@ -151,7 +151,7 @@ const navigationPages = [
   { hash: "#overview", label: "总览", title: "看看财富生长到哪里了" },
   { hash: "#assets", label: "资产", title: "管理你的每一笔资产" },
   { hash: "#income", label: "收入", title: "管理你的收入" },
-  { hash: "#market", label: "行情中心", title: "查看行情更新与数据覆盖" },
+  { hash: "#market", label: "行情中心", title: "查看持仓行情" },
   { hash: "#history", label: "历史", title: "回顾资产走过的轨迹" },
 ] as const;
 

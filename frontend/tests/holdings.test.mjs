@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {groupHoldings} from "../src/holdings.ts";
+
+// 使用跨账户样例验证汇总、命名及原记录隔离。
+test("存款、公积金分币种合计，利率按市值加权", () => {
+  const entries = ["CNY","CNY","USD","HKD","CNY","CNY"].map((currency,id)=>({
+    id,currency,category:id<4?"deposit":"housing",amount:100,annual_rate:id,name:"账户余额"
+  }));
+  const rows=groupHoldings(entries,{CNY:"人民币",USD:"美元"},{});
+  assert.deepEqual(rows.map(x=>x.name),["人民币存款","美元存款","港元存款","公积金"]);
+  assert.equal(rows[0].annual_rate,0.5);
+  assert.equal(rows[3].amount,200);
+  assert.equal(entries[0].name,"账户余额");
+});
+
+// 证券只按同类代码合并，跨币种不能直接累加。
+test("同代码持仓合并且去掉来源前缀",()=>{
+  const a={id:1,category:"stock",name:"复星 谷歌C",code:"goog",quantity:2,amount:100,currency:"USD",annual_rate:0};
+  const b={...a,id:2,name:"富途谷歌C",code:" GOOG ",currency:"CNY"};
+  const rows=groupHoldings([a,b,{...a,id:3,category:"fund",name:"星财富｜纳指100ETF"}],{},{USD:7,CNY:1});
+  assert.deepEqual(rows.map(x=>x.name),["谷歌C","纳指100ETF"]);
+  assert.equal(rows[0].quantity,4);
+  assert.equal(rows[0].amount,800);
+  assert.equal(groupHoldings([a,b],{},{} )[0].missing,true);
+});

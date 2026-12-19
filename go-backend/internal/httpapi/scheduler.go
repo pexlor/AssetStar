@@ -22,6 +22,12 @@ func StartDailyJobs(ctx context.Context, db *sql.DB) {
 	cache.mu.Unlock()
 	go a.runMarketJobs(ctx)
 	go /* 在后台补录当天缺失快照，然后进入每日任务调度循环。 */ func() {
+		// 旧版本可能缓存了未来日期，补录快照前先请求上海当日汇率。
+		if _, date, err := a.ledger.LatestRates(); err == nil && date > time.Now().In(shanghai).Format("2006-01-02") {
+			if _, _, err := a.refreshRates(); err != nil {
+				log.Printf("未来日期汇率更新失败: %v", err)
+			}
+		}
 		// A process may be started or restarted after 05:00.  Fill only a
 		// missing row, so this recovery step never replaces today's scheduled
 		// or user-opened snapshot.

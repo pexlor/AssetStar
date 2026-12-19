@@ -1,4 +1,4 @@
-// 历史曲线中等距排列的快照坐标。
+// 历史曲线中按日期排列的快照坐标。
 type Point = { x: number; y: number };
 
 // 用相邻高度差的调和平均值确定切线，在峰谷处置平，避免曲线超出实际资产范围。
@@ -20,7 +20,21 @@ export function historyPath(points: Point[]) {
   return path;
 }
 
-// 将指针在绘图区内的横向比例映射到最近的快照，左右留白对应首尾记录。
-export function nearestHistoryIndex(fraction: number, count: number) {
-  return Math.round(Math.max(0, Math.min(1, fraction)) * (count - 1));
+// 按实际横坐标查找最近的快照，允许相邻日期间有空缺。
+export function nearestHistoryIndex(x: number, points: Point[]) {
+  let left = 0, right = points.length - 1;
+  while (left < right) {
+    const middle = Math.floor((left + right) / 2);
+    if (x < (points[middle].x + points[middle + 1].x) / 2) right = middle;
+    else left = middle + 1;
+  }
+  return left;
+}
+
+// recentWeek 返回上海今天和前六个自然日，使用日期运算避免浏览器时区影响。
+export function recentWeek(now = new Date()) {
+  const to = now.toLocaleDateString("sv-SE", {timeZone:"Asia/Shanghai"});
+  const start = new Date(to);
+  start.setUTCDate(start.getUTCDate() - 6);
+  return {from:start.toISOString().slice(0,10),to};
 }

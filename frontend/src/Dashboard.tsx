@@ -8,7 +8,7 @@ import SalaryCalendarPage from "./SalaryCalendarPage";
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pollQuotes, valueHolding, type LiveQuote } from "./live-quotes";
-import { historyPath, nearestHistoryIndex } from "./history-chart";
+import { historyPath, nearestHistoryIndex, recentWeek } from "./history-chart";
 import { groupHoldings } from "./holdings";
 import { calculatePortfolio } from "./portfolio";
 import { MarketCenter } from "./MarketCenter";
@@ -729,11 +729,12 @@ const HISTORY_CHART_PADDING_X = 34;
 const HISTORY_CHART_PADDING_Y = 28;
 
 const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存历史变化和图形坐标的计算结果。 */ function HistorySection({ history: all }: /* 定义历史图表组件接收的快照列表。 */ { history: HistoryEntry[] }) {
-  const [from,setFrom]=useState("");
-  const [to,setTo]=useState("");
+  const [{from,to},setRange] = useState(/* 默认最近七个自然日。 */ () => recentWeek());
   const history=useMemo(/* 包含起止日，图表与明细共用范围。 */ ()=>all.filter(
     /* 空日期表示不限制该端。 */ x=>(!from || x.snapshot_date>=from) && (!to || x.snapshot_date<=to)
   ),[all,from,to]);
+  const startDate = from || history[0]?.snapshot_date || "";
+  const endDate = to || history.at(-1)?.snapshot_date || "";
   const { rows, min, max, points, path, totalChange } = useMemo(/* 缓存历史变化、平滑曲线和金额上下界，供表格与走势图复用。 */ () => {
     const rows = history.map(/* 比较相邻快照，计算可见历史记录的金额变化。 */ (entry, index) => {
       const previous = history[index - 1];
@@ -744,15 +745,18 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
     const values = history.map(/* 提取全部历史资产总额，用于确定图表纵轴范围。 */ (entry) => entry.total_cny);
     const min = values.length ? Math.min(...values) : 0;
     const max = values.length ? Math.max(...values) : 0;
-    const points = history.map(/* 将历史日期索引和资产总额换算为 SVG 图表坐标。 */ (entry, index) => {
-      const x = HISTORY_CHART_PADDING_X + index / Math.max(1, history.length - 1) * (HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X * 2);
+    const start = Date.parse(startDate);
+    const span = Math.max(1, Date.parse(endDate) - start);
+    const points = history.map(/* 按区间内实际天数定位，缺少快照的日期保留间距。 */ entry => {
+      const fraction = (Date.parse(entry.snapshot_date) - start) / span;
+      const x = HISTORY_CHART_PADDING_X + fraction * (HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X * 2);
       const y = HISTORY_CHART_PADDING_Y + (max === min ? 0.5 : (max - entry.total_cny) / (max - min)) * (HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y * 2);
       return { x, y };
     });
     const latestHistory = history[history.length - 1];
     const totalChange = history.length > 1 ? latestHistory.total_cny - history[0].total_cny : 0;
     return { rows, min, max, points, path: historyPath(points), totalChange };
-  }, [history]);
+  }, [history,startDate,endDate]);
 
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const point = hoverIndex === null ? null : points[hoverIndex];
@@ -762,8 +766,7 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
   function inspectHistory(event: React.PointerEvent<SVGSVGElement>) {
     const { left, width } = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - left) / width * HISTORY_CHART_WIDTH;
-    const fraction = (x - HISTORY_CHART_PADDING_X) / (HISTORY_CHART_WIDTH - 2 * HISTORY_CHART_PADDING_X);
-    setHoverIndex(nearestHistoryIndex(fraction, history.length));
+    setHoverIndex(nearestHistoryIndex(x,points));
   }
 
   // 指针离开图表时隐藏提示和参考线。
@@ -777,9 +780,10 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
       <span className="history-count">共 {history.length} 天记录</span>
     </div>
     <div className="history-range">
-      <label>开始日期<input type="date" value={from} max={to || undefined} onChange={/* 更新起始日期。 */ e=>{setFrom(e.target.value);clearHistoryHover()}}/></label>
-      <label>结束日期<input type="date" value={to} min={from || undefined} onChange={/* 更新截止日期。 */ e=>{setTo(e.target.value);clearHistoryHover()}}/></label>
-      <button onClick={/* 清除筛选。 */ ()=>{setFrom("");setTo("");clearHistoryHover()}}>全部时间</button>
+      <label>开始日期<input type="date" value={from} max={to || undefined} onChange={/* 更新起始日期。 */ e=>{setRange({from:e.target.value,to});clearHistoryHover()}}/></label>
+      <label>结束日期<input type="date" value={to} min={from || undefined} onChange={/* 更新截止日期。 */ e=>{setRange({from,to:e.target.value});clearHistoryHover()}}/></label>
+      <button onClick={/* 恢复默认时间。 */ ()=>{setRange(recentWeek());clearHistoryHover()}}>最近7天</button>
+      <button onClick={/* 清除筛选。 */ ()=>{setRange({from:"",to:""});clearHistoryHover()}}>全部时间</button>
     </div>
     {from && to && from>to ? <p role="alert">开始日期不能晚于结束日期</p> : !history.length && all.length ? <p>所选时间内没有记录</p> : history.length === 0 ? <div className="history-empty"><strong>还没有历史记录</strong><span>新增、修改或归档资产后，这里会保存当天最后一次总资产。</span></div> : <>
       {history.length >= 2 ? <div className="history-chart-grid">
@@ -808,7 +812,7 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
               </div>
             </div>}
           </div>
-          <div className="history-axis"><span>{history[0].snapshot_date}</span><span>{history[history.length - 1].snapshot_date}</span></div>
+          <div className="history-axis"><span>{startDate}</span><span>{endDate}</span></div>
         </div>
         <div className="history-summary">
           <span>最新总资产</span><strong>{money(history[history.length - 1].total_cny)}</strong>

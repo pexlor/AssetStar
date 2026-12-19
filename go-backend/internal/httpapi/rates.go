@@ -21,8 +21,9 @@ type frankfurterRate struct {
 
 // refreshRates 从汇率服务拉取汇率并更新本地缓存。
 func (a *app) refreshRates() (map[string]float64, string, error) {
+	today := time.Now().In(shanghai).Format("2006-01-02")
 	endpoint := "https://api.frankfurter.dev/v2/rates?" + url.Values{
-		"base": {"USD"}, "quotes": {"CNY,HKD,EUR,JPY,GBP,SGD,AUD,CAD,CHF"},
+		"date": {today}, "base": {"USD"}, "quotes": {"CNY,HKD,EUR,JPY,GBP,SGD,AUD,CAD,CHF"},
 	}.Encode()
 	client := &http.Client{Timeout: 10 * time.Second}
 	response, err := client.Get(endpoint)
@@ -41,6 +42,9 @@ func (a *app) refreshRates() (map[string]float64, string, error) {
 	dates := []string{}
 	for _, row := range rows {
 		if row.Base == "USD" && row.Rate > 0 {
+			if _, err := time.Parse("2006-01-02", row.Date); err != nil || row.Date > today {
+				return nil, "", fmt.Errorf("汇率日期异常: %s", row.Date)
+			}
 			quotes[row.Quote] = row.Rate
 			dates = append(dates, row.Date)
 		}
@@ -64,7 +68,10 @@ func (a *app) refreshRates() (map[string]float64, string, error) {
 	if len(dates) == 0 {
 		return nil, "", fmt.Errorf("汇率日期缺失")
 	}
-	date := dates[len(dates)-1]
+	date := dates[0]
+	if date != dates[len(dates)-1] {
+		return nil, "", fmt.Errorf("汇率日期不一致")
+	}
 	tx, err := a.db.Begin()
 	if err != nil {
 		return nil, "", err
@@ -124,5 +131,10 @@ var shanghai = time.FixedZone("CST", 8*3600)
 func (a *app) rateCacheFresh(now time.Time) (bool, error) {
 	local := now.In(shanghai)
 	cutoff := time.Date(local.Year(), local.Month(), local.Day(), 9, 15, 0, 0, shanghai)
+	// 即使今天已抓取，也要重新拉取旧版本写入的未来行情。
+	var future int
+	if err := a.db.QueryRow("SELECT COUNT(*) FROM exchange_rates WHERE rate_date>?", local.Format("2006-01-02")).Scan(&future); err != nil || future > 0 {
+		return false, err
+	}
 	return a.ledger.RatesCachedSince(cutoff, len(supportedCurrencies))
 }

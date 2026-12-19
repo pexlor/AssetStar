@@ -335,7 +335,6 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
   const conflict=settings.income_salary!=null || !!settings.bonus_start;
   const firstPay=summary.paydays.find(/* 入职前的工资不列入待发放。 */ p=>!calendar.receipts["salary:"+p.salary_month] && (!settings.start_date || p.salary_month>=settings.start_date.slice(0,7)));
   const net=summary.payroll?.net_pay;
-  const saving=income.monthly_savings;
   const configured=settings.monthly_salary>0;
   const plan=refreshing || savingPlan || !!loadError;
   const openBasic=/* 复用基本薪资抽屉。 */ () => setSettingsOpen("基本薪资");
@@ -448,7 +447,6 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
           <span>{salaryDateTitle(firstPay.payday)} · {salaryMonthTitle(firstPay.salary_month)}工资</span>
         </div> : <p>暂无近期发薪计划</p>}
         <a className="slip-link" href="#payslips">查看工资单与确认到账 →</a>
-        <p className="salary-card-note">当前月薪 × 12 · {formatSalaryMoney(settings.monthly_salary*12)}</p>
         {firstPay?.payout && <p className="salary-card-note">该期预计{displayNet && firstPay.net_pay!=null?"到手":"应发"} {formatSalaryMoney(displayNet && firstPay.net_pay!=null?firstPay.net_pay:firstPay.payout.total)}</p>}
       </article>
       <article className="salary-card salary-breakdown-card">
@@ -456,8 +454,6 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
         <h3>{displayNet?"本月预计到手":"本月预计应发"}</h3>
         <strong className="salary-cumulative-amount">{formatSalaryMoney(displayNet && net!=null?net:summary.payout?.total??0)}</strong>
         {summary.payout && <p className="salary-card-note">基本月薪 {formatSalaryMoney(summary.payout.base)} · 加班 {formatSalaryMoney(summary.payout.overtime)}</p>}
-        <p className="salary-card-note">每月储蓄目标 · {saving ? formatSalaryMoney(saving) : "未设置"}</p>
-        {saving>0 && net!=null && net>0 && <p className="salary-card-note">计划可支配 {formatSalaryMoney(net-saving)} · 目标储蓄率 {(saving/net*100).toFixed(1)}%</p>}
         <details><summary>查看工资明细</summary>
         <dl className="salary-breakdown-list">
           {summary.payout && <>

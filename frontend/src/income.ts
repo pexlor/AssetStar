@@ -7,7 +7,7 @@ export type OptionBatch = { id?: string; vestDate: string; quantity: number; cas
 // OptionGrant 描述一份期权授予的币种、价格、税率与归属批次。
 export type OptionGrant = { name: string; currency: string; quantity: number; strikePrice: number; marketPrice: number; taxRate: number; batches: OptionBatch[] };
 // Cashflow 表示指定日期到账的收入，金额以最小货币单位记录。
-export type Cashflow = { key?: string; date: string; amount: number; currency: string; kind?: string; name?: string; work_ratio?: number; earning_year?: number };
+export type Cashflow = { gross?: number; key?: string; date: string; amount: number; currency: string; kind?: string; name?: string; work_ratio?: number; earning_year?: number };
 // IncomeSettings 对应后端收入响应，金额使用最小货币单位并包含预测现金流。
 export type IncomeSettings = { base_salary:number; rates?:PayRate[]; bonuses?:YearBonus[]; version: number; monthly_salary: number; monthly_savings: number; annual_bonus: number; updated_at: string | null; bonus_settings: BonusSettings | null; options: OptionGrant[]; cashflows: Cashflow[]; forecast_as_of: string };
 // IncomeInput 按版本局部更新，金额以元提交，未编辑的部分由服务端保留。

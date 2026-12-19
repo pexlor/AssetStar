@@ -37,7 +37,7 @@ export function monthEvents(calendar: SalaryCalendar) {
 }
 
 // IncomeSchedule 合并近期工资和额外收入，按时间排序，保留每笔款项的口径。
-export function IncomeSchedule({ calendar, net }: { calendar: SalaryCalendar; net: boolean }) {
+export function IncomeSchedule({ calendar }: { calendar: SalaryCalendar }) {
   const { income, summary, settings } = calendar;
   const until = String(Number(summary.date.slice(0, 4)) + 1) + summary.date.slice(4);
   const items = income.cashflows
@@ -46,7 +46,8 @@ export function IncomeSchedule({ calendar, net }: { calendar: SalaryCalendar; ne
     .map(
       /* 保留原币净额。 */ (e) => ({
         date: e.date,
-        name: (e.name || "年终奖") + (e.kind === "option" ? " · 期权变现" : "") + " · 预计到手",
+        name: e.kind === "bonus" ? (e.earning_year ?? "") + "年年终奖" : "其他 · " + (e.name || "期权变现"),
+        gross: e.gross == null ? "—" : amount({...e,amount:e.gross}),
         value: amount(e),
       }),
     );
@@ -57,11 +58,11 @@ export function IncomeSchedule({ calendar, net }: { calendar: SalaryCalendar; ne
       (settings.start_date && settings.start_date.slice(0, 7) > pay.salary_month)
     )
       continue;
-    const showNet = net && pay.net_pay != null;
     items.push({
       date: pay.payday,
-      name: pay.salary_month + " 工资 · " + (showNet ? "预计到手" : "税前"),
-      value: formatSalaryMoney(showNet ? pay.net_pay! : pay.payout.total),
+      name: Number(pay.salary_month.slice(5,7)) + "月工资",
+      gross: formatSalaryMoney(pay.payout.total),
+      value: pay.net_pay == null ? "—" : formatSalaryMoney(pay.net_pay),
     });
   }
   if (!items.length) return null;
@@ -72,15 +73,14 @@ export function IncomeSchedule({ calendar, net }: { calendar: SalaryCalendar; ne
       <p className="salary-card-note">
         按最近两次发薪和未来一年内的奖金、期权变现计划排序。到账后可在工资单中确认并关联存款。
       </p>
-      {items.slice(0, 8).map(
-        /* 同日不同款项分行展示。 */ (item, i) => (
-          <div key={i}>
-            <time>{item.date}</time>
-            <span>{item.name}</span>
-            <b>{item.value}</b>
-          </div>
-        ),
-      )}
+      <section style={{overflowX:"auto"}}>
+        <table className="history-table">
+          <thead><tr><th>时间</th><th>类别</th><th>税前</th><th>税后</th></tr></thead>
+          <tbody>{items.slice(0,8).map(/* 同日款项分别列出。 */ (item,i)=>
+            <tr key={i}><td><time>{item.date}</time></td><td>{item.name}</td><td>{item.gross}</td><td><b>{item.value}</b></td></tr>
+          )}</tbody>
+        </table>
+      </section>
     </article>
   );
 }

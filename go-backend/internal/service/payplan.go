@@ -113,17 +113,21 @@ func bonusEvents(i Income, start, end string) ([]Cashflow, map[int]bool) {
 		if b.Mode == "none" {
 			continue
 		}
-		total := int64(math.Round(float64(b.gross(i)) * 0.9))
-		var prior, share int64
+		gross := b.gross(i)
+		total := int64(math.Round(float64(gross) * 0.9))
+		var prior, priorGross, share int64
 		for n, p := range b.Parts {
 			share += int64(p.Share)
 			cumulative := total/10000*share + (total%10000*share+5000)/10000
 			amount := cumulative - prior
 			prior = cumulative
+			grossToDate := gross/10000*share + (gross%10000*share+5000)/10000
+			grossPart := grossToDate - priorGross
+			priorGross = grossToDate
 			if p.Date <= start || p.Date > end {
 				continue
 			}
-			events = append(events, Cashflow{Key: fmt.Sprintf("bonus:%d:%d", b.Year, n+1), Date: p.Date, Amount: amount, Currency: "CNY", Kind: "bonus", Name: fmt.Sprintf("%d 年终奖 · 第 %d/%d 期", b.Year, n+1, len(b.Parts)), EarningYear: b.Year})
+			events = append(events, Cashflow{Key: fmt.Sprintf("bonus:%d:%d", b.Year, n+1), Date: p.Date, Gross: grossPart, Amount: amount, Currency: "CNY", Kind: "bonus", Name: fmt.Sprintf("%d 年终奖 · 第 %d/%d 期", b.Year, n+1, len(b.Parts)), EarningYear: b.Year})
 		}
 	}
 	return events, skip

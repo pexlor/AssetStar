@@ -44,6 +44,7 @@ type OptionGrant struct {
 
 // Cashflow 表示指定日期到账的收入，金额以最小货币单位记录。
 type Cashflow struct {
+	Gross       int64   `json:"gross,omitempty"` // 税前金额，按原币最小单位记录。
 	Key         string  `json:"key,omitempty"`
 	Date        string  `json:"date"`
 	Amount      int64   `json:"amount"`
@@ -143,7 +144,7 @@ func CompensationEvents(i Income, start, end time.Time) []Cashflow {
 				ratio := math.Max(0, z.Sub(from).Hours()/z.Sub(a).Hours())
 				amount := int64(math.Round(float64(i.AnnualBonus) * ratio * 0.9))
 				if amount > 0 {
-					events = append(events, Cashflow{Key: fmt.Sprintf("bonus:%d:1", earningYear), Date: key, Amount: amount, Currency: "CNY", Kind: "bonus", Name: "年终奖", WorkRatio: ratio, EarningYear: earningYear})
+					events = append(events, Cashflow{Key: fmt.Sprintf("bonus:%d:1", earningYear), Date: key, Gross: int64(math.Round(float64(i.AnnualBonus) * ratio)), Amount: amount, Currency: "CNY", Kind: "bonus", Name: "年终奖", WorkRatio: ratio, EarningYear: earningYear})
 				}
 			}
 
@@ -163,7 +164,7 @@ func CompensationEvents(i Income, start, end time.Time) []Cashflow {
 			}
 			amount := int64(math.Round(b.Quantity * math.Max(0, g.MarketPrice-g.StrikePrice) * 100 * (1 - g.TaxRate/100)))
 			if amount > 0 {
-				events = append(events, Cashflow{Key: "option:" + b.ID, Date: key, Amount: amount, Currency: g.Currency, Kind: "option", Name: g.Name})
+				events = append(events, Cashflow{Key: "option:" + b.ID, Date: key, Gross: int64(math.Round(b.Quantity * math.Max(0, g.MarketPrice-g.StrikePrice) * 100)), Amount: amount, Currency: g.Currency, Kind: "option", Name: g.Name})
 			}
 		}
 	}

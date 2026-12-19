@@ -481,7 +481,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
     </div>
 
     </>}
-    {tab==="#income" && <IncomeSchedule calendar={calendar} net={displayNet} />}
+    {tab==="#income" && <IncomeSchedule calendar={calendar} />}
     {tab==="#salary" && <article id="salary" className="salary-card salary-calendar-card" aria-busy={refreshing}>
       <div className="salary-calendar-head">
         <div>

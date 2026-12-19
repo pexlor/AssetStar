@@ -1,0 +1,28 @@
+frontend/src/Dashboard.tsx
+  h_98f6acd36e7809 16,19,171,194-196,226,232,242-245,249-251,312,327,335-337,340-348,416,420-421,431,440-441,464-465,476,489-490,492,513,518-519,527,531,558-559,618-622,736,750-753,875-876,896-899
+frontend/src/MarketCenter.tsx
+  h_98f6acd36e7809 2-3,67,82-83,111,115,120-122,125,133-136,175-178,214-217,239,244
+frontend/src/MarketError.tsx
+  h_98f6acd36e7809 1-69
+frontend/src/globals.css
+  h_98f6acd36e7809 268-270
+frontend/src/market-cache.ts
+  h_98f6acd36e7809 13-22
+frontend/src/market-center.css
+  h_98f6acd36e7809 100-101,105-112,114-120,131
+frontend/src/market-error.css
+  h_98f6acd36e7809 1-39
+frontend/tests/market-cache.test.mjs
+  h_98f6acd36e7809 3,7-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "665cb9bfbd981f74c85bd335e357dfcf3a521e53",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

@@ -1,0 +1,210 @@
+/* 统一页面配色、字体和键盘焦点。 */
+:root {
+  --ink: #172443;
+  --muted: #61708c;
+  --line: #e1e7f2;
+  --canvas: #f4f7fc;
+  --green: #3356d7;
+  --green-2: #4765c8;
+  --mint: #edf2ff;
+  --shadow: 0 3px 6px #18397204, 0 10px 28px #18397209;
+  --night: radial-gradient(ellipse at 92% 5%, #486bed, transparent 60%),
+    linear-gradient(115deg, #142759, #253f9e 74%, #334fbe);
+  --stars: radial-gradient(circle at 12% 12%, #fff7 .7px, transparent 1px),
+    radial-gradient(circle at 68% 73%, #b2dbff88 .8px, transparent 1.2px);
+}
+body, .salary-page, .market-center, .ab {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, .salary-card h3, .history-empty strong, .empty-assets h3 {
+  font-family: inherit; font-weight: 650; letter-spacing: -.015em;
+}
+h2, .salary-toolbar h2 { font-size: 21px; }
+button, a, input, select { transition: background-color .16s, color .16s, border-color .16s, box-shadow .16s; }
+:is(button, a, summary):focus-visible { outline: 3px solid #82afff; outline-offset: 2px; }
+body :is(input, select, textarea):not([type=checkbox],[type=radio],[type=range]):focus-visible {
+  border-color: var(--green); outline: 2px solid #90b1ff80; outline-offset: 1px;
+}
+.primary-button {
+  background: linear-gradient(115deg, #426af4, #304fcf); border-radius: 10px;
+  box-shadow: inset 0 1px 0 #ffffff30, 0 4px 10px #254ac628;
+}
+.primary-button:hover:not(:disabled) { background: #2949c1; box-shadow: 0 5px 14px #254ac638; }
+.modal-backdrop { background: #0d1b4066; backdrop-filter: blur(5px); }
+.modal-close, .segmented, .allocation-switch, .auth-tabs, .income-tabs { background: #edf1f9; }
+.modal-close, .segmented button, .allocation-switch button, .auth-tabs button { color: #586784; }
+:is(.income-tabs a, .segmented button, .allocation-switch button, .auth-tabs button):hover { color: var(--green); }
+:is(.segmented, .allocation-switch) button { font-size: 12px; }
+.modal, .detail-panel { box-shadow: 0 20px 80px #0a1b4930; }
+footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 20px; }
+footer b { color: #405173; }
+
+/* 主导航图标使用当前文字色，保留原链接和可访问名称。 */
+.topbar { border-color: var(--line); background: #ffffffef; box-shadow: 0 3px 18px #20335504; }
+.brand { letter-spacing: .01em; }
+.brand-mark { background: linear-gradient(135deg, #618cff, #304bcb); box-shadow: 0 3px 9px #365cd52e; }
+.topbar nav { align-items: center; gap: 4px; }
+.topbar nav a {
+  gap: 7px; padding: 0 14px; height: 38px; border-radius: 10px;
+  color: #53617d; font-weight: 550;
+}
+.topbar nav a:hover { color: var(--green); background: var(--canvas); }
+.topbar nav a.nav-active { color: var(--green); background: var(--mint); font-weight: 700; }
+.topbar nav a.nav-active::after { content: none; }
+.topbar nav a::before {
+  content: ""; width: 17px; height: 17px;
+  background: currentColor; mask: var(--icon) center / contain no-repeat;
+}
+.topbar nav a[href="#overview"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'/%3E%3C/svg%3E"); }
+.topbar nav a[href="#assets"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M21 9V7H5a2 2 0 0 1 0-4h13v4M3 5v14q0 2 2 2h16v-5M22 11h-5a2.5 2.5 0 0 0 0 5h5z'/%3E%3C/svg%3E"); }
+.topbar nav a[href="#income"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 7l4 5 4-5M8 12h8m-8 3h8m-4-3v6'/%3E%3C/svg%3E"); }
+.topbar nav a[href="#market"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 19V4m0 16h18M6 15l5-6 4 3 6-7m-5 0h5v5'/%3E%3C/svg%3E"); }
+.topbar nav a[href="#history"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 11a9 9 0 1 1 2 7M3 5v6h5m4-4v6l4 2'/%3E%3C/svg%3E"); }
+.avatar { background: #e1ebff; color: #3256ca; }
+.user-meta strong { font-size: 13px; overflow-wrap: anywhere; }
+.user-meta small { color: var(--muted); font-size: 11px; }
+.logout-button { color: #455778; background: white; border-color: #dce3f0; font-size: 12px; }
+.logout-button:hover { background: var(--mint); border-color: #becfff; }
+.content { padding-block: 36px 48px; }
+.welcome-row { align-items: center; margin-bottom: 25px; gap: 16px; }
+.welcome-row h1 { font-size: clamp(24px, 2.35vw, 32px); line-height: 1.36; overflow-wrap: anywhere; }
+.welcome-row button { flex-shrink: 0; }
+.eyebrow { margin-bottom: 7px; font-size: 13px; color: var(--muted); letter-spacing: .035em; font-weight: 500; }
+.card-kicker { letter-spacing: .04em; }
+
+/* 资产和薪酬概览共用深蓝底色，背景图不参与图表或交互。 */
+.allocation-card, .forecast-card, .history-section, .assets-section, .salary-card, .income-page {
+  border-color: var(--line); border-radius: 18px;
+}
+.total-card, .salary-hero, .salary-hero.is-net, .ab-hero {
+  background: var(--night); border: 0; border-radius: 18px;
+  box-shadow: 0 9px 22px #233fa21c;
+}
+.total-card::after, .salary-hero::after, .ab-hero::after, .auth-story::before {
+  inset: 0; width: auto; height: auto; border: none; border-radius: 0;
+  background: url("./orbit.svg") right -32px top -50px / 440px auto no-repeat, var(--stars);
+  background-size: 440px auto, 83px 73px, 121px 113px;
+  opacity: .53; box-shadow: none; transform: none; pointer-events: none;
+}
+.total-card::after { background-position: 55% -60px, 0 0, 0 0; opacity: .35; }
+.ab-hero::after { background-position: 84% 30%, 0 0, 0 0; background-size: 350px auto, 83px 73px, 121px 113px; }
+.card-label, .exchange-status, .change-row, .mini-stats span, .exchange-panel-title,
+.exchange-pair span, .mini-stats .portfolio-rate-note { color: #e0e8ff; }
+.exchange-status, .exchange-panel-title, .exchange-pair strong, .exchange-pair span { font-size: 12px; }
+.exchange-panel { gap: 12px; }
+.total-value { font-weight: 650; letter-spacing: -.035em; margin: 0 0 18px; }
+.change-pill { color: white; background: #ffffff20; }
+.mini-stats strong { font-size: 20px; }
+.total-card .sync-row :is(select,button) {
+  background: #ffffff14; color: white; border-color: #ffffff45; min-height: 34px; font-size: 12px;
+}
+.total-card .sync-row :is(select,button):hover { background: #ffffff29; }
+.sync-row select option { color: var(--ink); background: white; }
+.allocation-card { display: flex; flex-direction: column; }
+.allocation-body { flex: 1; min-width: 0; }
+.allocation-body:has(.allocation-list:empty), .allocation-body:has(.unavailable-state) {
+  grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 0;
+}
+.allocation-list { min-width: 0; gap: 13px; }
+.allocation-list.detailed { max-height: 220px; }
+.allocation-list button { font-size: 13px; }
+.allocation-card .donut::before { width: 73%; height: 73%; }
+.allocation-body:has(.allocation-list:empty) .donut {
+  width: 184px; height: 184px;
+  box-shadow: 0 0 0 10px #f7f9fe;
+  background-color: #e9eef9 !important;
+}
+.salary-stat-card { box-shadow: var(--shadow); border-radius: 14px; }
+.salary-stat-card span { font-size: 12px; }
+.income-tabs { border: 1px solid var(--line); }
+.market-center .mc-head, .mc-info, .market-center summary:hover { background: #f1f5fc; }
+.market-center details[open] > summary { background: var(--mint); border-radius: 10px; }
+.history-section.market-center { margin-top: 0; }
+.assets-section > .section-heading { margin-bottom: 16px; align-items: center; }
+
+/* 登录页沿用同一星轨，右侧保持白底以突出输入区域。 */
+.auth-page { background: white; grid-template-columns: 1.08fr 1fr; }
+.auth-story { background: var(--night); padding: 38px clamp(44px, 5vw, 96px); }
+.auth-story::before {
+  background-position: right -4vw top -3vw, 0 0, 0 0;
+  background-size: min(47vw, 760px) auto, 87px 109px, 121px 173px; opacity: 1;
+}
+.auth-story::after { display: none; }
+.auth-copy { margin: auto 0 26px; padding-top: min(10vw, 150px); }
+.auth-copy h1 { font-size: clamp(42px, 3.55vw, 64px); line-height: 1.28; margin-top: 14px; }
+.auth-overline, .auth-preview-foot b, .auth-preview-head span:last-child, .auth-local-note span { color: #9fe6ff; }
+.auth-copy p { color: #dae5ff; margin: 17px 0 0; text-wrap: balance; }
+.auth-preview {
+  background: linear-gradient(120deg, #ffffff1c, #ffffff0a); border-color: #ffffff35;
+  box-shadow: 0 18px 42px #09153724; border-radius: 18px; min-height: 0;
+}
+.auth-preview-head, .auth-preview-foot, .auth-local-note { color: #d5e0fc; font-size: 12px; }
+.auth-preview > strong { font-weight: 600; margin-top: 10px; letter-spacing: -.02em; }
+.auth-growth { gap: 4%; background: repeating-linear-gradient(transparent 0 22px, #ffffff12 22px 23px); }
+.auth-growth i { background: linear-gradient(#93e8ff, #6697ff70); border-radius: 4px 4px 0 0; }
+.auth-local-note { font-size: 11px; margin-bottom: auto; }
+.auth-card { max-width: 400px; }
+.auth-card h2 { font-size: 29px; }
+.auth-card > p, .auth-tabs button, .auth-form input { font-size: 14px; }
+.auth-form { gap: 19px; }
+.auth-form label { color: #344362; font-size: 13px; }
+.auth-form input { font-weight: 400; border-color: #d6dfed; border-radius: 10px; }
+.auth-form input::placeholder { color: #78859b; }
+.auth-card .auth-switch { color: var(--muted); font-size: 13px; }
+@media (max-width: 1100px) {
+  .auth-page { grid-template-columns: 1fr; }
+  .auth-story { padding: 28px 6vw; }
+  .auth-copy { margin: 32px 0 0; padding-top: 0; }
+  .auth-copy h1 { font-size: 36px; }
+  .auth-story::before { background-size: 440px auto, 83px 73px, 121px 113px; }
+  .topbar nav a { padding-inline: 9px; }
+}
+@media (max-width: 1000px) {
+  .topbar nav { padding-bottom: 8px; }
+  .content { padding-top: 26px; }
+}
+.history-range button { cursor: pointer; }
+.history-range button:hover { background: var(--mint); }
+@media (max-width: 640px) {
+  .history-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-range label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: 13px; }
+  .history-range input { min-width: 0; width: 100%; padding-inline: 5px; color: var(--ink); }
+  .history-range button { background: var(--mint); }
+  .auth-story { padding: 21px 6vw 24px; }
+  .auth-story::before { background-position: right -48px top -26px, 0 0, 0 0; background-size: 285px auto, 83px 73px, 121px 113px; }
+  .auth-copy h1 { font-size: 28px; margin-top: 8px; }
+  .auth-copy p { margin-top: 10px; font-size: 13px; }
+  .auth-panel { padding: 30px 22px; }
+  .auth-card h2 { font-size: 24px; }
+  .auth-form input { font-size: 16px; }
+  .topbar { padding-inline: 14px; }
+  .topbar nav { justify-content: space-between; gap: 0; }
+  .topbar nav a { height: 34px; padding-inline: 8px; gap: 4px; }
+  .topbar nav a::before { width: 14px; height: 14px; }
+  .brand { font-size: 17px; gap: 7px; }
+  .avatar, .brand-mark { width: 30px; height: 30px; }
+  .logout-button { padding: 7px; }
+  .welcome-row { align-items: stretch; gap: 15px; margin-bottom: 16px; }
+  .welcome-row h1 { font-size: clamp(20px, 5.6vw, 24px); }
+  .eyebrow { font-size: 12px; }
+  .content { padding-block: 22px 36px; }
+  .summary-grid, .salary-page { gap: 14px; }
+  .total-card::after, .salary-hero::after { background-size: 270px auto, 83px 73px, 121px 113px; background-position: right -8px top 10px, 0 0, 0 0; }
+  .exchange-panel { gap: 8px; }
+  .exchange-pair span, .exchange-pair strong, .exchange-status { font-size: 11px; }
+  .mini-stats strong { font-size: 17px; }
+  .allocation-body:has(.allocation-list:empty) { padding-block: 12px; }
+  .allocation-body:has(.allocation-list:empty) .donut { width: 145px; height: 145px; }
+  .allocation-card h2 { font-size: 18px; }
+  .allocation-switch button { padding-inline: 6px; }
+}
+@media (max-width: 374px) {
+  .topbar nav a::before { content: none; }
+  .topbar .avatar { width: 26px; height: 26px; }
+  .topbar .logout-button { font-size: 11px; padding-inline: 5px; }
+  .allocation-card .card-heading { flex-wrap: wrap; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, a, input, select { transition: none; }
+}

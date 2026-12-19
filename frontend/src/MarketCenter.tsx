@@ -142,7 +142,6 @@ export function MarketCenter() {
               <span>名称 / 代码</span>
               <span>最新报价</span>
               <span>报价日期</span>
-              <span>同步状态</span>
             </div>
           )}
           {data.securities.map(
@@ -151,7 +150,7 @@ export function MarketCenter() {
                 <details>
                   <summary className="mc-columns">
                     <span className="mc-name">
-                      <strong>{s.name}</strong>
+                      <strong>{s.name.split(/[｜|]/).pop()?.trim() || s.code}</strong>
                       <small>{s.code}</small>
                     </span>
                     <strong className="mc-price">
@@ -166,9 +165,6 @@ export function MarketCenter() {
                       {s.lastDate && s.quoteDate && s.quoteDate !== s.lastDate && (
                         <small>日线至 {s.lastDate}</small>
                       )}
-                    </span>
-                    <span className={s.error ? "mc-error" : s.pending || !s.dailyRows ? "mc-wait" : "mc-ok"}>
-                      {s.pending ? "同步中" : s.error ? "异常" : s.dailyRows ? "已缓存" : "待补齐"}
                     </span>
                   </summary>
                   <div className="mc-info">

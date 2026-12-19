@@ -745,7 +745,20 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .lifetime-row b {color:var(--ink);font-variant-numeric:tabular-nums}
 .salary-cumulative-card button.slip-link {border:0;background:none;text-align:left;padding-inline:0}
 .slip-filters {justify-content:flex-start;flex-wrap:wrap;margin:18px 0}
-.slip-filters select {color:var(--green);background:var(--paper);border:1px solid var(--line);border-radius:10px;font-size:14px;padding:9px}
+.slip-filters select {
+  appearance: none;
+  color: var(--green);
+  background:
+    linear-gradient(45deg, transparent 40%, currentColor 41% 62%, transparent 63%) right 17px center / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 40%, currentColor 41% 62%, transparent 63%) right 12px center / 5px 5px no-repeat var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 9px 34px 9px 12px;
+}
+@media (forced-colors: active) {
+  .slip-filters select { appearance: auto; background-image: none; padding-right: 12px; }
+}
 .slip-actions {flex:none;font-variant-numeric:tabular-nums}
 .slip-actions small {margin:0}
 @media (max-width:760px) {

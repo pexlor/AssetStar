@@ -408,9 +408,6 @@ export function PaySlips(props: SlipProps) {
           )}
         </div>
       </div>
-      <p className="salary-card-note">
-        工资单从计划发放日当天起显示。工资按所属月列出，奖金和期权按计划发放月列出。未确认金额按调薪、出勤和当前扣缴设置估算。确认后保留当时明细。
-      </p>
       <div className="slip-filters">
         <select aria-label="到账状态" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">全部状态</option>

@@ -70,9 +70,6 @@ export function IncomeSchedule({ calendar }: { calendar: SalaryCalendar }) {
   return (
     <article className="salary-card schedule-list">
       <h3>近期预计到账</h3>
-      <p className="salary-card-note">
-        按最近两次发薪和未来一年内的奖金、期权变现计划排序。到账后可在工资单中确认并关联存款。
-      </p>
       <section style={{overflowX:"auto"}}>
         <table className="history-table">
           <thead><tr><th>时间</th><th>类别</th><th>税前</th><th>税后</th></tr></thead>

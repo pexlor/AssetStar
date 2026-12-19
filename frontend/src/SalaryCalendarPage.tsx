@@ -379,11 +379,11 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
         <div><dt>本月预计到手</dt><dd>{formatSalaryMoney(net)}</dd></div>
         <div><dt>计划可支配</dt><dd>{formatSalaryMoney(net-income.monthly_savings)}</dd></div>
         <div><dt>目标储蓄率</dt><dd>{(income.monthly_savings/net*100).toFixed(1)}%</dd></div>
-      </dl> : <p>有本月税后收入估算后可查看计划可支配金额和目标储蓄率。</p>}
+      </dl> : <p>暂无本月税后收入估算。</p>}
     </article>}
     {tab==="#payslips" && <PaySlips calendar={calendar} disabled={plan} onBook={onBook} onUnauthorized={onUnauthorized} selectMonth={setMonth} refresh={()=>{setReloadToken(n=>n+1);setToast("工资单已更新")}}/>}
     {tab==="#income" && !configured && <article className="salary-card income-summary">
-      <h2>先设置税前月薪</h2><p>填写一次，即可查看实时收入和发薪计划。入职日期可同时用于年终奖折算。</p>
+      <h2>先设置税前月薪</h2><p>设置后可查看实时收入和发薪计划。</p>
       <button className="income-primary" disabled={plan} onClick={openBasic}>设置基本薪资</button>
     </article>}
     {tab==="#income" && !configured && settings.start_date && <LifetimeCard calendar={calendar} liveDelta={liveDelta} openBasic={openBasic}/>}
@@ -424,7 +424,6 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
           <div><dt>加班日薪</dt><dd>{formatSalaryMoney(overtimeDaily)}</dd></div>
           <div><dt>本月有薪天数</dt><dd>{summary.paid_days_in_month} 天</dd></div>
         </dl>
-        <p className="salary-card-note">法定节假日带薪，年假整日记薪，事假按时段扣除，休息日不计薪。</p>
       </article>
     </div>
 
@@ -464,6 +463,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
         <strong className="salary-cumulative-amount">{formatSalaryMoney(displayNet && net!=null?net:summary.payout?.total??0)}</strong>
         {summary.payout && <p className="salary-card-note">基本月薪 {formatSalaryMoney(summary.payout.base)} · 加班 {formatSalaryMoney(summary.payout.overtime)}</p>}
         <details><summary>查看工资明细</summary>
+        <p className="salary-card-note">法定节假日带薪，年假整日记薪，事假按时段扣除，休息日不计薪。</p>
         <dl className="salary-breakdown-list">
           {summary.payout && <>
             <div><dt>基本月薪</dt><dd>{formatSalaryMoney(summary.payout.base)}</dd></div>

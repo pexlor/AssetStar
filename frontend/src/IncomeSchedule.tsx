@@ -1,6 +1,6 @@
 // 收入安排按日期展示发放和归属，金额不参与日薪累计。
 import { formatSalaryMoney, type SalaryCalendar } from "./salary";
-import type { Cashflow } from "./income";
+import { bonusLabel, type Cashflow } from "./income";
 
 // amount 按原币金额展示预计净额。
 function amount(event: Cashflow) {
@@ -44,9 +44,9 @@ export function IncomeSchedule({ calendar }: { calendar: SalaryCalendar }) {
     .filter(/* 限制在未来一年，避免远期奖金占满近期安排。 */ (e) => e.date <= until && (!e.key || !calendar.receipts[e.key]))
     .slice(0, 8)
     .map(
-        /* 年终奖按所属年份标注，保留原币净额。 */ (e) => ({
+      /* 逐笔标注奖金所属年份和期次，保留原币净额。 */ (e) => ({
         date: e.date,
-        name: e.kind === "bonus" ? (e.earning_year ? `${e.earning_year} 年终奖` : "年终奖") : "其他 · " + (e.name || "期权变现"),
+        name: e.kind === "bonus" ? bonusLabel(e, income.bonuses) : "其他 · " + (e.name || "期权变现"),
         gross: e.gross == null ? "—" : amount({...e,amount:e.gross}),
         value: amount(e),
       }),

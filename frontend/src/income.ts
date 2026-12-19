@@ -61,3 +61,12 @@ export function nextBonus(bonus: number, settings: BonusSettings, today: string)
 export type PayRate={month:string; salary:number};
 // YearBonus 按所属年设置的例外规则，分期占比以万分之一为单位。
 export type YearBonus={year:number;mode:"fixed"|"months"|"none";amount:number;months:number;parts:{date:string;share:number}[]};
+
+// bonusLabel 按全年计划的发放日期确定期次，已到账的分期仍计入总期数。
+export function bonusLabel(event: Cashflow, plans: YearBonus[] = []) {
+  const title = event.earning_year ? `${event.earning_year} 年终奖` : "年终奖";
+  const parts = plans?.find(/* 匹配奖金所属年度。 */ plan => plan.year === event.earning_year)?.parts;
+  if (!parts || parts.length < 2) return title;
+  const index = parts.findIndex(/* 同一年度的分期日期唯一。 */ part => part.date === event.date);
+  return index < 0 ? title : `${title} · 第 ${index + 1}/${parts.length} 期`;
+}

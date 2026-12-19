@@ -44,9 +44,9 @@ export function IncomeSchedule({ calendar }: { calendar: SalaryCalendar }) {
     .filter(/* 限制在未来一年，避免远期奖金占满近期安排。 */ (e) => e.date <= until && (!e.key || !calendar.receipts[e.key]))
     .slice(0, 8)
     .map(
-      /* 保留原币净额。 */ (e) => ({
+        /* 年终奖按所属年份标注，保留原币净额。 */ (e) => ({
         date: e.date,
-        name: e.kind === "bonus" ? (e.earning_year ?? "") + "年年终奖" : "其他 · " + (e.name || "期权变现"),
+        name: e.kind === "bonus" ? (e.earning_year ? `${e.earning_year} 年终奖` : "年终奖") : "其他 · " + (e.name || "期权变现"),
         gross: e.gross == null ? "—" : amount({...e,amount:e.gross}),
         value: amount(e),
       }),

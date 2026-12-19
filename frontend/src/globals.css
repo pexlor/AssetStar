@@ -692,21 +692,23 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .salary-detail-grid .salary-countdown strong,.salary-detail-grid .salary-cumulative-amount {
   margin:0;font-size:clamp(23px,2.15vw,32px);line-height:1.25;letter-spacing:-.04em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums
 }
-.salary-detail-grid .salary-cumulative-days,.salary-detail-grid details,.slips details {margin-top:10px;font-size:12px}
+.salary-detail-grid .salary-cumulative-days,.salary-detail-grid details {margin-top:10px;font-size:12px}
 .salary-detail-grid .salary-card-note {margin-top:9px;font-size:12px}
-.salary-detail-grid summary,.slips summary,.slip-link {color:var(--green);cursor:pointer;font-size:13px;font-weight:600}
+.salary-detail-grid summary,.slip-link {color:var(--green);cursor:pointer;font-size:13px;font-weight:600}
 .slip-link {margin-top:12px;text-decoration:none}
 .slips .income-row {flex-wrap:wrap}
 .slips h3 {margin:0}
 .slips section {border-top:1px solid var(--line);padding:18px 0}
-.slips .salary-card-note {margin:12px 0 18px;font-size:13px}
+.slip-detail {margin-top:14px;padding:16px;background:var(--canvas);border-radius:12px}
+.slip-detail dt {flex:none}
+.slip-detail dd {text-align:right;overflow-wrap:anywhere}
 .slip-line,.pay-editor footer {display:flex;align-items:center;justify-content:space-between;gap:12px}
 .slip-line {font-size:15px;overflow-wrap:anywhere}
 .slip-line div+div {text-align:right;color:var(--green)}
 .slip-line small,.pay-editor small {display:block;margin-top:5px;color:var(--muted);line-height:1.6}
 .slips button,.pay-editor button {cursor:pointer;border:1px solid var(--line);background:var(--paper);color:var(--green);font-weight:600;border-radius:10px;padding:9px 13px;white-space:nowrap;font-size:13px}
 .slips button:hover,.pay-editor button:hover {background:#eef0ff}
-.slips details dl,.salary-detail-grid details dl {margin-top:12px}
+.salary-detail-grid details dl {margin-top:12px}
 .pay-editor {width:min(510px,94vw);max-width:96vw;border:0;border-radius:20px;padding:0;background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}
 .pay-editor::backdrop {background:rgb(18 23 54 / 44%)}
 .pay-editor form {display:flex;flex-direction:column;max-height:88dvh;padding:22px;gap:16px}
@@ -742,9 +744,15 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .lifetime-row {color:var(--muted);font-size:12px;margin-top:10px;line-height:1.65}
 .lifetime-row b {color:var(--ink);font-variant-numeric:tabular-nums}
 .salary-cumulative-card button.slip-link {border:0;background:none;text-align:left;padding-inline:0}
-.slip-filters {justify-content:flex-start;flex-wrap:wrap;margin-bottom:18px}
+.slip-filters {justify-content:flex-start;flex-wrap:wrap;margin:18px 0}
 .slip-filters select {color:var(--green);background:var(--paper);border:1px solid var(--line);border-radius:10px;font-size:14px;padding:9px}
-.slip-line button {margin-top:6px}
+.slip-actions {flex:none;font-variant-numeric:tabular-nums}
+.slip-actions small {margin:0}
+@media (max-width:760px) {
+  .slip-line {flex-direction:column;align-items:stretch}
+  .slip-actions {flex-wrap:wrap;justify-content:flex-end;gap:8px}
+  .slip-actions > :first-child {margin-right:auto;text-align:left}
+}
 .lifetime-types {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .lifetime-types button {padding:10px 4px;white-space:normal;overflow-wrap:anywhere}
 .lifetime-types b {display:block;margin-top:6px;font-size:12px}

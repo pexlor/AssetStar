@@ -380,6 +380,7 @@ export function PaySlips(props: SlipProps) {
     selectMonth,
   } = props;
   const [selected, select] = useState<PaySlip>();
+  const [expanded, setExpanded] = useState<string>();
   const year = Number(month.slice(0, 4));
   const [status, setStatus] = useState(""),
     [kind, setKind] = useState("");
@@ -447,74 +448,83 @@ export function PaySlips(props: SlipProps) {
                   计划发放 {s.date} · {p && !t ? "税前" : "预计到手"} {original(s, s.amount)}
                 </small>
               </div>
-              {r && !r.unpaid ? (
-                <div>
-                  <b>已到账 {original(s, r.actual)}</b>
-                  {(!p || t) && (
-                    <small>
-                      与预计相差 {r.actual > s.amount ? "+" : ""}
-                      {original(s, r.actual - s.amount)}
-                    </small>
-                  )}
-                  <small>
-                    {r.received} ·{" "}
-                    {r.target ? r.target + (r.credit ? " · 已增加余额" : " · 仅关联") : "未关联资产"}
-                  </small>
-                  <button disabled={disabled} onClick={() => select(s)}>
-                    修改到账
+              <div className="slip-actions">
+                {r && !r.unpaid ? <b>已到账 {original(s, r.actual)}</b> : <small>{state(s)}</small>}
+                {(p || (r && !r.unpaid)) && (
+                  <button
+                    type="button"
+                    aria-expanded={expanded === s.key}
+                    onClick={() => setExpanded(expanded === s.key ? undefined : s.key)}
+                  >
+                    {expanded === s.key ? "收起" : "详情"}
                   </button>
-                </div>
-              ) : (
-                <div className="slip-actions">
-                  <small>{state(s)}</small>
-                  <button disabled={disabled} onClick={() => select(s)}>
-                    确认到账
-                  </button>
-                </div>
-              )}
+                )}
+                <button disabled={disabled} onClick={() => select(s)}>
+                  {r && !r.unpaid ? "修改到账" : "确认到账"}
+                </button>
+              </div>
             </div>
-            {p && (
-              <details>
-                <summary>工资明细</summary>
-                <dl className="salary-breakdown-list">
-                  <div>
-                    <dt>基本月薪</dt>
-                    <dd>{money(p.base)}</dd>
-                  </div>
-                  <div>
-                    <dt>加班收入</dt>
-                    <dd>+ {money(p.overtime)}</dd>
-                  </div>
-                  <div>
-                    <dt>未出勤扣款</dt>
-                    <dd>− {money(p.leave_deduction)}</dd>
-                  </div>
-                  <div>
-                    <dt>应发工资</dt>
-                    <dd>{money(p.total)}</dd>
-                  </div>
-                  {t && (
-                    <>
+            {expanded === s.key && (
+              <dl className="salary-breakdown-list slip-detail">
+                {r && !r.unpaid && (
+                  <>
+                    {(!p || t) && (
                       <div>
-                        <dt>个人社保</dt>
-                        <dd>− {money(t.social_insurance)}</dd>
+                        <dt>与预计相差</dt>
+                        <dd>{r.actual > s.amount ? "+" : ""}{original(s, r.actual - s.amount)}</dd>
                       </div>
-                      <div>
-                        <dt>个人公积金</dt>
-                        <dd>− {money(t.housing_fund)}</dd>
-                      </div>
-                      <div>
-                        <dt>个人所得税</dt>
-                        <dd>− {money(t.income_tax)}</dd>
-                      </div>
-                      <div>
-                        <dt>预计到手</dt>
-                        <dd>{money(t.net_pay)}</dd>
-                      </div>
-                    </>
-                  )}
-                </dl>
-              </details>
+                    )}
+                    <div>
+                      <dt>到账日期</dt>
+                      <dd>{r.received}</dd>
+                    </div>
+                    <div>
+                      <dt>关联资产</dt>
+                      <dd>{r.target ? r.target + (r.credit ? " · 已增加余额" : " · 仅关联") : "未关联资产"}</dd>
+                    </div>
+                  </>
+                )}
+                {p && (
+                  <>
+                    <div>
+                      <dt>基本月薪</dt>
+                      <dd>{money(p.base)}</dd>
+                    </div>
+                    <div>
+                      <dt>加班收入</dt>
+                      <dd>+ {money(p.overtime)}</dd>
+                    </div>
+                    <div>
+                      <dt>未出勤扣款</dt>
+                      <dd>− {money(p.leave_deduction)}</dd>
+                    </div>
+                    <div>
+                      <dt>应发工资</dt>
+                      <dd>{money(p.total)}</dd>
+                    </div>
+                    {t && (
+                      <>
+                        <div>
+                          <dt>个人社保</dt>
+                          <dd>− {money(t.social_insurance)}</dd>
+                        </div>
+                        <div>
+                          <dt>个人公积金</dt>
+                          <dd>− {money(t.housing_fund)}</dd>
+                        </div>
+                        <div>
+                          <dt>个人所得税</dt>
+                          <dd>− {money(t.income_tax)}</dd>
+                        </div>
+                        <div>
+                          <dt>预计到手</dt>
+                          <dd>{money(t.net_pay)}</dd>
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </dl>
             )}
           </section>
         );

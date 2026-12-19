@@ -518,7 +518,6 @@ export function PaySlips(props: SlipProps) {
           </section>
         );
       })}
-      <p className="salary-card-note">如需撤销最近一次确认，可在资产页的账户变更记录中操作。</p>
       {selected && <ReceiptEditor {...props} slip={selected} close={() => select(undefined)} />}
     </article>
   );

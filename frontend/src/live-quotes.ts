@@ -11,8 +11,8 @@ export function valueHolding(asset: Asset, quote?: LiveQuote): Asset {
   return { ...asset, amount, currency: quote.currency, liveQuote: quote };
 }
 
-// pollQuotes 立即请求一次，此后每三秒请求最新价格，清理时取消未完成的读取。
-export function pollQuotes(apply: (quotes: Record<string, LiveQuote>) => void, unauthorized: () => void) {
+// pollQuotes 立即请求一次，此后按指定间隔（默认三秒）请求最新价格，清理时取消未完成的读取。
+export function pollQuotes(apply: (quotes: Record<string, LiveQuote>) => void, unauthorized: () => void, intervalMs = 3000) {
   let pending: AbortController | undefined;
   let stopped = false;
   // refresh 防止慢请求重叠，失败时以空结果通知界面沿用旧估值。
@@ -36,7 +36,7 @@ export function pollQuotes(apply: (quotes: Record<string, LiveQuote>) => void, u
     }
   }
   void refresh();
-  const timer = setInterval(refresh, 3000);
+  const timer = setInterval(refresh, intervalMs);
   return /* 停止轮询并忽略迟到的响应。 */ () => {
     clearInterval(timer);
     stopped = true;

@@ -1,3 +1,4 @@
+import { pollQuotes, type LiveQuote } from "./live-quotes";
 import { useEffect, useState } from "react";
 import "./market-center.css";
 
@@ -64,6 +65,17 @@ async function readStatus(signal: AbortSignal): Promise<Status> {
 // MarketCenter 定时读取持仓报价与同步状态，展开可查来源和历史覆盖。
 export function MarketCenter() {
   const [data, setData] = useState<Status>();
+  const [seconds,setSeconds] = useState(Number(localStorage.getItem("quoteSeconds")) || 1);
+  const [quotes,setQuotes] = useState<Record<string,LiveQuote>>({});
+  const [quoteWarning,setQuoteWarning] = useState("");
+  const count = data?.securities.length ?? 0;
+  useEffect(/* 只在持仓列表有数据时请求实时报价，切换频率时取消旧请求。 */ () => {
+    if (!count) return;
+    return pollQuotes(/* 保留失败品种的上一笔报价。 */ latest => {
+      setQuotes(/* 合并本次成功报价。 */ old=>({...old,...latest}));
+      setQuoteWarning(Object.keys(latest).length<count ? "部分报价暂未更新，显示最近可用价格" : "");
+    }, /* 登录失效提示。 */ ()=>setQuoteWarning("请重新登录"), seconds*1000);
+  },[count,seconds]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -113,6 +125,12 @@ export function MarketCenter() {
     <section className="history-section market-center" aria-label="行情中心">
       <div className="section-heading">
         <h2>持仓{data && <small>{data.securities.length}</small>}</h2>
+        <label>报价刷新 <select value={seconds} onChange={/* 保存刷新间隔。 */ event=>{
+          setSeconds(Number(event.target.value));
+          localStorage.setItem("quoteSeconds",event.target.value);
+        }}>
+          {[1,3,5,10,30,60].map(/* 提供不同刷新频率。 */ n=><option key={n} value={n}>{n} 秒</option>)}
+        </select></label>
         <button
           className="primary-button compact"
           disabled={busy || !data?.securities.length}
@@ -131,6 +149,7 @@ export function MarketCenter() {
           </button>
         </p>
       )}
+      {quoteWarning && <p role="status">{quoteWarning}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data && !error && <p>读取中…</p>}
       {data && (
@@ -144,7 +163,12 @@ export function MarketCenter() {
               <span>报价日期</span>
             </div>
           )}
-          {data.securities.map(
+          {data.securities.map(/* 仅在实时报价不早于缓存时替换。 */ row=>{
+            const q=quotes[row.category+":"+row.code.trim().toUpperCase()];
+            return q && (!row.quoteDate || q.date>=row.quoteDate)
+              ? {...row,quote:q.price,quoteDate:q.date,currency:q.currency,quoteSource:"实时报价"}
+              : row;
+          }).map(
             /* 日线与报价日期不一致时，在列表中直接提示。 */ (s) => (
               <article className="mc-item" key={s.category + ":" + s.code}>
                 <details>

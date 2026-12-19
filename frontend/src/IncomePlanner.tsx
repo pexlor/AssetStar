@@ -167,7 +167,7 @@ function IncomeEditor({ startDate, income, saving, onSave, editor, onClose }: Pl
           </div>
           {preview && preview.amount > 0 && <p className="bonus-preview">{preview.date} 预计到手 <b>{amountText(preview.amount / 100)}</b>
             （{preview.earningYear} 年在职比例 {(preview.ratio * 100).toFixed(2)}%）</p>}
-          <p className="planner-help">按所属年度在职天数折算，预计到手 90%。起算当天计入在职天数，2 月 29 日在平年按 28 日发放。填 0 可停用年终奖。</p>
+          <p className="planner-help">仅用于未单独设置的年度。按所属年度在职天数折算，预计到手 90%。起算当天计入在职天数，2 月 29 日在平年按 28 日发放。填 0 可停用年终奖。</p>
         </> : <GrantEditor grant={grant} onChange={setGrant} />}
       </div>
       <div className="income-actions">
@@ -197,13 +197,15 @@ export function IncomePlanner(props: PlannerProps) {
     {!props.savingsOnly ? <>
     <section>
       <div className="income-row">
-        <div><h3>常规年终奖</h3><p>仅用于未单独设置的年度。</p></div>
+        <div>
+          <h3>常规年终奖</h3>
+          {bonus > 0 ? <>
+            <p>全年税前 {amountText(bonus)} · 预计到手 {amountText(bonus * .9)}</p>
+            {next && <p>下次发放 {next.date} · 预计到手 {amountText(next.amount / 100)}</p>}
+          </> : <p>未设置</p>}
+        </div>
         <button type="button" disabled={props.saving} onClick={/* 编辑奖金规则。 */ () => setEditor('bonus')}>{bonus ? '修改年终奖' : '设置年终奖'}</button>
       </div>
-      {bonus > 0 ? <>
-        <p>全年税前 {amountText(bonus)} · 预计到手 {amountText(bonus * .9)}</p>
-        {next && <p>下次发放 {next.date} · 预计到手 {amountText(next.amount / 100)}</p>}
-      </> : <p>未设置</p>}
     </section>
     <section>
       <div className="income-row">
@@ -215,7 +217,6 @@ export function IncomePlanner(props: PlannerProps) {
         <button type="button" disabled={props.saving} aria-label={'编辑期权 ' + item.name} onClick={/* 编辑指定授予。 */ () => setEditor(i)}>编辑</button>
       </div>)}
     </section>
-    <p>实际到账后，可在工资单中确认金额并关联存款。</p>
     </> : <section className="income-row">
       <div><h3>储蓄目标</h3><p>{savings ? '每月计划储蓄 ' + amountText(savings) : '暂未设置每月目标'}</p></div>
       <button type="button" disabled={props.saving} onClick={/* 仅更新目标。 */ () => setEditor('savings')}>设置储蓄目标</button>

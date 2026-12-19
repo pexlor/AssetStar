@@ -85,7 +85,7 @@ export function PaySettings({ calendar, disabled, save }: PlanProps) {
           <p>
             {income.rates?.length
               ? income.rates.length + " 次调整 · 最后一笔 " + income.rates.at(-1)?.month
-              : "暂无调整 · 沿用初始月薪"}
+              : "暂无调整"}
           </p>
         </div>
         <button
@@ -102,7 +102,7 @@ export function PaySettings({ calendar, disabled, save }: PlanProps) {
       <section className="income-row">
         <div>
           <h3>年终奖年度计划</h3>
-          <p>可按年停发、按月薪倍数计算或分期发放。</p>
+          {!income.bonuses?.length && <p>未单独设置</p>}
           {income.bonuses?.map((b) => (
             <p key={b.year}>
               {b.year} 年 ·{" "}
@@ -246,6 +246,7 @@ function BonusEditor({
           ))}
         </select>
       </label>
+      {!locked && <p>可按年停发、按月薪倍数计算或分期发放。</p>}
       {locked && <p>该年度已有到账或未发放记录，已锁定分期计划。</p>}
       <label>
         发放方式

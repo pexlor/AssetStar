@@ -60,6 +60,7 @@ footer b { color: #405173; }
 .topbar nav a[href="#assets"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M21 9V7H5a2 2 0 0 1 0-4h13v4M3 5v14q0 2 2 2h16v-5M22 11h-5a2.5 2.5 0 0 0 0 5h5z'/%3E%3C/svg%3E"); }
 .topbar nav a[href="#income"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 7l4 5 4-5M8 12h8m-8 3h8m-4-3v6'/%3E%3C/svg%3E"); }
 .topbar nav a[href="#market"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 19V4m0 16h18M6 15l5-6 4 3 6-7m-5 0h5v5'/%3E%3C/svg%3E"); }
+.topbar nav a[href="#freedom"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E"); }
 .topbar nav a[href="#history"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 11a9 9 0 1 1 2 7M3 5v6h5m4-4v6l4 2'/%3E%3C/svg%3E"); }
 .avatar { background: #e1ebff; color: #3256ca; }
 .user-meta strong { font-size: 13px; overflow-wrap: anywhere; }
@@ -199,8 +200,11 @@ footer b { color: #405173; }
   .allocation-card h2 { font-size: 18px; }
   .allocation-switch button { padding-inline: 6px; }
 }
-@media (max-width: 374px) {
+@media (max-width: 455px) {
+  .topbar nav a { padding-inline: 5px; }
   .topbar nav a::before { content: none; }
+}
+@media (max-width: 374px) {
   .topbar .avatar { width: 26px; height: 26px; }
   .topbar .logout-button { font-size: 11px; padding-inline: 5px; }
   .allocation-card .card-heading { flex-wrap: wrap; gap: 10px; }

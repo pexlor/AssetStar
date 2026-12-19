@@ -175,7 +175,7 @@ func mysqlBackupDDL(table backupTable) string {
 		parts = append(parts, "UNIQUE KEY user_day (user_id,snapshot_date)")
 	}
 	switch table.name {
-	case "sessions", "api_tokens", "mutation_requests", "operation_logs", "assets", "retirement_goal_items", "accounts", "asset_account_links", "asset_observations", "change_sets", "account_daily_balances", "salary_settings", "salary_day_records":
+	case "sessions", "api_tokens", "mutation_requests", "operation_logs", "assets", "retirement_goal_items", "accounts", "asset_account_links", "asset_observations", "change_sets", "account_daily_balances", "freedom_settings", "salary_settings", "salary_day_records":
 		parts = append(parts, "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE")
 	}
 	return fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (%s) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin", quoteIdent(table.name), strings.Join(parts, ","))

@@ -195,7 +195,7 @@ WHERE k.TABLE_SCHEMA=DATABASE() AND k.TABLE_NAME=? AND k.REFERENCED_TABLE_NAME I
 	}
 	want := 0
 	switch table.name {
-	case "sessions", "api_tokens", "mutation_requests", "operation_logs", "assets", "retirement_goal_items", "accounts", "asset_account_links", "asset_observations", "change_sets", "account_daily_balances", "salary_settings", "salary_day_records":
+	case "sessions", "api_tokens", "mutation_requests", "operation_logs", "assets", "retirement_goal_items", "accounts", "asset_account_links", "asset_observations", "change_sets", "account_daily_balances", "freedom_settings", "salary_settings", "salary_day_records":
 		want = 1
 	}
 	if count != want {

@@ -17,6 +17,7 @@ var backupTables = []backupTable{
 	{"operation_logs", fields("id,user_id,operation,request_key,response,created_at"), fields("id")},
 	{"assets", fields("id,user_id,name,category,code,amount,quantity,currency,annual_rate,investment_strategy,investment_amount,note,created_at,version,archived_at"), fields("id")},
 	{"income_settings", fields("user_id,monthly_salary,monthly_savings,annual_bonus,updated_at,compensation,version"), fields("user_id")},
+	{"freedom_settings", fields("user_id,settings,version,updated_at"), fields("user_id")},
 	{"salary_settings", fields("user_id,settings,version,updated_at"), fields("user_id")},
 	{"salary_day_records", fields("user_id,date,day_status,leave_start_minutes,leave_end_minutes,version,updated_at"), fields("user_id,date")},
 	{"retirement_goal_items", fields("id,user_id,name,category,amount,currency,created_at,version"), fields("id")},
@@ -55,7 +56,7 @@ func isAdditiveBackupTable(name string) bool {
 		return true
 	}
 	switch name {
-	case "market_daily_prices", "market_quotes", "market_sync_state", "market_return_cache", "asset_daily_snapshots", "market_refresh_runs", "salary_settings", "salary_day_records":
+	case "market_daily_prices", "market_quotes", "market_sync_state", "market_return_cache", "asset_daily_snapshots", "market_refresh_runs", "freedom_settings", "salary_settings", "salary_day_records":
 		return true
 	}
 	return false

@@ -4,6 +4,7 @@
 
 import { Accounts, AccountPicker } from "./AccountPanel";
 import { DataExport } from "./DataExport";
+import Freedom from "./Freedom";
 import SalaryCalendarPage from "./SalaryCalendarPage";
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -155,6 +156,7 @@ const navigationPages = [
   { hash: "#income", label: "收入", title: "管理你的收入" },
   { hash: "#market", label: "行情中心", title: "查看持仓行情" },
   { hash: "#history", label: "历史", title: "回顾资产走过的轨迹" },
+  { hash: "#freedom", label: "财务自由", title: "查看财务自由进度" },
 ] as const;
 
 // readNavigationPage 将有效页面地址映射为独立视图，首页及未知地址返回总览。
@@ -309,8 +311,8 @@ export default function Dashboard() {
     return [...keys];
   }, [assets]);
 
-  useEffect(/* 在总览和持仓页独立刷新单价，不等待历史收益率。 */ () => {
-    if (!user || !symbols.length || (activeNav !== "#overview" && activeNav !== "#assets")) return;
+  useEffect(/* 在总览、持仓和财务自由页独立刷新单价，不等待历史收益率。 */ () => {
+    if (!user || !symbols.length || (activeNav !== "#overview" && activeNav !== "#assets" && activeNav !== "#freedom")) return;
     return pollQuotes(
       /* 单项失败时沿用该证券上次有效价格。 */ latest => {
         setQuotes(/* 合并成功报价。 */ previous => ({ ...previous, ...latest }));
@@ -575,7 +577,7 @@ export default function Dashboard() {
             <p className="eyebrow">{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Shanghai" })} · {activePage.label}</p>
             <h1>{user.displayName}，{activePage.title}</h1>
           </div>
-          {!inIncome && activeNav !== "#market" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>}
+          {!inIncome && activeNav !== "#market" && activeNav !== "#freedom" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>}
         </div>
 
         <section className="summary-grid" id="overview" hidden={activeNav !== "#overview"} aria-label="资产总览">
@@ -639,6 +641,7 @@ export default function Dashboard() {
           }} onUnauthorized={/* 会话过期时退出。 */ () => setUser(null)} />
         </section>}
 
+        {activeNav === "#freedom" && <Freedom key={user.id} assets={displayAssets} rates={exchangeRates} meta={categoryMeta} money={money} stale={exchangeOutdated} />}
         {activeNav === "#market" && <MarketCenter key={user.id} />}
         <div hidden={activeNav !== "#history"}>
           <HistorySection key={user.id} history={history} />

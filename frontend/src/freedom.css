@@ -1,0 +1,234 @@
+.fire {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 20px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.fire article,
+.fire fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.fire h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.fire p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin: 10px 0 16px;
+}
+.fire-row,
+.fire label,
+.fire .fire-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fire .fire-main {
+  background:
+    radial-gradient(ellipse at top right, #6578ce, transparent 65%),
+    linear-gradient(130deg, #29356c, #4456ae);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+.fire-main .fire-row span:last-child,
+.fire-main p {
+  font-size: 12px;
+  color: #e1e6ff;
+  margin: 0;
+}
+.fire-main strong {
+  font-size: clamp(38px, 5vw, 64px);
+  letter-spacing: -0.04em;
+}
+.fire-track {
+  height: 10px;
+  border-radius: 10px;
+  background: #ffffff36;
+  overflow: hidden;
+}
+.fire-track div {
+  height: 100%;
+  border-radius: inherit;
+  background: #92f2d4;
+  transition: width 0.25s;
+}
+.fire-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  color: #e1e6ff;
+  font-size: 13px;
+}
+.fire-metrics b {
+  display: block;
+  font-size: clamp(16px, 1.5vw, 22px);
+  color: white;
+  margin-top: 8px;
+}
+.fire-cash strong {
+  font-size: 40px;
+  color: var(--green);
+}
+.fire-cash small {
+  font-size: 16px;
+}
+.fire-cash .fire-row {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 13px;
+}
+.fire-cash b {
+  color: var(--green);
+}
+.fire fieldset {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 24px 6%;
+}
+.fire fieldset > div {
+  min-width: 0;
+}
+.fire label {
+  margin: 18px 0;
+}
+.fire label span {
+  display: flex;
+  align-items: center;
+  border: 1px solid #cdd2e8;
+  border-radius: 10px;
+  width: 54%;
+  padding: 0 12px;
+  gap: 10px;
+  color: var(--muted);
+}
+.fire label span:focus-within {
+  outline: 2px solid var(--green);
+}
+.fire label input {
+  border: 0;
+  outline: none;
+  width: 100%;
+  min-width: 0;
+  text-align: right;
+  padding: 12px 0;
+  color: var(--ink);
+}
+.fire table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.fire td,
+.fire th {
+  text-align: center;
+  padding: 7px 2px;
+  white-space: nowrap;
+}
+.fire th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.fire td {
+  border-top: 1px solid var(--line);
+}
+.fire tr > :first-child {
+  text-align: left;
+}
+.fire tr > :nth-child(2) {
+  text-align: right;
+  white-space: normal;
+}
+.fire i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+.fire input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  cursor: pointer;
+  accent-color: var(--green);
+}
+.fire .fire-actions {
+  grid-column: 1/-1;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.fire .fire-actions button:first-of-type {
+  background: none;
+  border: 0;
+  padding: 10px;
+  cursor: pointer;
+}
+.fire button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.fire [role="alert"] {
+  color: #ac412a;
+  margin-right: auto;
+}
+@media (max-width: 850px) {
+  .fire,
+  .fire fieldset {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .fire article,
+  .fire fieldset {
+    padding: 20px;
+  }
+}
+@media (max-width: 540px) {
+  .fire-metrics {
+    grid-template-columns: 1fr;
+  }
+  .fire-metrics div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .fire-metrics b {
+    margin: 0;
+  }
+  .fire table {
+    font-size: 12px;
+    table-layout: fixed;
+  }
+  .fire tr > :nth-child(2) {
+    width: 34%;
+  }
+  .fire tr > :first-child {
+    width: 24%;
+  }
+  .fire i {
+    display: none;
+  }
+  .fire article,
+  .fire fieldset {
+    padding: 16px;
+  }
+  .fire-main .fire-row {
+    flex-wrap: wrap;
+  }
+}

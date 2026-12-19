@@ -65,6 +65,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("/api/retirement/items", a.retirementItems)
 	mux.HandleFunc("/api/history", a.history)
 	mux.HandleFunc("/api/dashboard", a.dashboard)
+	mux.HandleFunc("/api/freedom", a.freedom)
 	mux.HandleFunc("/api/exchange-rates", a.rates)
 	mux.HandleFunc("/api/market", a.market)
 	mux.HandleFunc("/api/market/quotes", a.liveQuotes)

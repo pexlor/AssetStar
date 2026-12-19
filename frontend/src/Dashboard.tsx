@@ -13,9 +13,10 @@ import { historyPath, nearestHistoryIndex, recentWeek } from "./history-chart";
 import { groupHoldings } from "./holdings";
 import { calculatePortfolio } from "./portfolio";
 import { MarketCenter } from "./MarketCenter";
+import { MarketError } from "./MarketError";
 import { exchangePairs } from "./exchange-rates";
 import { mutationHeaders } from "./mutations";
-import { mergeMarketResults, missingMarketRates, needsMarketRate, shouldApplyMarketResponse } from "./market-cache";
+import { marketErrorText, mergeMarketResults, missingMarketRates, needsMarketRate, shouldApplyMarketResponse } from "./market-cache";
 
 // Category 列出仪表盘支持的资产类别。
 type Category = "stock" | "fund" | "money" | "deposit" | "housing" | "fixed";
@@ -167,7 +168,7 @@ function readNavigationPage() {
   return navigationPages.find(/* 按当前地址匹配导航页面。 */ page => page.hash === window.location.hash) ?? navigationPages[0];
 }
 
-// Dashboard 承载资产星图的登录态、账本和行情界面。
+// Dashboard 承载登录态、账本和行情界面，将行情异常和操作成功提示分开展示。
 export default function Dashboard() {
   const [activePage, setActivePage] = useState(readNavigationPage);
   const activeNav = activePage.hash;
@@ -190,6 +191,9 @@ export default function Dashboard() {
   const [marketRates, setMarketRates] = useState<Record<string, MarketReturnMeta>>({});
   const [marketPending, setMarketPending] = useState(false);
   const [marketChecked, setMarketChecked] = useState(false);
+  const [marketError, setMarketError] = useState("");
+  const [exchangeError, setExchangeError] = useState("");
+  const [priceError, setPriceError] = useState("");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [activeFilter, setActiveFilter] = useState<"all" | Category>("all");
   const [assetPage, setAssetPage] = useState(0);
@@ -219,13 +223,13 @@ export default function Dashboard() {
   const [exchangeStale, setExchangeStale] = useState(false);
   const exchangeOutdated = exchangeStale || Boolean(exchangeDate && exchangeDate !== new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" }));
 
-  // loadMarketRates 拉取并缓存已持仓证券的行情与年化收益率。
+  // loadMarketRates 缓存行情与年化收益率，同时更新当前区间的错误提示。
   const loadMarketRates = useCallback(async (selectedLookback: number, notify = false, signal?: AbortSignal) => {
     const requestGeneration = ++marketRequestGeneration.current;
     setSyncing(true);
     try {
       const response = await fetch(`/api/market?days=${selectedLookback * 365}${notify ? "&refresh=1" : ""}`, { signal });
-      const data = await response.json() as /* 定义批量行情查询响应中的结果列表和逐项错误。 */ { results?: Array<MarketReturnMeta & /* 补充行情结果对应的资产类别与证券代码。 */ { category: string; code: string }>; errors?: unknown[]; error?: string };
+      const data = await response.json() as /* 定义批量行情查询响应中的结果列表和逐项错误。 */ { results?: MarketReturnMeta[]; errors?: Array<{code: string; error: string}>; error?: string };
       if (response.status === 401) {
         setUser(null);
         return;
@@ -235,13 +239,16 @@ export default function Dashboard() {
       setMarketRates(current => mergeMarketResults(current, data.results ?? [], selectedLookback * 365));
       setMarketPending((data.results ?? []).some(result => result.pending));
       setMarketChecked(true);
-      if (notify) {
-        const failed = (data.errors?.length ?? 0) + (data.results ?? []).filter(result => result.error && !result.annualReady).length;
-        setToast(data.results?.some(result => result.pending) ? "已开始更新行情，完成后自动显示" : failed ? `已读取 ${data.results?.length ?? 0} 项，${failed} 项行情暂不可用` : `已读取 ${data.results?.length ?? 0} 项最新价格与收益率`);
+      const failures = marketErrorText([...(data.errors ?? []), ...(data.results ?? [])]);
+      setMarketError(failures);
+      if (notify && !failures) {
+        setToast(data.results?.some(result => result.pending) ? "已开始更新行情，完成后自动显示" : `已读取 ${data.results?.length ?? 0} 项最新价格与收益率`);
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      if (notify) setToast(error instanceof Error ? error.message : "读取市场收益失败");
+      if (!signal?.aborted && shouldApplyMarketResponse(selectedLookback * 365, activeMarketDays.current, requestGeneration, marketRequestGeneration.current)) {
+        setMarketError(error instanceof Error ? error.message : "读取市场收益失败");
+      }
     } finally {
       if (!signal?.aborted && requestGeneration === marketRequestGeneration.current) setSyncing(false);
     }
@@ -302,7 +309,7 @@ export default function Dashboard() {
   }, [toast]);
 
   const [quotes, setQuotes] = useState<Record<string, LiveQuote>>({});
-  const [quoteStatus, setQuoteStatus] = useState("");
+  const [missingQuotes, setMissingQuotes] = useState<number | null>(null);
   const symbols = useMemo(/* 只为有数量的股票和基金请求行情。 */ () => {
     const keys = new Set<string>();
     for (const asset of assets) {
@@ -317,7 +324,7 @@ export default function Dashboard() {
       /* 单项失败时沿用该证券上次有效价格。 */ latest => {
         setQuotes(/* 合并成功报价。 */ previous => ({ ...previous, ...latest }));
         const missing = symbols.filter(/* 统计本轮缺失的证券。 */ key => !latest[key]).length;
-        setQuoteStatus(missing ? `${missing} 项报价未更新，沿用原估值` : "证券价格每 3 秒刷新");
+        setMissingQuotes(missing);
       },
       /* 会话失效后回到登录页。 */ () => setUser(null),
     );
@@ -325,8 +332,19 @@ export default function Dashboard() {
 
   useEffect(/* 切换用户时清空前一账本的行情。 */ () => {
     setQuotes({});
-    setQuoteStatus("");
+    setMissingQuotes(null);
+    setMarketError("");
+    setExchangeError("");
   }, [user?.id]);
+
+  useEffect(/* 切换录入窗口或资产时不沿用上一次查价错误。 */ () => {
+    setPriceError("");
+  }, [modalOpen, selected?.id, user?.id]);
+
+  const overviewError = [
+    marketError, exchangeError,
+    symbols.length && missingQuotes && `${missingQuotes} 项报价未更新，沿用原估值`,
+  ].filter(Boolean).join("\n");
 
   const displayAssets = useMemo(/* 单价与历史年化独立更新。 */ () => assets.map(/* 按原始持有数量重新估值。 */ (asset) => {
     if (!asset.code) return asset;
@@ -395,10 +413,12 @@ export default function Dashboard() {
     }
   }
 
-  // addAsset 查询必要行情后新增资产。
+  // addAsset 查询必要行情后新增资产，查价失败时在提交按钮旁保留提示。
   async function addAsset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
+    setPriceError("");
+    let readingMarket = false;
     try {
       const form = new FormData(event.currentTarget);
       const category = form.get("category") as Category;
@@ -408,6 +428,7 @@ export default function Dashboard() {
       const quantityAsset = category === "stock" || category === "fund";
       const quantity = quantityAsset ? Number(form.get("quantity")) : undefined;
       if (code && ["stock", "fund", "money"].includes(category)) {
+        readingMarket = true;
         const marketResponse = await fetch(`/api/market?code=${encodeURIComponent(code)}&category=${category}&days=${lookback * 365}`);
         const market = await marketResponse.json();
         if (!marketResponse.ok && quantityAsset) throw new Error(market.error || "暂时无法读取实时价格");
@@ -416,7 +437,8 @@ export default function Dashboard() {
           marketReturn = market as MarketReturnMeta;
         }
       }
-      if (quantityAsset && (!marketReturn?.currentPrice || !marketReturn.priceCurrency)) throw new Error("暂时无法读取实时价格，请稍后重试");
+      if (quantityAsset && (!marketReturn?.currentPrice || !marketReturn.priceCurrency)) throw new Error(marketReturn?.error || "暂时无法读取实时价格，请稍后重试");
+      readingMarket = false;
       const inputAmount = quantityAsset ? quantity! * marketReturn!.currentPrice! : Number(form.get("amount"));
       const inputCurrency = quantityAsset ? marketReturn!.priceCurrency! : form.get("currency");
       const response = await fetch("/api/assets", {
@@ -439,7 +461,8 @@ export default function Dashboard() {
       setModalOpen(false);
       setToast(data.snapshot ? "资产已加入总览，今日历史已更新" : "资产已加入；汇率不完整，今日历史暂未更新");
     } catch (error) {
-      setToast(error instanceof Error ? error.message : "保存失败，请检查本地服务后重试");
+      if (readingMarket) setPriceError(error instanceof Error ? error.message : "暂时无法读取实时价格");
+      else setToast(error instanceof Error ? error.message : "保存失败，请检查本地服务后重试");
     } finally {
       setSaving(false);
     }
@@ -450,7 +473,7 @@ export default function Dashboard() {
     await loadMarketRates(lookback, true);
   }
 
-  // refreshExchangeRates 强制刷新外币兑人民币汇率。
+  // refreshExchangeRates 刷新外币兑人民币汇率，异常收在总览图标内。
   async function refreshExchangeRates() {
     setExchangeLoading(true);
     try {
@@ -463,9 +486,10 @@ export default function Dashboard() {
       setExchangeDate(data.date);
       setExchangeStale(Boolean(data.stale));
       await refreshHistory();
-      setToast(data.stale ? "汇率缓存暂不可用" : `已读取 ${data.date} 的汇率缓存`);
+      setExchangeError(data.stale ? "汇率缓存暂不可用" : "");
+      if (!data.stale) setToast(`已读取 ${data.date} 的汇率缓存`);
     } catch (error) {
-      setToast(error instanceof Error ? error.message : "读取最新汇率失败");
+      setExchangeError(error instanceof Error ? error.message : "读取最新汇率失败");
     } finally {
       setExchangeLoading(false);
     }
@@ -486,11 +510,13 @@ export default function Dashboard() {
     setToast(data.snapshot ? "资产已移除，今日历史已更新" : "资产已移除，今日历史暂未更新");
   }
 
-  // updateAsset 保存编辑后的资产市值、数量与币种。
+  // updateAsset 保存修改后的资产，查价失败时在编辑表单内提示。
   async function updateAsset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
     setUpdating(true);
+    setPriceError("");
+    let readingMarket = false;
     const form = new FormData(event.currentTarget);
     try {
       const quantityAsset = isQuantityAsset(selected);
@@ -498,9 +524,11 @@ export default function Dashboard() {
       let currentPrice = selectedMarket?.market_return?.currentPrice;
       let currency = selected.currency;
       if (quantityAsset && selected.code) {
+        readingMarket = true;
         const marketResponse = await fetch(`/api/market?code=${encodeURIComponent(selected.code)}&category=${selected.category}&days=${lookback * 365}`);
         const market = await marketResponse.json();
         if (!marketResponse.ok || !market.currentPrice || !market.priceCurrency) throw new Error(market.error || "暂时无法读取实时价格");
+        readingMarket = false;
         currentPrice = market.currentPrice;
         currency = market.priceCurrency;
         setMarketRates(/* 将最新行情合并到现有缓存，保留其他证券的数据。 */ (current) => ({ ...current, [marketKey(selected.category, selected.code!)]: market }));
@@ -527,7 +555,8 @@ export default function Dashboard() {
       await refreshHistory();
       setToast(data.snapshot ? `${quantityAsset ? "持有数量" : "资产金额与币种"}已保存，今日历史已更新` : "资产已保存，今日历史暂未更新");
     } catch (error) {
-      setToast(error instanceof Error ? error.message : "修改失败，请重试");
+      if (readingMarket) setPriceError(error instanceof Error ? error.message : "暂时无法读取实时价格");
+      else setToast(error instanceof Error ? error.message : "修改失败，请重试");
     } finally {
       setUpdating(false);
     }
@@ -586,7 +615,11 @@ export default function Dashboard() {
             <div className="total-card-main">
               <div className="total-card-amount">
                 <div className="total-value">{missingExchangeRate ? "行情或汇率暂不可用" : money(total)}</div>
-                <div className="change-row"><span className="change-pill">{assets.length} 项资产</span><span>{symbols.length ? quoteStatus || "正在读取证券价格…" : "按账本估值汇总"}</span></div>
+                <div className="change-row">
+                  <span className="change-pill">{assets.length} 项资产</span>
+                  <span>{!symbols.length ? "按账本估值汇总" : missingQuotes === null ? "正在读取证券价格…" : missingQuotes ? "沿用最近估值" : "证券价格每 3 秒刷新"}</span>
+                  {overviewError && activeNav === "#overview" && <MarketError label="查看行情与汇率异常" message={overviewError} />}
+                </div>
               </div>
               <aside className="exchange-panel" aria-label="人民币、美元、港元双向汇率" aria-live="polite">
                 <span className="exchange-panel-title">{exchangeDate && !exchangeOutdated ? "今日汇率" : "最新可用汇率"}</span>
@@ -700,7 +733,7 @@ export default function Dashboard() {
         <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <button className="modal-close" onClick={/* 更新新增资产弹窗的显示状态。 */ () => setModalOpen(false)} aria-label="关闭">×</button>
           <span className="card-kicker">新增记录</span><h2 id="modal-title">把一项资产放进账本</h2><p>股票按股数、基金按份数记录，市值会读取最新价格自动计算。</p>
-          <AssetForm onSubmit={addAsset} saving={saving} initialAccount={initialAccount} />
+          <AssetForm onSubmit={addAsset} saving={saving} initialAccount={initialAccount} priceError={priceError} />
         </section>
       </div>}
 
@@ -714,7 +747,10 @@ export default function Dashboard() {
             {isQuantityAsset(selectedMarket)
               ? <label><span>持有{selectedMarket.category === "stock" ? "股数" : "份数"}</span><input required name="quantity" type="number" min="0.00000001" step="any" defaultValue={selectedMarket.quantity ?? ""} /></label>
               : <div className="form-two"><label><span>计价币种</span><select name="currency" defaultValue={selectedMarket.currency}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>当前市值</span><input required name="amount" type="number" min="0.01" step="0.01" defaultValue={(selectedMarket.amount / 100).toFixed(2)} /></label></div>}
-            <button className="save-edit-button" disabled={updating}>{updating ? "正在保存…" : "保存修改"}</button>
+            <div className="asset-submit-row">
+              <button className="save-edit-button" disabled={updating}>{updating ? "正在保存…" : "保存修改"}</button>
+              {priceError && <MarketError label="查看实时价格异常" message={priceError} />}
+            </div>
           </form>
           <dl>{selectedMarket.quantity && <div><dt>持有数量</dt><dd>{quantityText(selectedMarket.quantity)} {selectedMarket.category === "stock" ? "股" : "份"}</dd></div>}{selectedMarket.liveQuote && <div><dt>最新价格</dt><dd>{priceText(selectedMarket.liveQuote.price, selectedMarket.currency)} · {selectedMarket.liveQuote.date}</dd></div>}{selectedMarket.currency !== "CNY" && <div><dt>折合人民币</dt><dd>{exchangeRates[selectedMarket.currency] ? money(toCny(selectedMarket, exchangeRates)) : "等待汇率"}</dd></div>}<div><dt>历史/输入年化</dt><dd>{selectedMarket.category === "fixed" ? "不计收益" : needsMarketRate(selectedMarket) && !selectedMarket.market_return ? historicalRateStatus : `${selectedMarket.annual_rate.toFixed(2)}%`}</dd></div>{selectedMarket.code && <div><dt>资产代码</dt><dd>{selectedMarket.code}</dd></div>}{selectedMarket.market_return && <><div><dt>请求历史区间</dt><dd>{selectedMarket.market_return.requestedDays} 天</dd></div><div><dt>实际行情区间</dt><dd>{selectedMarket.market_return.startDate} 至 {selectedMarket.market_return.endDate} · {selectedMarket.market_return.actualDays} 天</dd></div><div><dt>行情缓存日期</dt><dd>{selectedMarket.market_return.calculationDate}{selectedMarket.market_return.stale ? " · 旧数据" : ""}</dd></div></>}</dl>
           <button className="danger-button" onClick={/* 提交当前资产的归档操作，并更新持仓展示。 */ () => removeAsset(selectedMarket)}>归档这项资产</button>
@@ -836,8 +872,8 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
   </section>;
 });
 
-// AssetForm 渲染新增资产的表单并处理类别关联字段。
-function AssetForm({ onSubmit, saving, initialAccount }: /* 定义资产表单的提交回调与保存状态。 */ { onSubmit: (event: FormEvent<HTMLFormElement>) => void; saving: boolean; initialAccount: number }) {
+// AssetForm 渲染新增资产的表单、类别关联字段及查价提示。
+function AssetForm({ onSubmit, saving, initialAccount, priceError }: /* 定义资产表单的提交回调、保存状态与查价错误。 */ { onSubmit: (event: FormEvent<HTMLFormElement>) => void; saving: boolean; initialAccount: number; priceError: string }) {
   const [category, setCategory] = useState<Category>("stock");
   const [currency, setCurrency] = useState<Currency>("CNY");
   const needsCode = ["stock", "fund", "money"].includes(category);
@@ -857,7 +893,10 @@ function AssetForm({ onSubmit, saving, initialAccount }: /* 定义资产表单�
       : <div className="form-two"><label><span>计价币种</span><select name="currency" value={currency} onChange={/* 更新资产币种。 */ (event) => setCurrency(event.target.value as Currency)}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>当前市值（{currency}）</span><input required name="amount" type="number" min="0.01" step="0.01" placeholder={currency === "CNY" ? "100000" : "10000"} /></label></div>}
     {needsRate && <label><span>年利率（%）</span><input required name="annualRate" type="number" step="0.01" min="0" placeholder="2.60" /></label>}
     <label><span>备注</span><input name="note" placeholder="可选，例如到期日或用途" /></label>
-    <button className="primary-button submit" disabled={saving}>{saving ? "正在保存…" : "确认记录"}</button>
+    <div className="asset-submit-row">
+      <button className="primary-button submit" disabled={saving}>{saving ? "正在保存…" : "确认记录"}</button>
+      {priceError && <MarketError label="查看实时价格异常" message={priceError} />}
+    </div>
   </form>;
 }
 

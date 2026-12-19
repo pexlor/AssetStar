@@ -10,6 +10,16 @@ export type CachedMarketRate = {
 };
 // marketCacheKey 生成界面行情映射键，统一代码大小写。
 export const marketCacheKey=(category:string,code:string)=>`${category}:${code.trim().toUpperCase()}`;
+
+// marketErrorText 汇总批量请求和各证券自带的异常，保留证券代码与错误原文。
+export function marketErrorText(items: Array<{code?: string; error?: string}>) {
+  const messages = new Set<string>();
+  for (const {code, error} of items) {
+    if (error) messages.add(code ? `${code} · ${error}` : error);
+  }
+  return [...messages].join("\n");
+}
+
 // mergeMarketResults 仅合并当前区间的有效年化，保留补齐中的旧成功结果。
 export function mergeMarketResults<T extends CachedMarketRate>(previous:Record<string,T>,results:T[],days:number):Record<string,T>{
  const next:Record<string,T>={};

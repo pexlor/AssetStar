@@ -265,7 +265,9 @@ footer b { color: #5b6961; }
 .asset-form input:focus, .asset-form select:focus { border-color: #7ba590; box-shadow: 0 0 0 3px rgba(62,124,94,.09); background: white; }
 .asset-form small { color: #99a29d; font-size: 10px; }
 .form-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.asset-form .submit { margin-top: 5px; width: 100%; }
+.asset-submit-row { display: flex; align-items: center; gap: 8px; }
+.asset-form .asset-submit-row { margin-top: 5px; }
+.asset-form .submit { width: 100%; }
 .detail-panel { width: min(410px, 100%); height: 100%; max-height: 100vh; overflow-y: auto; margin-left: auto; background: white; padding: 42px 34px; position: fixed; right: 0; top: 0; box-shadow: -20px 0 70px rgba(18,35,27,.17); animation: slide-in .25s ease; }
 .asset-edit-form { margin: 25px 0 5px; padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: #f8faf8; display: flex; flex-direction: column; gap: 13px; }
 .edit-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

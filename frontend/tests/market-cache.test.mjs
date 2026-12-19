@@ -1,8 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeMarketResults,missingMarketRates,shouldApplyMarketResponse} from '../src/market-cache.ts';
+import {marketErrorText,mergeMarketResults,missingMarketRates,shouldApplyMarketResponse} from '../src/market-cache.ts';
 const asset={category:'fund',code:'021000'};
 const valid={category:'fund',code:'021000',annualRate:17,annualReady:true,requestedDays:1095};
+
+// 同一条错误有时同时出现在批量错误列表和证券行情中。
+test('行情提示保留证券代码和错误原文，去除重复项', () => {
+ const error = 'Yahoo Finance HTTP 403';
+ const row = {code: 'VOO', error};
+ assert.equal(marketErrorText([valid, row, row, {code: 'SPY', error}]),
+   'VOO · Yahoo Finance HTTP 403\nSPY · Yahoo Finance HTTP 403');
+});
+
+// 新一轮报价成功后不再显示感叹号。
+test('正常行情不生成错误提示', () => {
+ assert.equal(marketErrorText([valid, {code: 'VOO', error: ''}]), '');
+ assert.equal(marketErrorText([]), '');
+});
 
 test('missing historical input cannot silently become zero rate',()=>{
  assert.equal(missingMarketRates([asset],{},1095).length,1);

@@ -1,4 +1,6 @@
 import { pollQuotes, type LiveQuote } from "./live-quotes";
+import { MarketError } from "./MarketError";
+import { marketErrorText } from "./market-cache";
 import { useEffect, useState } from "react";
 import "./market-center.css";
 
@@ -62,7 +64,7 @@ async function readStatus(signal: AbortSignal): Promise<Status> {
   return data;
 }
 
-// MarketCenter 定时读取持仓报价与同步状态，展开可查来源和历史覆盖。
+// MarketCenter 定时读取报价与同步状态，分项错误通过对应行的感叹号查看。
 export function MarketCenter() {
   const [data, setData] = useState<Status>();
   const [seconds,setSeconds] = useState(Number(localStorage.getItem("quoteSeconds")) || 1);
@@ -77,6 +79,8 @@ export function MarketCenter() {
     }, /* 登录失效提示。 */ ()=>setQuoteWarning("请重新登录"), seconds*1000);
   },[count,seconds]);
   const [error, setError] = useState("");
+  const [syncError, setSyncError] = useState("");
+  const headerError = [error, syncError, count && quoteWarning].filter(Boolean).join("\n");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
@@ -104,19 +108,21 @@ export function MarketCenter() {
     },
     [revision],
   );
-  // refresh 请求最新报价和近期缺失日线，随后立即读取任务状态。
+  // refresh 请求近期同步，将未能排队的证券汇总到标题旁，再读取任务状态。
   async function refresh() {
     setBusy(true);
     setNotice("");
-    setError("");
+    setSyncError("");
     try {
       const res = await fetch("/api/market?refresh=recent");
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "发起同步失败");
-      setNotice("已请求同步");
+      const failures = marketErrorText(result.errors ?? []);
+      if (failures) setSyncError(failures);
+      else setNotice("已请求同步");
       setRevision(/* 立即重读。 */ (n) => n + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "发起同步失败");
+      setSyncError(e instanceof Error ? e.message : "发起同步失败");
     } finally {
       setBusy(false);
     }
@@ -124,7 +130,10 @@ export function MarketCenter() {
   return (
     <section className="history-section market-center" aria-label="行情中心">
       <div className="section-heading">
-        <h2>持仓{data && <small>{data.securities.length}</small>}</h2>
+        <h2>持仓{data && <small>{data.securities.length}</small>}
+          {headerError && <MarketError label="查看行情异常" message={headerError} />}
+        </h2>
+        {error && <button className="mc-retry" onClick={/* 重新读取行情状态。 */ () => setRevision(n => n + 1)}>重试</button>}
         <label>报价刷新 <select value={seconds} onChange={/* 保存刷新间隔。 */ event=>{
           setSeconds(Number(event.target.value));
           localStorage.setItem("quoteSeconds",event.target.value);
@@ -139,17 +148,6 @@ export function MarketCenter() {
           {busy ? "正在请求…" : "同步行情"}
         </button>
       </div>
-      {error && (
-        <p role="alert" className="mc-error">
-          {error}{" "}
-          <button
-            onClick={/* 失败时允许重新读取。 */ () => setRevision((n) => n + 1)}
-          >
-            重试
-          </button>
-        </p>
-      )}
-      {quoteWarning && <p role="status">{quoteWarning}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data && !error && <p>读取中…</p>}
       {data && (
@@ -174,7 +172,10 @@ export function MarketCenter() {
                 <details>
                   <summary className="mc-columns">
                     <span className="mc-name">
-                      <strong>{s.name.split(/[｜|]/).pop()?.trim() || s.code}</strong>
+                      <span className="mc-title">
+                        <strong>{s.name.split(/[｜|]/).pop()?.trim() || s.code}</strong>
+                        {s.error && <MarketError label={`查看 ${s.code} 行情异常`} message={s.error} />}
+                      </span>
                       <small>{s.code}</small>
                     </span>
                     <strong className="mc-price">
@@ -201,7 +202,6 @@ export function MarketCenter() {
                     <span>最近检查　{timeText(s.checkedAt)}</span>
                   </div>
                 </details>
-                {s.error && <p className="mc-error">{s.error}</p>}
               </article>
             ),
           )}
@@ -211,7 +211,10 @@ export function MarketCenter() {
               <div className="mc-item" key={fx.currency}>
                 <details>
                   <summary className="mc-columns mc-fx">
-                    <strong>{fx.currency} / CNY</strong>
+                    <span className="mc-title">
+                      <strong>{fx.currency} / CNY</strong>
+                      {fx.error && <MarketError label={`查看 ${fx.currency} 汇率异常`} message={fx.error} />}
+                    </span>
                     <strong className="mc-price">
                       {fx.rate > 0 ? fx.rate.toFixed(6) : "暂无汇率"}
                     </strong>
@@ -222,7 +225,6 @@ export function MarketCenter() {
                     <span>{fx.from ? `完整回补区间　${fx.from} 至 ${fx.to}` : "尚未完整回补"}</span>
                   </div>
                 </details>
-                {fx.error && <p className="mc-error">{fx.error}</p>}
               </div>
             ),
           )}
@@ -234,12 +236,12 @@ export function MarketCenter() {
             /* 仅显示当天已保存的任务结果。 */ (job) => (
               <div className="mc-run" key={job.slot}>
                 <strong>{job.slot}</strong>
-                <span className={job.failureCount || job.state === "failed" ? "mc-error" : ""}>
+                <span>
                   {{ complete: "已完成", failed: "失败", running: "运行中" }[
                     job.state
                   ] || job.state} · 成功 {job.successCount} · 失败 {job.failureCount}
                 </span>
-                {job.error && <p className="mc-error">{job.error}</p>}
+                {job.error && <MarketError label={`查看 ${job.slot} 同步异常`} message={job.error} />}
               </div>
             ),
           )}

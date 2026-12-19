@@ -654,7 +654,7 @@ body:has(.income-planner[open]) { overflow: hidden; }
 }
 
 /* 收入子导航、到账和归属时间表 */
-.income-tabs { display:flex; gap:6px; background:#e8ebf7; border-radius:14px; padding:5px; width:fit-content; max-width:100%; }
+.income-tabs { display:flex; flex-wrap:wrap; gap:6px; background:#e8ebf7; border-radius:14px; padding:5px; width:fit-content; max-width:100%; }
 .income-tabs a { padding:10px 21px; font-size:14px; font-weight:600; color:#595f80; border-radius:10px; text-decoration:none; }
 .income-tabs a[aria-current] { background:white; color:var(--green); box-shadow:0 2px 6px #33397714; }
 .salary-page { font-family:system-ui,"Microsoft YaHei",sans-serif; grid-template-columns:minmax(0,1fr); }
@@ -671,7 +671,7 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .salary-day small { font-size:11px; line-height:1.2; }
 @media(max-width:720px) {
   .income-tabs { width:100%; gap:2px; }
-  .income-tabs a { padding:10px 0; text-align:center; font-size:13px; flex:1; }
+  .income-tabs a { min-width:4.2em; padding:10px 0; text-align:center; font-size:13px; flex:1; }
   .salary-page .salary-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .salary-page .salary-detail-grid { grid-template-columns: minmax(0,1fr); }
   .salary-page .salary-stat-card strong { font-size:clamp(15px,4.5vw,20px); }

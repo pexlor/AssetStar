@@ -56,6 +56,7 @@ function GrantEditor({ grant, onChange }: /* 定义单份授予编辑器的数�
 
 // PlannerProps 包含已保存的收入、提交状态与局部更新回调。
 type PlannerProps = {
+  savingsOnly?: boolean;
   startDate: string;
   income: IncomeSettings;
   saving: boolean;
@@ -193,6 +194,7 @@ export function IncomePlanner(props: PlannerProps) {
   const next = income.cashflows.find(/* 从服务端结果读取下一次实际有金额的奖金。 */ e => e.kind === 'bonus' && !income.bonuses?.some(b=>b.year===e.earning_year));
 
   return <div className="income-summary">
+    {!props.savingsOnly ? <>
     <section>
       <div className="income-row">
         <div><h3>常规年终奖</h3><p>仅用于未单独设置的年度。</p></div>
@@ -213,11 +215,11 @@ export function IncomePlanner(props: PlannerProps) {
         <button type="button" disabled={props.saving} aria-label={'编辑期权 ' + item.name} onClick={/* 编辑指定授予。 */ () => setEditor(i)}>编辑</button>
       </div>)}
     </section>
-    <section className="income-row">
+    <p>实际到账后，可在工资单中确认金额并关联存款。</p>
+    </> : <section className="income-row">
       <div><h3>储蓄目标</h3><p>{savings ? '每月计划储蓄 ' + amountText(savings) : '暂未设置每月目标'}</p></div>
       <button type="button" disabled={props.saving} onClick={/* 仅更新目标。 */ () => setEditor('savings')}>设置储蓄目标</button>
-    </section>
-    <p>实际到账后，可在工资单中确认金额并关联存款。</p>
+    </section>}
     {editor !== null && <IncomeEditor {...props} editor={editor} onClose={/* 关闭时销毁草稿。 */ () => setEditor(null)} />}
   </div>;
 }

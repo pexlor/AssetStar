@@ -372,6 +372,15 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
       <IncomePlanner income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
     </article>}
 
+    {tab==="#savings" && <article className="salary-card">
+      <h2>储蓄计划</h2>
+      <IncomePlanner savingsOnly income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
+      {net!=null && net>0 ? <dl className="salary-fact-list">
+        <div><dt>本月预计到手</dt><dd>{formatSalaryMoney(net)}</dd></div>
+        <div><dt>计划可支配</dt><dd>{formatSalaryMoney(net-income.monthly_savings)}</dd></div>
+        <div><dt>目标储蓄率</dt><dd>{(income.monthly_savings/net*100).toFixed(1)}%</dd></div>
+      </dl> : <p>有本月税后收入估算后可查看计划可支配金额和目标储蓄率。</p>}
+    </article>}
     {tab==="#payslips" && <PaySlips calendar={calendar} disabled={plan} onBook={onBook} onUnauthorized={onUnauthorized} selectMonth={setMonth} refresh={()=>{setReloadToken(n=>n+1);setToast("工资单已更新")}}/>}
     {tab==="#income" && !configured && <article className="salary-card income-summary">
       <h2>先设置税前月薪</h2><p>填写一次，即可查看实时收入和发薪计划。入职日期可同时用于年终奖折算。</p>

@@ -1,7 +1,7 @@
 // 薪资日历页面：展示实时收入、税后拆解、发薪计划、月历和计薪设置。
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { PaySettings,PaySlips } from "./Payroll";
+import { LifetimeCard,PaySettings,PaySlips } from "./Payroll";
 import type { Book } from "./accounts";
 import { IncomePlanner } from "./IncomePlanner";
 import { IncomeSchedule, monthEvents } from "./IncomeSchedule";
@@ -324,7 +324,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
 
   const weekAmount = displayNet ? summary.week_net : summary.week_gross;
   const monthAmount = displayNet ? summary.month_net : summary.month_gross;
-  const cumulativeAmount = displayNet ? summary.cumulative_net : summary.cumulative_gross;
+  const liveDelta=Math.round(liveSalarySnapshot(summary,clock.secondsOfDay,payrollEnabled,clock.date===summary.date).earned)-(payrollEnabled?summary.today_net:summary.today).earned;
   const averageDaily = displayNet ? summary.average_daily_net : summary.average_daily_gross;
   const baseDaily = displayNet ? summary.base_daily_gross * summary.net_ratio : summary.base_daily_gross;
   const overtimeDaily = displayNet ? summary.overtime_daily_gross * summary.net_ratio : summary.overtime_daily_gross;
@@ -373,11 +373,12 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
       <IncomePlanner income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
     </article>}
 
-    {tab==="#payslips" && <PaySlips calendar={calendar} disabled={plan} onBook={onBook} onUnauthorized={onUnauthorized} selectMonth={setMonth} refresh={()=>{setReloadToken(n=>n+1);setToast("已确认到账")}}/>}
+    {tab==="#payslips" && <PaySlips calendar={calendar} disabled={plan} onBook={onBook} onUnauthorized={onUnauthorized} selectMonth={setMonth} refresh={()=>{setReloadToken(n=>n+1);setToast("工资单已更新")}}/>}
     {tab==="#income" && !configured && <article className="salary-card income-summary">
       <h2>先设置税前月薪</h2><p>填写一次，即可查看实时收入和发薪计划。入职日期可同时用于年终奖折算。</p>
       <button className="income-primary" disabled={plan} onClick={openBasic}>设置基本薪资</button>
     </article>}
+    {tab==="#income" && !configured && settings.start_date && <LifetimeCard calendar={calendar} liveDelta={liveDelta} openBasic={openBasic}/>}
     {tab==="#income" && configured && <>
     <div className="salary-toolbar">
       <div><h2>本月收入</h2><p className="salary-toolbar-note">按上海时间估算，实际金额以工资条为准。</p></div>
@@ -480,19 +481,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
         </details>
       </article>
 
-      <article className="salary-card salary-cumulative-card">
-        <span className="card-kicker">入职累计</span>
-        <h3>{displayNet ? "入职以来累计到手" : "入职以来累计收入"}</h3>
-        {settings.start_date ? <>
-          <strong className="salary-cumulative-amount">{formatSalaryMoney(cumulativeAmount)}</strong>
-          <p className="salary-cumulative-days">{settings.start_date} 入职 · 已入职 {summary.days_since_start} 天</p>
-          <p className="salary-card-note">按调薪记录与出勤估算，不含奖金和期权</p>
-          <a className="slip-link" href="#income-settings">管理薪资与调薪历史 →</a>
-        </> : <>
-          <p className="salary-empty">尚未设置入职日期，设置后可按当前配置估算累计收入。</p>
-          <button type="button" className="salary-text-button" onClick={openBasic}>去设置入职日期</button>
-        </>}
-      </article>
+      <LifetimeCard calendar={calendar} liveDelta={liveDelta} openBasic={openBasic}/>
     </div>
 
     </>}

@@ -199,6 +199,7 @@ export type SalarySummary = {
 
 // SalaryCalendar 汇总薪资页面一次读取所需的配置、月历和实时收入汇总。
 export type SalaryCalendar = {
+  lifetime: LifetimeItem[];
   slips:PaySlip[];
   receipts:Record<string,Receipt>;
   income: IncomeSettings;
@@ -486,4 +487,10 @@ export function salarySettingsToInput(settings: SalarySettings): SalarySettingsI
 // PaySlip 按工资所属月或额外收入发放月展示，已到账时使用保存的快照。
 export type PaySlip=Cashflow & {key:string;month:string;name:string;kind:string;payout?:SalaryPayout;payroll?:SalaryPayrollBreakdown};
 // Receipt 保存实际到账日期、金额及资产关联方式。
-export type Receipt={slip:PaySlip;received:string;actual:number;target?:string;credit:boolean};
+export type Receipt={revision:number; unpaid?:boolean; asset_id?:number; cny?:number;slip:PaySlip;received:string;actual:number;target?:string;credit:boolean};
+
+// LifetimeItem 按原币和人民币记录每一笔实际或预计收入，汇率缺失时保留空值。
+export type LifetimeItem = {
+  key:string; name:string; kind:"salary"|"bonus"|"option"; date:string;
+  status:"paid"|"pending"|"current"; amount:number; currency:string; cny:number|null; gross?:boolean;
+};

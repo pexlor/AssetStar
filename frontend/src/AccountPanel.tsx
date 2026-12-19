@@ -104,7 +104,8 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
     accounts.find(/* 按编号对应历史账户。 */ (a) => a.id === id)?.name ?? "待分配";
   return (
     <div className="ab-detail">
-      {c.receipt && <span>{c.receipt.slip.name} · {c.receipt.received} · {money(c.receipt.actual,c.receipt.slip.currency)} · {c.receipt.target} {c.receipt.credit?"已入账":"仅确认"}</span>}
+      {c.receipt?.unpaid && <span>{c.receipt.slip.name} · 未发放</span>}
+      {c.receipt && !c.receipt.unpaid && <span>{c.receipt.slip.name} · {c.receipt.received} · {money(c.receipt.actual,c.receipt.slip.currency)} · {c.receipt.target} {c.receipt.credit?"已入账":"仅确认"}</span>}
       {c.account && (
         <span>
           {c.old && c.old.name !== c.account.name ? c.old.name + " → " : ""}

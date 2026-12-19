@@ -839,30 +839,15 @@ func (c *salaryCalculator) netWeekEarnings(now time.Time) float64 {
 	return total
 }
 
-// netCumulativeEarnings 返回入职以来累计税后收入，已完成月份按整月净额计算。
-func (c *salaryCalculator) netCumulativeEarnings(now time.Time) float64 {
-	if c.startDate == nil {
-		return 0
-	}
-	today := salaryDateOnly(now)
-	if c.startDate.After(today) {
-		return 0
-	}
-	firstMonth := salaryMonthStart(*c.startDate)
-	currentMonth := salaryMonthStart(now)
-	total := 0.0
-	for month := firstMonth; month.Before(currentMonth); month = month.AddDate(0, 1, 0) {
-		if payout := c.projectedPayout(month); payout != nil {
-			total += float64(c.netBreakdown(payout).NetPay)
+// netCumulativeEarnings 汇总可折算的入职收入，缺汇率的项目留在明细待核对。
+func netCumulativeEarnings(items []LifetimeItem) int64 {
+	var total int64
+	for _, item := range items {
+		if item.CNY != nil {
+			total += *item.CNY
 		}
 	}
-	firstDay := maxTime(currentMonth, *c.startDate)
-	gross := 0.0
-	for day := firstDay; day.Before(today); day = day.AddDate(0, 0, 1) {
-		gross += c.fullDayEarnings(day)
-	}
-	gross += c.snapshot(now).earned
-	return total + c.netAmountForGross(gross, now)
+	return total
 }
 
 // liveSchedule 构造前端逐秒刷新今日收入所需的时间区间和费率信息。
@@ -978,7 +963,7 @@ func (c *salaryCalculator) calendarDays(monthStart, now time.Time) []SalaryCalen
 }
 
 // summary 汇总今日、本周、本月、累计收入和最近两次发薪信息。
-func (c *salaryCalculator) summary(now time.Time) SalarySummary {
+func (c *salaryCalculator) summary(now time.Time, lifetime []LifetimeItem) SalarySummary {
 	now = now.In(planningZone)
 	today := salaryDateOnly(now)
 	snapshot := c.snapshot(now)
@@ -1009,11 +994,10 @@ func (c *salaryCalculator) summary(now time.Time) SalarySummary {
 	weekGross := salaryRoundFloatCents(weekGrossFloat)
 	monthGross := salaryRoundFloatCents(monthGrossFloat)
 	cumulativeGross := salaryRoundFloatCents(cumulativeGrossFloat)
-	weekNet, monthNet, cumulativeNet := weekGross, monthGross, cumulativeGross
+	weekNet, monthNet := weekGross, monthGross
 	if payrollEnabled {
 		weekNet = salaryRoundFloatCents(c.netWeekEarnings(now))
 		monthNet = salaryRoundFloatCents(c.netAmountForGross(monthGrossFloat, today))
-		cumulativeNet = salaryRoundFloatCents(c.netCumulativeEarnings(now))
 	}
 	paidDays := c.paidDaysInMonth(now)
 	averageDailyGross, averageDailyNet := int64(0), int64(0)
@@ -1036,7 +1020,7 @@ func (c *salaryCalculator) summary(now time.Time) SalarySummary {
 		MonthGross:         monthGross,
 		MonthNet:           monthNet,
 		CumulativeGross:    cumulativeGross,
-		CumulativeNet:      cumulativeNet,
+		CumulativeNet:      netCumulativeEarnings(lifetime),
 		DaysSinceStart:     c.daysSinceStart(now),
 		PaidDaysInMonth:    paidDays,
 		AverageDailyGross:  averageDailyGross,

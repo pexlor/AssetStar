@@ -702,7 +702,8 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .pay-editor::backdrop {background:rgb(18 23 54 / 44%)}
 .pay-editor form {display:flex;flex-direction:column;max-height:88dvh;padding:22px;gap:16px}
 .pay-editor h3,.pay-editor p {margin:0}
-.pay-editor fieldset {display:grid;gap:16px;overflow:auto;min-width:0;min-height:0;border:0;padding:3px}
+.pay-scroll {min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pay-editor fieldset {display:grid;gap:16px;min-width:0;margin:0;border:0;padding:3px}
 .pay-editor label {display:grid;gap:6px;font-size:13px;font-weight:600;min-width:0}
 .pay-editor input,.pay-editor select {box-sizing:border-box;min-width:0;width:100%;height:42px;border-radius:9px;border:1px solid var(--line);background:white;color:inherit;padding:0 9px;font-size:15px}
 .pay-editor p {font-size:13px;line-height:1.7;color:var(--muted)}
@@ -726,3 +727,20 @@ body:has(.income-planner[open]) { overflow: hidden; }
  .slip-line div+div {text-align:left}
  .income-tabs a {font-size:12px}
 }
+
+/* 累计收入与工资单共用窄屏布局。 */
+.lifetime-row,.lifetime-item,.slip-filters,.slip-actions {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lifetime-row {color:var(--muted);font-size:12px;margin-top:10px;line-height:1.65}
+.lifetime-row b {color:var(--ink);font-variant-numeric:tabular-nums}
+.salary-cumulative-card button.slip-link {border:0;background:none;text-align:left;padding-inline:0}
+.slip-filters {justify-content:flex-start;flex-wrap:wrap;margin-bottom:18px}
+.slip-filters select {color:var(--green);background:var(--paper);border:1px solid var(--line);border-radius:10px;font-size:14px;padding:9px}
+.slip-line button {margin-top:6px}
+.lifetime-types {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.lifetime-types button {padding:10px 4px;white-space:normal;overflow-wrap:anywhere}
+.lifetime-types b {display:block;margin-top:6px;font-size:12px}
+.lifetime-types button[aria-pressed=true] {background:var(--green);color:white}
+.lifetime-item {padding-top:12px;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.lifetime-item div:last-child {text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.lifetime-types {grid-template-columns:1fr}.lifetime-types button {display:flex;justify-content:space-between;align-items:center;padding:8px 12px}.lifetime-types b {margin:0}}
+.pay-editor progress {width:100%;height:7px;accent-color:var(--green);display:block;margin-top:8px}

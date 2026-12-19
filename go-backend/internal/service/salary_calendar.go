@@ -340,6 +340,7 @@ type SalarySummary struct {
 
 // SalaryCalendar 汇总薪资页面一次读取所需的配置、月历和实时收入汇总。
 type SalaryCalendar struct {
+	Lifetime []LifetimeItem     `json:"lifetime"`
 	Slips    []PaySlip          `json:"slips"`
 	Receipts map[string]Receipt `json:"receipts"`
 	Income   Income             `json:"income"`
@@ -743,7 +744,12 @@ func ReadSalaryCalendar(q Queryer, userID int64, month string, now time.Time) (S
 	if err != nil {
 		return SalaryCalendar{}, err
 	}
+	lifetime, err := calc.lifetime(q, income, now, receipts)
+	if err != nil {
+		return SalaryCalendar{}, err
+	}
 	return SalaryCalendar{
+		Lifetime: lifetime,
 		Receipts: receipts, Slips: calc.annualSlips(income, monthStart.Year(), now, receipts),
 		Income:      income,
 		MonthPayout: salaryPayoutFromFloat(calc.projectedPayout(monthStart)),
@@ -751,6 +757,6 @@ func ReadSalaryCalendar(q Queryer, userID int64, month string, now time.Time) (S
 		Month:       monthStart.Format("2006-01"),
 		Settings:    settings,
 		Days:        calc.calendarDays(monthStart, now),
-		Summary:     calc.summary(now),
+		Summary:     calc.summary(now, lifetime),
 	}, nil
 }

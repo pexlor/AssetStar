@@ -70,7 +70,11 @@ func TestSalaryPayrollBaseCases(t *testing.T) {
 	if got := salaryRoundFloatCents(calc.netWeekEarnings(date)); got != 194_107 {
 		t.Fatalf("week net=%d", got)
 	}
-	if got := salaryRoundFloatCents(calc.netCumulativeEarnings(date)); got != 2_018_714 {
+	items, err := calc.lifetime(nil, Income{}, date, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := calc.summary(date, items).CumulativeNet; got != 2_018_714 {
 		t.Fatalf("cumulative net=%d", got)
 	}
 }
@@ -259,3 +263,22 @@ func ptrInt64(value int64) *int64 { return &value }
 
 // ptrString 返回字符串指针，便于构造可选日期字段。
 func ptrString(value string) *string { return &value }
+
+// TestLifetimeCurrentMonth 验证提前到账替换当月实时预估，未来收入不提前计入。
+func TestLifetimeCurrentMonth(t *testing.T) {
+	calc := newSalaryCalculator(salaryTestSettings(), nil)
+	now := salaryTestTime("2025-03-15 12:00:00")
+	income := Income{Bonuses: []YearBonus{{Year: 2025, Mode: "fixed", Amount: 300000, Parts: []BonusPart{{Date: "2025-03-15", Share: 5000}, {Date: "2025-12-30", Share: 5000}}}}}
+	items, err := calc.lifetime(nil, income, now, nil)
+	if err != nil || len(items) != 4 || netCumulativeEarnings(items) != 2018714+135000 {
+		t.Fatal(items, err)
+	}
+	receipts := map[string]Receipt{
+		"salary:2025-03": {Slip: PaySlip{Month: "2025-03", Cashflow: Cashflow{Key: "salary:2025-03", Kind: "salary", Currency: "CNY"}}, Actual: 713000, Received: "2025-03-15"},
+		"bonus:2025:2":   {Slip: PaySlip{Cashflow: Cashflow{Key: "bonus:2025:2", Kind: "bonus", Currency: "CNY"}}, Actual: 128000, Received: "2025-03-14"},
+	}
+	items, err = calc.lifetime(nil, income, now, receipts)
+	if err != nil || len(items) != 5 || netCumulativeEarnings(items) != 815250*2+713000+135000+128000 {
+		t.Fatal(items, err)
+	}
+}

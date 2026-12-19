@@ -18,6 +18,9 @@ type PaySlip struct {
 
 // Receipt 将实际到账与确认时的工资单、资产及账户名称一并保存。
 type Receipt struct {
+	Revision  int64   `json:"revision,omitempty"`
+	Unpaid    bool    `json:"unpaid,omitempty"`
+	CNY       *int64  `json:"cny,omitempty"`
 	Slip      PaySlip `json:"slip"`
 	Actual    int64   `json:"actual"`
 	Received  string  `json:"received"`
@@ -29,6 +32,8 @@ type Receipt struct {
 
 // ReceiptInput 通过工资单标识匹配服务端计算结果，金额使用原币分。
 type ReceiptInput struct {
+	Revision int64       `json:"revision,omitempty"`
+	Unpaid   bool        `json:"unpaid,omitempty"`
 	Version  *int64      `json:"version"`
 	Month    string      `json:"month"`
 	Key      string      `json:"key"`
@@ -41,7 +46,7 @@ type ReceiptInput struct {
 
 // ReadReceipts 从已有可备份的变更日志读取有效到账，撤销项不再占用工资单。
 func ReadReceipts(q Queryer, uid int64) (map[string]Receipt, error) {
-	rows, err := q.Query(`SELECT payload FROM change_sets c WHERE c.user_id=? AND c.kind='receipt' AND c.undo_of=0 AND NOT EXISTS(SELECT 1 FROM change_sets u WHERE u.user_id=c.user_id AND u.undo_of>0 AND u.undo_of=c.id)`, uid)
+	rows, err := q.Query(`SELECT c.id,c.payload FROM change_sets c WHERE c.user_id=? AND c.kind='receipt' AND c.undo_of=0 AND NOT EXISTS(SELECT 1 FROM change_sets u WHERE u.user_id=c.user_id AND u.undo_of>0 AND u.undo_of=c.id) ORDER BY c.id`, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -50,13 +55,15 @@ func ReadReceipts(q Queryer, uid int64) (map[string]Receipt, error) {
 	for rows.Next() {
 		var raw string
 		var c ChangeSet
-		if err = rows.Scan(&raw); err != nil {
+		var revision int64
+		if err = rows.Scan(&revision, &raw); err != nil {
 			return nil, err
 		}
 		if err = json.Unmarshal([]byte(raw), &c); err != nil {
 			return nil, err
 		}
 		if c.Receipt != nil {
+			c.Receipt.Revision = revision
 			result[c.Receipt.Slip.Key] = *c.Receipt
 		}
 	}
@@ -107,15 +114,19 @@ func (c *salaryCalculator) annualSlips(i Income, year int, now time.Time, receip
 // ConfirmReceipt 在同一写事务核对收入和余额版本、记录实际金额，按需更新存款及当日快照。
 func ConfirmReceipt(tx *sql.Tx, uid int64, x ReceiptInput) (ChangeSet, error) {
 	change := ChangeSet{Kind: "receipt"}
-	if !validDate(x.Received) || x.Received > accountToday() || !validDate(x.Month+"-01") || x.Actual <= 0 || x.Actual > 1<<53-1 || x.Received[:7] < x.Month && strings.HasPrefix(x.Key, "salary:") {
+	if x.Unpaid && (x.Actual != 0 || x.Credit || x.Asset != nil || x.Received != "") {
+		return change, invalid("未发放不能同时入账")
+	}
+	if !validDate(x.Month+"-01") || !x.Unpaid && (!validDate(x.Received) || x.Received > accountToday() || x.Actual <= 0 || x.Actual > 1<<53-1 || x.Received[:7] < x.Month && strings.HasPrefix(x.Key, "salary:")) {
 		return change, invalid("请检查所属月份、实际到账日期及金额")
 	}
 	cal, err := ReadSalaryCalendar(tx, uid, x.Month, time.Now())
 	if err != nil {
 		return change, err
 	}
-	if _, ok := cal.Receipts[x.Key]; ok {
-		return change, accountConflict("该笔收入已确认，请刷新")
+	prior, exists := cal.Receipts[x.Key]
+	if prior.Revision != x.Revision {
+		return change, accountConflict("该笔收入已变化，请刷新")
 	}
 	if cal.Settings.IncomeSalary != nil || cal.Settings.BonusStart != "" || x.Version == nil || cal.Income.Version != *x.Version {
 		return change, accountConflict("收入设置已变化，请刷新核对")
@@ -132,6 +143,24 @@ func ConfirmReceipt(tx *sql.Tx, uid int64, x ReceiptInput) (ChangeSet, error) {
 	}
 	r := &Receipt{Slip: slip, Actual: x.Actual, Received: x.Received, Credit: x.Credit}
 	change.Receipt = r
+	r.Unpaid = x.Unpaid
+	if exists && !prior.Unpaid {
+		// 更正只允许沿用原有入账方式，避免把历史入账移动到其他存款。
+		if x.Unpaid || x.Credit != prior.Credit || x.Asset != nil && x.Asset.ID != prior.AssetID || !x.Credit && x.Asset != nil {
+			return change, invalid("更正须保留原收款方式")
+		}
+		r.AssetID, r.AccountID, r.Target = prior.AssetID, prior.AccountID, prior.Target
+	}
+	if !x.Unpaid {
+		if prior.CNY != nil && prior.Received == x.Received && prior.Actual == x.Actual {
+			r.CNY = prior.CNY
+		} else {
+			r.CNY, err = incomeCNY(tx, slip.Currency, x.Received, x.Actual)
+			if err != nil {
+				return change, err
+			}
+		}
+	}
 	if x.Asset == nil {
 		if x.Credit {
 			return change, invalid("请选择收款资产")
@@ -168,7 +197,17 @@ func ConfirmReceipt(tx *sql.Tx, uid int64, x ReceiptInput) (ChangeSet, error) {
 	if a.Observation.Source == "pending" {
 		return change, accountConflict("请先核对该资产的待处理差异")
 	}
-	total := a.Amount + x.Actual
+	if prior.Credit && a.AccountID != prior.AccountID {
+		return change, accountConflict("存款归属已变化，请先核对收款账户")
+	}
+	delta := x.Actual - prior.Actual
+	if delta == 0 {
+		return saveChange(tx, uid, change)
+	}
+	total := a.Amount + delta
+	if total < 0 {
+		return change, invalid("更正后余额不足，请核对存款")
+	}
 	it.Amount = &total
 	if err = applyObservation(tx, a, it, "balance"); err != nil {
 		return change, err

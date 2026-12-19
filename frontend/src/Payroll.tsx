@@ -51,7 +51,9 @@ function Editor({
         }}
       >
         <h3>{title}</h3>
-        <fieldset disabled={busy}>{children}</fieldset>
+        <div className="pay-scroll">
+          <fieldset disabled={busy}>{children}</fieldset>
+        </div>
         {error && <p role="alert">{error}</p>}
         <footer>
           <button type="button" disabled={busy} onClick={close}>
@@ -244,7 +246,7 @@ function BonusEditor({
           ))}
         </select>
       </label>
-      {locked && <p>该年度已有到账记录，已锁定分期计划。</p>}
+      {locked && <p>该年度已有到账或未发放记录，已锁定分期计划。</p>}
       <label>
         发放方式
         <select disabled={locked} value={mode} onChange={(e) => choose(e.target.value as typeof mode)}>
@@ -378,6 +380,14 @@ export function PaySlips(props: SlipProps) {
   } = props;
   const [selected, select] = useState<PaySlip>();
   const year = Number(month.slice(0, 4));
+  const [status, setStatus] = useState(""),
+    [kind, setKind] = useState("");
+  // state 区分尚未到发放日与到期未确认的计划。
+  function state(s: PaySlip) {
+    const r = receipts[s.key];
+    return r?.unpaid ? "未发放" : r ? "已到账" : s.date > summary.date ? "待发放" : "待确认";
+  }
+  const filtered = slips.filter((s) => (!kind || s.kind === kind) && (!status || state(s) === status));
   return (
     <article className="salary-card slips">
       <div className="income-row">
@@ -400,12 +410,29 @@ export function PaySlips(props: SlipProps) {
       <p className="salary-card-note">
         工资按所属月列出，奖金和期权按计划发放月列出。未确认金额按调薪、出勤和当前扣缴设置估算。确认后保留当时明细。
       </p>
+      <div className="slip-filters">
+        <select aria-label="到账状态" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">全部状态</option>
+          {["待确认", "待发放", "已到账", "未发放"].map((k) => (
+            <option key={k} value={k}>
+              {k} · {slips.filter((s) => state(s) === k).length}
+            </option>
+          ))}
+        </select>
+        <select aria-label="收入类型" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="">全部类型</option>
+          <option value="salary">工资</option>
+          <option value="bonus">年终奖</option>
+          <option value="option">期权变现</option>
+        </select>
+      </div>
+      {!!slips.length && !filtered.length && <p>本年度没有符合条件的记录。</p>}
       {!slips.length && (
         <p>
           该年度暂无工资单。<a href="#income-settings">查看收入设置</a>
         </p>
       )}
-      {slips.map((s) => {
+      {filtered.map((s) => {
         const r = receipts[s.key],
           p = s.payout,
           t = s.payroll;
@@ -421,18 +448,30 @@ export function PaySlips(props: SlipProps) {
                   计划发放 {s.date} · {p && !t ? "税前" : "预计到手"} {original(s, s.amount)}
                 </small>
               </div>
-              {r ? (
+              {r && !r.unpaid ? (
                 <div>
                   <b>已到账 {original(s, r.actual)}</b>
+                  {(!p || t) && (
+                    <small>
+                      与预计相差 {r.actual > s.amount ? "+" : ""}
+                      {original(s, r.actual - s.amount)}
+                    </small>
+                  )}
                   <small>
                     {r.received} ·{" "}
                     {r.target ? r.target + (r.credit ? " · 已增加余额" : " · 仅关联") : "未关联资产"}
                   </small>
+                  <button disabled={disabled} onClick={() => select(s)}>
+                    修改到账
+                  </button>
                 </div>
               ) : (
-                <button disabled={disabled} onClick={() => select(s)}>
-                  确认到账
-                </button>
+                <div className="slip-actions">
+                  <small>{state(s)}</small>
+                  <button disabled={disabled} onClick={() => select(s)}>
+                    确认到账
+                  </button>
+                </div>
               )}
             </div>
             {p && (
@@ -497,12 +536,17 @@ function ReceiptEditor({
   onUnauthorized,
 }: SlipProps & { slip: PaySlip; close: () => void }) {
   const today = calendar.summary.date;
-  const [date, setDate] = useState(slip.date > today ? today : slip.date);
-  const [actual, setActual] = useState(slip.payout && !slip.payroll ? "" : String(slip.amount / 100));
+  const prior = calendar.receipts[slip.key];
+  const editing = prior && !prior.unpaid;
+  const [unpaid, mark] = useState(false);
+  const [date, setDate] = useState(prior?.received || (slip.date > today ? today : slip.date));
+  const [actual, setActual] = useState(
+    editing ? String(prior.actual / 100) : slip.payout && !slip.payroll ? "" : String(slip.amount / 100),
+  );
   const [book, setBook] = useState<Book>(),
     [failed, fail] = useState(false);
-  const [id, pick] = useState(""),
-    [credit, setCredit] = useState(false);
+  const [id, pick] = useState(prior?.credit ? String(prior.asset_id) : ""),
+    [credit, setCredit] = useState(!!prior?.credit);
   // readBook 读取资产、归属和观测版本，防止提交时覆盖较新的余额。
   async function readBook(signal?: AbortSignal): Promise<Book> {
     const res = await fetch("/api/accounts", { signal });
@@ -526,10 +570,21 @@ function ReceiptEditor({
   const target = eligible.find((a) => String(a.id) === id);
   return (
     <Editor
-      title="确认到账"
-      label={credit ? "确认并增加余额" : "确认到账"}
+      title={editing ? "修改到账" : "确认到账"}
+      label={
+        unpaid
+          ? "标记未发放"
+          : editing
+            ? credit
+              ? "保存并调整余额"
+              : "保存修改"
+            : credit
+              ? "确认并增加余额"
+              : "确认到账"
+      }
       close={close}
       submit={async () => {
+        if (!unpaid && credit && !target) throw new Error("请先核对原收款存款，加载完成后再提交");
         const res = await fetch("/api/income/receipts", {
           method: "POST",
           headers: mutationHeaders(),
@@ -538,10 +593,12 @@ function ReceiptEditor({
             month: slip.month,
             key: slip.key,
             expected: slip.amount,
-            actual: minorInput(actual),
-            received: date,
-            credit,
-            asset: target ? changeItem(target) : undefined,
+            revision: prior?.revision,
+            unpaid,
+            actual: unpaid ? 0 : minorInput(actual),
+            received: unpaid ? "" : date,
+            credit: !unpaid && credit,
+            asset: !unpaid && target ? changeItem(target) : undefined,
           }),
         });
         if (res.status === 401) {
@@ -550,7 +607,7 @@ function ReceiptEditor({
         }
         if (!res.ok) throw new Error((await res.json()).error || "请刷新后核对到账记录");
         refresh();
-        if (credit)
+        if (!unpaid && credit)
           readBook()
             .then(onBook)
             .catch(() => window.location.reload());
@@ -559,73 +616,233 @@ function ReceiptEditor({
       <p>
         {slip.name} · {slip.payout && !slip.payroll ? "税前" : "预计到手"} {original(slip, slip.amount)}
       </p>
-      <label>
-        实际到账金额（{slip.currency}）
-        <input
-          type="number"
-          required
-          min=".01"
-          step=".01"
-          value={actual}
-          onChange={(e) => setActual(e.target.value)}
-        />
-      </label>
-      <label>
-        实际到账日期
-        <input
-          type="date"
-          required
-          min={slip.payout ? slip.month + "-01" : undefined}
-          max={today}
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
-      </label>
-      <label>
-        收款账户与存款
-        <select
-          value={id}
-          onChange={(e) => {
-            pick(e.target.value);
-            setCredit(false);
-          }}
-        >
-          <option value="">仅确认，不关联资产</option>
-          {eligible.map((a) => (
-            <option key={a.id} value={a.id}>
-              {book?.accounts.find((x) => x.id === a.account_id)?.name ?? "待分配"} · {a.name} ·{" "}
-              {original(slip, a.amount)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!eligible.length && (
-        <p>
-          {failed
-            ? "加载资产失败，请重新打开。"
-            : book
-              ? "暂无同币种存款，可先在资产页添加。"
-              : "正在加载资产…"}
-        </p>
+      {!prior && (
+        <button type="button" onClick={() => mark(!unpaid)}>
+          {unpaid ? "返回确认到账" : "这笔收入未发放"}
+        </button>
       )}
-      {target && (
+      {unpaid ? (
+        <p>标记后将从累计和待确认中移除，不会修改资产。之后仍可确认到账。</p>
+      ) : (
         <>
           <label>
-            余额处理
-            <select value={credit ? "credit" : "link"} onChange={(e) => setCredit(e.target.value === "credit")}>
-              <option value="link">仅关联，余额已包含这笔收入</option>
-              <option value="credit">增加存款余额</option>
-            </select>
+            实际到账金额（{slip.currency}）
+            <input
+              type="number"
+              required
+              min=".01"
+              step=".01"
+              value={actual}
+              onChange={(e) => setActual(e.target.value)}
+            />
           </label>
-          {credit && (
+          <label>
+            实际到账日期
+            <input
+              type="date"
+              required
+              min={slip.payout ? slip.month + "-01" : undefined}
+              max={today}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+          {editing ? (
             <p>
-              当前余额 {original(slip, target.amount)} →{" "}
-              {original(slip, target.amount + Math.round(Number(actual) * 100))}
-              。将更新今天的余额，已手动入账请选仅关联。
+              {prior.target || "未关联存款"} ·{" "}
+              {credit ? "保留原存款，仅调整差额" : "保留原关联方式，不变更余额"}
             </p>
+          ) : (
+            <>
+              <label>
+                收款账户与存款
+                <select
+                  value={id}
+                  onChange={(e) => {
+                    pick(e.target.value);
+                    setCredit(false);
+                  }}
+                >
+                  <option value="">仅确认，不关联资产</option>
+                  {eligible.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {book?.accounts.find((x) => x.id === a.account_id)?.name ?? "待分配"} · {a.name} ·{" "}
+                      {original(slip, a.amount)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!eligible.length && (
+                <p>
+                  {failed
+                    ? "加载资产失败，请重新打开。"
+                    : book
+                      ? "暂无同币种存款，可先在资产页添加。"
+                      : "正在加载资产…"}
+                </p>
+              )}
+            </>
+          )}
+          {editing && credit && !target && <p>请核对原存款是否仍可用，无法加载时不能更正。</p>}
+          {target && (
+            <>
+              {!editing && (
+                <label>
+                  余额处理
+                  <select
+                    value={credit ? "credit" : "link"}
+                    onChange={(e) => setCredit(e.target.value === "credit")}
+                  >
+                    <option value="link">仅关联，余额已包含这笔收入</option>
+                    <option value="credit">增加存款余额</option>
+                  </select>
+                </label>
+              )}
+              {credit && (
+                <p>
+                  当前余额 {original(slip, target.amount)} →{" "}
+                  {original(slip, target.amount + Math.round(Number(actual) * 100) - (prior?.actual ?? 0))}
+                  。将更新今天的余额。
+                </p>
+              )}
+            </>
           )}
         </>
       )}
     </Editor>
+  );
+}
+
+// LifetimeCard 汇总实际到账、已到期预估与本月实时收入，明细和卡片共用同一组金额。
+export function LifetimeCard({
+  calendar,
+  liveDelta,
+  openBasic,
+}: {
+  calendar: SalaryCalendar;
+  liveDelta: number;
+  openBasic: () => void;
+}) {
+  const [open, show] = useState(false),
+    [kind, filter] = useState("");
+  const { settings, summary, lifetime } = calendar;
+  const names = { salary: "工资", bonus: "年终奖", option: "期权变现" };
+  const labels = { paid: "已到账", pending: "预估", current: "本月已赚" };
+  const totals = { paid: 0, pending: 0, current: 0, salary: 0, bonus: 0, option: 0 };
+  let missing = 0;
+  // 实时增量仅适用于尚未确认的本月工资。
+  const rows = lifetime.map((item) => {
+    if (item.cny == null) {
+      missing++;
+      return item;
+    }
+    const cny = item.cny + (item.status === "current" ? liveDelta : 0);
+    totals[item.status] += cny;
+    totals[item.kind] += cny;
+    return { ...item, cny };
+  });
+  const estimate = totals.pending + totals.current,
+    total = totals.paid + estimate;
+  const gross = rows.some((row) => row.gross);
+  return (
+    <article className="salary-card salary-cumulative-card">
+      <span className="card-kicker">入职累计</span>
+      <h3>入职以来累计收入</h3>
+      {settings.start_date ? (
+        <>
+          <strong className="salary-cumulative-amount">{money(total)}</strong>
+          <p className="salary-cumulative-days">
+            {settings.start_date} 入职 · 已入职 {summary.days_since_start} 天
+          </p>
+          <div className="lifetime-row">
+            <span>已确认到账</span>
+            <b>{money(totals.paid)}</b>
+          </div>
+          <div className="lifetime-row">
+            <span>{gross ? "预估含税前工资" : "预估到手"}</span>
+            <b>{money(estimate)}</b>
+          </div>
+          {missing > 0 && <p className="salary-card-note">{missing} 笔缺少当日汇率，暂未计入</p>}
+          <button type="button" className="slip-link" onClick={() => show(true)}>
+            查看收入明细 →
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="salary-empty">设置入职日期后可查看累计工资、奖金与期权变现。</p>
+          <button type="button" className="salary-text-button" onClick={openBasic}>
+            去设置入职日期
+          </button>
+        </>
+      )}
+      {open && (
+        <Editor
+          title="入职累计收入"
+          label="查看工资单"
+          close={() => show(false)}
+          submit={async () => {
+            window.location.hash = "#payslips";
+          }}
+        >
+          <strong className="salary-cumulative-amount">{money(total)}</strong>
+          <div>
+            <div className="lifetime-row">
+              <span>已确认到账{total > 0 ? " · " + ((100 * totals.paid) / total).toFixed(1) + "%" : ""}</span>
+              <b>{money(totals.paid)}</b>
+            </div>
+            {total > 0 && <progress aria-label="已确认金额占比" max={total} value={totals.paid} />}
+            <div className="lifetime-row">
+              <span>待确认预估</span>
+              <b>{money(totals.pending)}</b>
+            </div>
+            <div className="lifetime-row">
+              <span>本月实时预估</span>
+              <b>{money(totals.current)}</b>
+            </div>
+          </div>
+          {gross && <p>未开启税后估算，未确认工资按税前计算。切换概览税前或税后不影响此处合计。</p>}
+          {missing > 0 && <p>{missing} 笔外币收入缺少当日汇率，暂未计入人民币合计。</p>}
+          <div className="lifetime-types">
+            {(["salary", "bonus", "option"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                onClick={() => filter(kind === k ? "" : k)}
+              >
+                {names[k]}
+                <b>{money(totals[k])}</b>
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => filter("")}>
+            全部收入 · {rows.length} 笔
+          </button>
+          {kind && !rows.some((x) => x.kind === kind) && <p>暂无此类收入。</p>}
+          {rows
+            .filter((x) => !kind || kind === x.kind)
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .map((x) => (
+              <div className="lifetime-item" key={x.key}>
+                <div>
+                  {x.name}
+                  <small>
+                    {x.date} · {labels[x.status]}
+                    {x.gross ? " · 税前" : ""}
+                  </small>
+                </div>
+                <div>
+                  {x.cny == null ? "缺少当日汇率" : money(x.cny)}
+                  {x.currency !== "CNY" && (
+                    <small>
+                      {x.currency} {(x.amount / 100).toFixed(2)}
+                    </small>
+                  )}
+                </div>
+              </div>
+            ))}
+        </Editor>
+      )}
+    </article>
   );
 }

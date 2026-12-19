@@ -371,10 +371,10 @@ type SlipProps = {
   onUnauthorized: () => void;
 };
 
-// PaySlips 用工资所属月归档工资，奖金和期权按计划发放月归档。
+// PaySlips 仅展示已到计划发放日的记录，工资按所属月归档，奖金和期权按发放月归档。
 export function PaySlips(props: SlipProps) {
   const {
-    calendar: { month, slips, receipts, summary },
+    calendar: { month, slips: annualSlips, receipts, summary },
     disabled,
     selectMonth,
   } = props;
@@ -382,10 +382,11 @@ export function PaySlips(props: SlipProps) {
   const year = Number(month.slice(0, 4));
   const [status, setStatus] = useState(""),
     [kind, setKind] = useState("");
-  // state 区分尚未到发放日与到期未确认的计划。
+  const slips = annualSlips.filter((s) => s.date <= summary.date);
+  // state 根据到账记录判断已到发放日的工资单状态。
   function state(s: PaySlip) {
     const r = receipts[s.key];
-    return r?.unpaid ? "未发放" : r ? "已到账" : s.date > summary.date ? "待发放" : "待确认";
+    return r?.unpaid ? "未发放" : r ? "已到账" : "待确认";
   }
   const filtered = slips.filter((s) => (!kind || s.kind === kind) && (!status || state(s) === status));
   return (
@@ -408,12 +409,12 @@ export function PaySlips(props: SlipProps) {
         </div>
       </div>
       <p className="salary-card-note">
-        工资按所属月列出，奖金和期权按计划发放月列出。未确认金额按调薪、出勤和当前扣缴设置估算。确认后保留当时明细。
+        工资单从计划发放日当天起显示。工资按所属月列出，奖金和期权按计划发放月列出。未确认金额按调薪、出勤和当前扣缴设置估算。确认后保留当时明细。
       </p>
       <div className="slip-filters">
         <select aria-label="到账状态" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">全部状态</option>
-          {["待确认", "待发放", "已到账", "未发放"].map((k) => (
+          {["待确认", "已到账", "未发放"].map((k) => (
             <option key={k} value={k}>
               {k} · {slips.filter((s) => state(s) === k).length}
             </option>

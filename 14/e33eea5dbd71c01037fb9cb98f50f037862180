@@ -1,0 +1,16 @@
+frontend/src/Payroll.tsx
+  h_b23a6a8439c0dd 383,451-459,461-465,467-471,473-474,476-527
+frontend/src/globals.css
+  h_b23a6a8439c0dd 695,697,702-704,711,747,749-755
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "14e33eea5dbd71c01037fb9cb98f50f037862180",
+  "prompts": {},
+  "humans": {
+    "h_b23a6a8439c0dd": {
+      "author": "unknown"
+    }
+  }
+}

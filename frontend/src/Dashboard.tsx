@@ -363,7 +363,24 @@ export default function Dashboard() {
     }).join(",")})`
     : "#edf1ee";
 
-  const filtered = activeFilter === "all" ? displayAssets : displayAssets.filter(/* 筛选属于当前选定类别的资产。 */ (asset) => asset.category === activeFilter);
+  // 先按证券和币种归组，再筛选与分页。保留明细用于编辑。
+  const holdings = useMemo(() => {
+    const groups = new Map<string,Asset[]>();
+    for (const x of displayAssets) {
+      const key = isQuantityAsset(x) && x.code?.trim() ? marketKey(x.category,x.code)+":"+x.currency : String(x.id);
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key)!.push(x);
+    }
+    return Array.from(groups.values()).map(/* 合计每笔已估值的金额。 */ parts => {
+      const x = parts[0];
+      if (parts.length===1) return {...x,parts};
+      return {...x,parts,name:x.name.split(/[｜|]/).pop()!.trim() || x.name,note:parts.length+" 笔持仓",
+        amount:parts.reduce(/* 累加市值。 */ (n,p)=>n+p.amount,0),
+        quantity:parts.reduce(/* 累加股数或份额。 */ (n,p)=>n+(p.quantity??0),0)};
+    });
+  },[displayAssets]);
+  const [expanded,setExpanded]=useState<number|null>(null);
+  const filtered = holdings.filter(/* 按类别筛选。 */ x=>activeFilter==="all" || x.category===activeFilter);
   const assetPageCount = Math.max(1, Math.ceil(filtered.length / ASSET_PAGE_SIZE));
   const currentAssetPage = Math.min(assetPage, assetPageCount - 1);
   const pagedAssets = filtered.slice(currentAssetPage * ASSET_PAGE_SIZE, currentAssetPage * ASSET_PAGE_SIZE + ASSET_PAGE_SIZE);
@@ -580,7 +597,7 @@ export default function Dashboard() {
             <div className="total-card-main">
               <div className="total-card-amount">
                 <div className="total-value">{missingExchangeRate ? "行情或汇率暂不可用" : money(total)}</div>
-                <div className="change-row"><span className="change-pill">{assets.length} 项资产</span><span>{symbols.length ? quoteStatus || "正在读取证券价格…" : "按账本估值汇总"}</span></div>
+                <div className="change-row"><span className="change-pill">{accountMode ? assets.length : holdings.length} 项资产</span><span>{symbols.length ? quoteStatus || "正在读取证券价格…" : "按账本估值汇总"}</span></div>
               </div>
               <aside className="exchange-panel" aria-label="人民币、美元、港元双向汇率" aria-live="polite">
                 <span className="exchange-panel-title">{exchangeDate && !exchangeOutdated ? "今日汇率" : "最新可用汇率"}</span>
@@ -662,7 +679,7 @@ export default function Dashboard() {
             {pagedAssets.map(/* 渲染资产分布项的交互按钮，允许筛选类别或选择资产。 */ (asset) => {
               const meta = categoryMeta[asset.category];
               const cnyAmount = toCny(asset, exchangeRates);
-              return <button className="asset-row" key={asset.id} onClick={/* 更新选中的资产。 */ () => setSelected(asset)}>
+              return <div key={asset.id}><button className="asset-row" aria-expanded={asset.parts.length>1 ? expanded===asset.id : undefined} onClick={/* 合并行展开后逐笔编辑。 */ () => asset.parts.length===1 ? setSelected(asset.parts[0]) : setExpanded(expanded===asset.id ? null : asset.id)}>
                 <span className="asset-icon" style={{ background: `${meta.color}18`, color: meta.color }}>{meta.short}</span>
                 <span className="asset-main"><strong>{asset.name}</strong><small>{meta.name}{asset.code ? ` · ${asset.code}` : ""}{asset.quantity ? ` · ${quantityText(asset.quantity)} ${asset.category === "stock" ? "股" : "份"}` : ""} · {asset.note}</small></span>
                 <span className="asset-rate">
@@ -672,7 +689,9 @@ export default function Dashboard() {
                 </span>
                 <span className="asset-amount"><strong>{originalMoney(asset.amount, asset.currency)}</strong><small>{asset.quantity && asset.liveQuote ? `${quantityText(asset.quantity)} × ${priceText(asset.liveQuote.price, asset.currency)}` : asset.currency === "CNY" ? "人民币" : exchangeRates[asset.currency] ? `≈ ${money(cnyAmount)} · ${currencyMeta[asset.currency]}` : "等待汇率"}{!missingExchangeRate && total && cnyAmount ? ` · ${(cnyAmount / total * 100).toFixed(1)}%` : ""}</small></span>
                 <span className="chevron">›</span>
-              </button>;
+              </button>
+              {asset.parts.length>1 && expanded===asset.id && asset.parts.map(/* 按原记录打开详情。 */ part=><button className="holding-part" key={part.id} onClick={/* 选择单笔持仓。 */ ()=>setSelected(part)}><span>{part.name} · {quantityText(part.quantity??0)}</span><b>{originalMoney(part.amount,part.currency)} ›</b></button>)}
+              </div>;
             })}
           </div>
           {assetPageCount > 1 && <div className="asset-pagination">

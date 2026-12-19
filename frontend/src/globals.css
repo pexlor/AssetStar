@@ -749,3 +749,5 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .lifetime-item div:last-child {text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:520px){.lifetime-types {grid-template-columns:1fr}.lifetime-types button {display:flex;justify-content:space-between;align-items:center;padding:8px 12px}.lifetime-types b {margin:0}}
 .pay-editor progress {width:100%;height:7px;accent-color:var(--green);display:block;margin-top:8px}
+
+.holding-part {display:flex;justify-content:space-between;gap:12px;width:100%;padding:14px 5%;background:var(--mint);color:inherit;border:0;border-radius:10px;flex-wrap:wrap}

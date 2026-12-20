@@ -1,0 +1,16 @@
+frontend/index.html
+  h_98f6acd36e7809 2
+frontend/src/Dashboard.tsx
+  h_98f6acd36e7809 144,588-589,730,951,964
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "10c8979e7603c3a8652ec76e937ae325b1251cd9",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

@@ -141,7 +141,7 @@ const priceText = (value: number, currency: Currency) => getNumberFormatter(`pri
 // marketKey 生成市场行情缓存的唯一键。
 const marketKey = (category: string, code: string) => `${category}:${code.trim().toUpperCase()}`;
 
-// StarMapMark 渲染“资产星图”的品牌星座图标。
+// StarMapMark 渲染 Asset Star 的品牌星座图标。
 function StarMapMark() {
   return <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none">
     <path d="M8 21 15.5 10l8.5 8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -585,8 +585,8 @@ export default function Dashboard() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#overview" aria-label="资产星图首页">
-          <StarMapMark /><span>资产星图</span>
+        <a className="brand" href="#overview" aria-label="Asset Star 首页">
+          <StarMapMark /><span>Asset Star</span>
         </a>
         <nav aria-label="主要导航">
           {navigationPages.map(/* 渲染独立页面入口，并标记当前所在页面。 */ page => <a key={page.hash} className={(inIncome ? "#income" : activeNav) === page.hash ? "nav-active" : ""} aria-current={(inIncome ? "#income" : activeNav) === page.hash ? "page" : undefined} href={page.hash}>{page.label}</a>)}
@@ -727,7 +727,7 @@ export default function Dashboard() {
         </section>
       </section>
 
-      <footer><span><b>资产星图</b> · 看清资产，也看见时间的力量</span><span>数据仅作个人资产记录与测算参考</span></footer>
+      <footer><span><b>Asset Star</b> · 看清资产，也看见时间的力量</span><span>数据仅作个人资产记录与测算参考</span></footer>
 
       {modalOpen && <div className="modal-backdrop" onMouseDown={/* 仅点击遮罩本身时关闭弹窗，避免弹窗内部点击触发关闭。 */ (event) => event.target === event.currentTarget && setModalOpen(false)}>
         <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -948,7 +948,7 @@ function AuthScreen({ onAuthenticated }: /* 定义认证成功后向上层传递
 
   return <main className="auth-page">
     <section className="auth-story">
-      <a className="brand auth-brand" href="#" aria-label="资产星图"><StarMapMark /><span>资产星图</span></a>
+      <a className="brand auth-brand" href="#" aria-label="Asset Star"><StarMapMark /><span>Asset Star</span></a>
       <div className="auth-copy"><span className="auth-overline">你的本地资产账本</span><h1>让每一笔资产<br/>都有自己的位置。</h1><p>记录、整理、推演。所有账户与资产数据只保存在这台设备的本地 SQLite 数据库中。</p></div>
       <div className="auth-preview" aria-hidden="true">
         <div className="auth-preview-head"><span>资产组合</span><span>本地保存</span></div>
@@ -961,7 +961,7 @@ function AuthScreen({ onAuthenticated }: /* 定义认证成功后向上层传递
 
     <section className="auth-panel">
       <div className="auth-card">
-        <span className="card-kicker">欢迎使用资产星图</span>
+        <span className="card-kicker">欢迎使用 Asset Star</span>
         <h2>{mode === "login" ? "登录你的本地账本" : "创建一个本地账户"}</h2>
         <p>{mode === "login" ? "使用本机注册的邮箱与密码继续。" : "账户只在这台设备上有效，不会发送到云端。"}</p>
         <div className="auth-tabs"><button className={mode === "login" ? "active" : ""} onClick={/* 切换登录或注册模式，并由模式切换函数重置提示。 */ () => changeMode("login")}>登录</button><button className={mode === "register" ? "active" : ""} onClick={/* 切换登录或注册模式，并由模式切换函数重置提示。 */ () => changeMode("register")}>注册</button></div>

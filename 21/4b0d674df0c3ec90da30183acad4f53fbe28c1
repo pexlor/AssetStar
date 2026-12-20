@@ -1,0 +1,128 @@
+.env.example
+  h_98f6acd36e7809 4,10-11
+AGENT.md
+  h_98f6acd36e7809 22-24,28-33,35,37,41,56-61,63,66-67,72,74,88,94-95,98-104,106,108-109,120-121,127,133,139,141,144,147,150-151,156,162,165,177,192,194-195,197,200-201,204
+Dockerfile
+  h_98f6acd36e7809 8-9,12-15,18
+README.md
+  h_98f6acd36e7809 5,8,11,18,22-23,66
+deploy/openwrt.Dockerfile
+  h_98f6acd36e7809 7-8
+docker-compose.yml
+  h_98f6acd36e7809 10,16-17,21,37-38
+docs/reports/2026-10-05-all-assets-retirement-release.md
+  h_98f6acd36e7809 9-10
+docs/reports/2026-10-05-openwrt-robust-forecast-release.md
+  h_98f6acd36e7809 9-11
+docs/reports/2026-10-07-openwrt-forecast-optimization-release.md
+  h_98f6acd36e7809 8,11-12
+docs/superpowers/plans/2026-08-03-macos-native-app.md
+  h_98f6acd36e7809 1
+docs/superpowers/plans/2026-10-05-market-data-cache.md
+  h_98f6acd36e7809 64
+docs/superpowers/reports/2026-10-05-data-export.md
+  h_98f6acd36e7809 20
+docs/superpowers/reports/2026-10-05-market-data-cache.md
+  h_98f6acd36e7809 25,27
+docs/superpowers/specs/2026-08-03-macos-native-app-design.md
+  h_98f6acd36e7809 1
+docs/superpowers/specs/2026-10-04-cli-skill-design.md
+  h_98f6acd36e7809 15,17,44,63
+docs/superpowers/specs/2026-10-04-sqlite-mysql-backup-design.md
+  h_98f6acd36e7809 23
+frontend/package.json
+  h_98f6acd36e7809 2
+go-backend/Dockerfile
+  h_98f6acd36e7809 8-9,12-15,19
+go-backend/README.md
+  h_98f6acd36e7809 3,32,47,56,70-72,87
+go-backend/cmd/backup-status/main.go
+  h_98f6acd36e7809 15,33,67
+go-backend/cmd/forecast-backtest/main.go
+  h_98f6acd36e7809 14
+go-backend/cmd/server/main.go
+  h_98f6acd36e7809 18-19,52
+go-backend/docs/cli-api.md
+  h_98f6acd36e7809 7,98-99,101-102,106-107
+go-backend/go.mod
+  h_98f6acd36e7809 1
+go-backend/internal/database/account_upgrade_test.go
+  h_98f6acd36e7809 12
+go-backend/internal/database/backup_mysql_test.go
+  h_98f6acd36e7809 28
+go-backend/internal/database/data_lock.go
+  h_98f6acd36e7809 19
+go-backend/internal/database/data_lock_windows.go
+  h_98f6acd36e7809 14
+go-backend/internal/database/sqlite.go
+  h_98f6acd36e7809 20
+go-backend/internal/database/sqlite_test.go
+  h_98f6acd36e7809 14,47,62
+go-backend/internal/httpapi/accounts.go
+  h_98f6acd36e7809 8
+go-backend/internal/httpapi/accounts_test.go
+  h_98f6acd36e7809 6
+go-backend/internal/httpapi/api_tokens_test.go
+  h_98f6acd36e7809 13
+go-backend/internal/httpapi/assets.go
+  h_98f6acd36e7809 11
+go-backend/internal/httpapi/cli_api_integration_test.go
+  h_98f6acd36e7809 15
+go-backend/internal/httpapi/dashboard_test.go
+  h_98f6acd36e7809 11
+go-backend/internal/httpapi/export.go
+  h_98f6acd36e7809 16
+go-backend/internal/httpapi/forecast.go
+  h_98f6acd36e7809 13
+go-backend/internal/httpapi/forecast_live_test.go
+  h_98f6acd36e7809 12,17,44,54
+go-backend/internal/httpapi/forecast_test.go
+  h_98f6acd36e7809 5
+go-backend/internal/httpapi/freedom.go
+  h_98f6acd36e7809 6
+go-backend/internal/httpapi/handlers.go
+  h_98f6acd36e7809 13,16
+go-backend/internal/httpapi/ledger_handlers.go
+  h_98f6acd36e7809 7
+go-backend/internal/httpapi/live_quotes.go
+  h_98f6acd36e7809 10
+go-backend/internal/httpapi/market.go
+  h_98f6acd36e7809 8
+go-backend/internal/httpapi/market_cache.go
+  h_98f6acd36e7809 19
+go-backend/internal/httpapi/market_cache_status.go
+  h_98f6acd36e7809 9
+go-backend/internal/httpapi/market_jobs.go
+  h_98f6acd36e7809 9
+go-backend/internal/httpapi/market_jobs_test.go
+  h_98f6acd36e7809 6
+go-backend/internal/httpapi/market_test.go
+  h_98f6acd36e7809 6
+go-backend/internal/httpapi/mutations.go
+  h_98f6acd36e7809 15
+go-backend/internal/httpapi/portfolio.go
+  h_98f6acd36e7809 11
+go-backend/internal/httpapi/portfolio_api_test.go
+  h_98f6acd36e7809 13
+go-backend/internal/httpapi/retirement.go
+  h_98f6acd36e7809 10
+go-backend/internal/httpapi/salary_calendar.go
+  h_98f6acd36e7809 10
+go-backend/internal/httpapi/scheduler.go
+  h_98f6acd36e7809 11
+go-backend/internal/service/ledger_test.go
+  h_98f6acd36e7809 9
+go-backend/internal/service/mutations_test.go
+  h_98f6acd36e7809 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "214b0d674df0c3ec90da30183acad4f53fbe28c1",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

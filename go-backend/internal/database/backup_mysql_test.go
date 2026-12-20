@@ -25,7 +25,7 @@ func backupMySQLTestDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := fmt.Sprintf("fulibu_backup_test_%d", time.Now().UnixNano())
+	name := fmt.Sprintf("assetstar_backup_test_%d", time.Now().UnixNano())
 	if _, err := admin.Exec("CREATE DATABASE " + quoteIdent(name) + " CHARACTER SET utf8mb4 COLLATE utf8mb4_bin"); err != nil {
 		admin.Close()
 		t.Fatal(err)

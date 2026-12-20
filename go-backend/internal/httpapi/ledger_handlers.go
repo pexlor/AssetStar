@@ -4,7 +4,7 @@ package httpapi
 
 import (
 	"database/sql"
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 	"net/http"
 	"strconv"
 	"strings"

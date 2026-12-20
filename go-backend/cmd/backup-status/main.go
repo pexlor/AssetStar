@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"fulibu-go/internal/database"
+	"assetstar-go/internal/database"
 )
 
 func main() {
@@ -30,7 +30,7 @@ func run(reset bool) error {
 		dataDir = "./data"
 	}
 	dsn := strings.TrimSpace(os.Getenv("MYSQL_DSN"))
-	if _, err := os.Stat(filepath.Join(dataDir, "fulibu.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(dataDir, "assetstar.db")); err != nil {
 		return fmt.Errorf("existing SQLite database required: %w", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -64,7 +64,7 @@ func run(reset bool) error {
 		fmt.Println("Backup snapshot queued. Restart the server with the new MYSQL_DSN.")
 		return nil
 	}
-	primary, err := sql.Open("sqlite3", filepath.Join(dataDir, "fulibu.db")+"?mode=ro&_busy_timeout=5000")
+	primary, err := sql.Open("sqlite3", filepath.Join(dataDir, "assetstar.db")+"?mode=ro&_busy_timeout=5000")
 	if err != nil {
 		return err
 	}

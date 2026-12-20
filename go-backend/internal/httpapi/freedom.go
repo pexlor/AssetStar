@@ -3,7 +3,7 @@ package httpapi
 import (
 	"database/sql"
 	"encoding/json"
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 	"net/http"
 )
 

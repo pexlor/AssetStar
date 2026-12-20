@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // listAssets 读取当前用户尚未归档的资产列表。

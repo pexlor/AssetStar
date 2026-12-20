@@ -9,7 +9,7 @@ import (
 // TestAccountUpgradePreservesLegacyLedger 从账户功能上线前的真实表结构连续打开两次，验证金额、份额、计划和归档未被回填改动。
 func TestAccountUpgradePreservesLegacyLedger(t *testing.T) {
 	dir := t.TempDir()
-	db, err := sql.Open("sqlite3", filepath.Join(dir, "fulibu.db"))
+	db, err := sql.Open("sqlite3", filepath.Join(dir, "assetstar.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

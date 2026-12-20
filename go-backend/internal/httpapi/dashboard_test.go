@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // 验证每轮都重新取价、相同代码只查一次，失败项不影响其他持仓和原账本。

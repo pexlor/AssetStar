@@ -20,7 +20,7 @@ HTTP 认证、令牌、行情、汇率和业务服务都有直接数据库写入
 
 ## 配置和启动行为
 
-- `DATA_DIR`：必需的 SQLite 存储配置，继续兼容现有未显式设置时使用 `./data` 的行为；数据库文件仍为 `fulibu.db`。SQLite 无法打开时服务启动失败。
+- `DATA_DIR`：必需的 SQLite 存储配置，继续兼容现有未显式设置时使用 `./data` 的行为；数据库文件仍为 `assetstar.db`。SQLite 无法打开时服务启动失败。
 - `MYSQL_DSN`：可选连接配置；为空时不连接 MySQL、不启动备份工作线程。配置错误或 MySQL 不可用时记录备份故障，业务服务仍使用 SQLite。
 - 不增加 MySQL 单独运行模式，也不提供更换业务主库的选项。
 - Docker Compose 默认仍只启动现有服务；提供可选 MySQL profile 和配置示例，通过环境变量连接本地或已有 MySQL。

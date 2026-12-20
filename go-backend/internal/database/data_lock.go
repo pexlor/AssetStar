@@ -16,7 +16,7 @@ func AcquireDataLock(dataDir string) (*os.File, error) {
 	if err := os.MkdirAll(dataDir, 0750); err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(filepath.Join(dataDir, ".fulibu.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	file, err := os.OpenFile(filepath.Join(dataDir, ".assetstar.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, err
 	}

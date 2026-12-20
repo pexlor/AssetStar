@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // localQuoteTransport 通过函数实现测试 HTTP 传输层，将行情请求重定向到本地服务。

@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 	_ "github.com/mattn/go-sqlite3"
 )
 

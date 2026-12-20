@@ -4,7 +4,7 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 
 ## 认证
 
-先通过 `POST /api/auth/login` 登录，保存响应的 `fulibu_session` Cookie；登录请求为 `{ "email": "…", "password": "…" }`。Cookie 登录已有网页界面也可使用。
+先通过 `POST /api/auth/login` 登录，保存响应的 `assetstar_session` Cookie；登录请求为 `{ "email": "…", "password": "…" }`。Cookie 登录已有网页界面也可使用。
 
 仅网页登录会话可管理令牌：
 
@@ -95,16 +95,16 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 下例中的令牌由本地环境提供；不要将真实令牌写入文档或日志。
 
 ```sh
-curl "$FULIBU_BASE_URL/api/assets" \
-  -H "Authorization: Bearer $FULIBU_TOKEN"
+curl "$ASSETSTAR_BASE_URL/api/assets" \
+  -H "Authorization: Bearer $ASSETSTAR_TOKEN"
 
-curl -X PATCH "$FULIBU_BASE_URL/api/assets?dryRun=true" \
-  -H "Authorization: Bearer $FULIBU_TOKEN" \
+curl -X PATCH "$ASSETSTAR_BASE_URL/api/assets?dryRun=true" \
+  -H "Authorization: Bearer $ASSETSTAR_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"id":1,"version":3,"note":"长期持有"}'
 
-curl -X PATCH "$FULIBU_BASE_URL/api/assets" \
-  -H "Authorization: Bearer $FULIBU_TOKEN" \
+curl -X PATCH "$ASSETSTAR_BASE_URL/api/assets" \
+  -H "Authorization: Bearer $ASSETSTAR_TOKEN" \
   -H 'Idempotency-Key: edit-asset-20261004-001' \
   -H 'Content-Type: application/json' \
   -d '{"id":1,"version":3,"note":"长期持有"}'

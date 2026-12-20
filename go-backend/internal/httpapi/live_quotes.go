@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // liveQuote 表示行情源本次返回的单价、计价币种和报价日期。

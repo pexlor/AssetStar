@@ -6,7 +6,7 @@ import (
 	"log"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // nextMarketRun 计算上海时区下一次 09:30 或 17:00 刷新时刻。

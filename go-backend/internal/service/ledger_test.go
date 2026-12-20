@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"fulibu-go/internal/database"
+	"assetstar-go/internal/database"
 )
 
 // TestRatesCachedSinceRequiresCompleteRecentCache 验证汇率缓存必须币种齐全且每条缓存都足够新。

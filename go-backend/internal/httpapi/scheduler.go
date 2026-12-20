@@ -8,7 +8,7 @@ import (
 	"log"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // StartDailyJobs starts the application's in-process daily jobs.  It is safe

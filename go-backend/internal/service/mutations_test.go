@@ -9,7 +9,7 @@ import (
 	"errors"
 	"testing"
 
-	"fulibu-go/internal/database"
+	"assetstar-go/internal/database"
 )
 
 // TestMutationReplayRollbackAndPreview 验证幂等重放不重复执行，预览和执行失败均回滚数据库变更。

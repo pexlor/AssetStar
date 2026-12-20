@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 var marketIntervals = []int{365, 1095, 1825, 3650}

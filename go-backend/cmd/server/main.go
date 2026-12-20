@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"fulibu-go/internal/database"
-	"fulibu-go/internal/httpapi"
+	"assetstar-go/internal/database"
+	"assetstar-go/internal/httpapi"
 )
 
 // main 启动应用并加载运行所需的配置。
@@ -49,7 +49,7 @@ func main() {
 	}
 	api := httpapi.New(db)
 	handler := serveApp(api, os.Getenv("STATIC_DIR"))
-	log.Printf("Fulibu listening on :%s", port)
+	log.Printf("Assetstar listening on :%s", port)
 	httpapi.StartDailyJobs(ctx, db)
 	server := &http.Server{Addr: ":" + port, Handler: handler}
 	go /* 收到退出信号后，在十秒超时内优雅关闭 HTTP 服务。 */ func() {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 var forecastSlots = make(chan struct{}, 2)

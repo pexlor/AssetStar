@@ -5,14 +5,14 @@ WORKDIR /src
 COPY go-backend/go.mod go-backend/go.sum* ./
 RUN go mod download
 COPY go-backend/ .
-RUN CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o /fulibu ./cmd/server
-RUN CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o /fulibu-backup-status ./cmd/backup-status
+RUN CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o /assetstar ./cmd/server
+RUN CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o /assetstar-backup-status ./cmd/backup-status
 
 FROM debian:bookworm-slim
-RUN useradd --system --uid 10001 fulibu && mkdir -p /data && chown fulibu:fulibu /data
-COPY --from=build /fulibu /usr/local/bin/fulibu
-COPY --from=build /fulibu-backup-status /usr/local/bin/fulibu-backup-status
-USER fulibu
+RUN useradd --system --uid 10001 assetstar && mkdir -p /data && chown assetstar:assetstar /data
+COPY --from=build /assetstar /usr/local/bin/assetstar
+COPY --from=build /assetstar-backup-status /usr/local/bin/assetstar-backup-status
+USER assetstar
 ENV DATA_DIR=/data PORT=8080
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/fulibu"]
+ENTRYPOINT ["/usr/local/bin/assetstar"]

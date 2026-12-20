@@ -5,7 +5,7 @@ package httpapi
 import (
 	"encoding/json"
 	"fmt"
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 	"io"
 	"math"
 	"net/http"

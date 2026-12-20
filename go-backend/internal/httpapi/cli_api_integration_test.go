@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"fulibu-go/internal/database"
+	"assetstar-go/internal/database"
 )
 
 // TestCLIAPIHTTPWorkflow 验证真实 HTTP 环境中的令牌认证、资产业务、幂等写入与组合查询流程。

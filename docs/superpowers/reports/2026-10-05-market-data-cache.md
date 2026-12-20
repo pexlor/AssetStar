@@ -22,9 +22,9 @@
 
 ## 服务器验收
 
-服务：`http://192.168.2.1:3000`，最终发布目录 `/opt/fulibu/releases/market-data-cache-final-20261005`，进程保持原有 nobody:fulibu 身份。
+服务：`http://192.168.2.1:3000`，最终发布目录 `/opt/assetstar/releases/market-data-cache-final-20261005`，进程保持原有 nobody:assetstar 身份。
 
-切换前停止服务并保存数据库备份 `/opt/fulibu/backups/before-market-cache-final-20261005`，原版本和第一次迁移前的一致性备份均保留。
+切换前停止服务并保存数据库备份 `/opt/assetstar/backups/before-market-cache-final-20261005`，原版本和第一次迁移前的一致性备份均保留。
 
 - 健康检查通过，10 个证券共 19,402 条日行情，四档年化共 40 个当前结果，24 个个人日快照。
 - 南方 202308 缓存 3,700 日，021000 缓存 616 日，016452 缓存 906 日；另两只天弘基金分别缓存 1,269、1,243 日。

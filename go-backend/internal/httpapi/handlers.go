@@ -10,10 +10,10 @@ import (
 	"io"
 	"net/http"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
-const sessionName = "fulibu_session"
+const sessionName = "assetstar_session"
 
 // app 持有 HTTP 应用的数据库、账本服务和可注入的行情查询函数。
 type app struct {

@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // salaryCalendarResponse 在薪资月历之外补充金额单位标记。

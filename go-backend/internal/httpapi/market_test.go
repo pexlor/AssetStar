@@ -3,7 +3,7 @@
 package httpapi
 
 import (
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 	"net/http"
 	"testing"
 )

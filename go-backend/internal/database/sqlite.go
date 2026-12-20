@@ -17,7 +17,7 @@ func Open(dataDir string) (*sql.DB, error) {
 	if err := os.MkdirAll(dataDir, 0750); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite3", filepath.Join(dataDir, "fulibu.db")+"?_foreign_keys=on&_busy_timeout=5000")
+	db, err := sql.Open("sqlite3", filepath.Join(dataDir, "assetstar.db")+"?_foreign_keys=on&_busy_timeout=5000")
 	if err != nil {
 		return nil, err
 	}

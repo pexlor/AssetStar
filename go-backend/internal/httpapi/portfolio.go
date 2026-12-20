@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // portfolioSummary 校验登录态和请求方法，返回当前用户的投资组合汇总。

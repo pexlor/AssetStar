@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"strings"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // mutationInput validates a single object, rejecting explicit nulls rather

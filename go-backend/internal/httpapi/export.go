@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 const maxExportBytes = 64 << 20

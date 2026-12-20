@@ -5,11 +5,11 @@
 ## 发布与回滚
 
 - 当前版本：`20261007-093234-6773833`。
-- 当前入口及运行进程实际程序：`/opt/fulibu/releases/20261007-093234-6773833/bin/fulibu`。
+- 当前入口及运行进程实际程序：`/opt/assetstar/releases/20261007-093234-6773833/bin/assetstar`。
 - 发布包SHA256：`75606ec3ef4a64b5e7a5ac991ec5e0f1ec521d12e4e544198cbbd3caa206f94b`。
 - 程序SHA256：`c3d1331387caa9f7035dc484bdc375a49ec486045a6e71d1d70ac391b52c0343`。
-- 上一个版本：`/opt/fulibu/releases/20261006-091904-6df2bea`。
-- 停服并确认进程退出后备份：`/opt/fulibu/backups/20261007-093234-6773833/data`。源数据目录与备份内所有普通文件（含存在的WAL/SHM）SHA256清单一致。
+- 上一个版本：`/opt/assetstar/releases/20261006-091904-6df2bea`。
+- 停服并确认进程退出后备份：`/opt/assetstar/backups/20261007-093234-6773833/data`。源数据目录与备份内所有普通文件（含存在的WAL/SHM）SHA256清单一致。
 - 前一版本路径保存在备份目录的`previous-release.txt`，旧发布目录和备份保留。
 
 通过项目`deploy/openwrt.Dockerfile`构建ARM64静态CGO SQLite程序及前端，先完整上传再校验解包和切换。停止服务后才复制数据。没有修改资产、收入、目标记录或替换数据库。

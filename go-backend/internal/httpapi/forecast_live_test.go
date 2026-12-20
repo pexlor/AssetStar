@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // TestForecastPublicBenchmarkLive 对公开沪深300ETF缓存执行真实1/3/5年回测，常规测试不访问外网。
 func TestForecastPublicBenchmarkLive(t *testing.T) {
-	if os.Getenv("FULIBU_FORECAST_LIVE") != "1" {
+	if os.Getenv("ASSETSTAR_FORECAST_LIVE") != "1" {
 		t.Skip("需显式启用公开行情验证")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -41,7 +41,7 @@ func TestForecastPublicBenchmarkLive(t *testing.T) {
 		reports = append(reports, report)
 	}
 	raw, _ := json.MarshalIndent(reports, "", "  ")
-	if path := os.Getenv("FULIBU_FORECAST_REPORT"); path != "" {
+	if path := os.Getenv("ASSETSTAR_FORECAST_REPORT"); path != "" {
 		if err = os.WriteFile(path, raw, 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +51,7 @@ func TestForecastPublicBenchmarkLive(t *testing.T) {
 
 // TestForecastHKBenchmarkLive 验证公开港股基准能够补齐本币复权历史，避免含分红元数据的腾讯记录导致不可用。
 func TestForecastHKBenchmarkLive(t *testing.T) {
-	if os.Getenv("FULIBU_FORECAST_LIVE") != "1" {
+	if os.Getenv("ASSETSTAR_FORECAST_LIVE") != "1" {
 		t.Skip("需显式启用公开行情验证")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

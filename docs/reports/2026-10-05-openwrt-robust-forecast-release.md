@@ -6,9 +6,9 @@
 - 发布包 SHA256：`194a922957743ad06ac5503c6e6c1a2a9fd80bf367ce87de49bc9153d493f047`。
 - 服务程序 SHA256：`ec55e55b5daeed9c543256c1f4765609e07dbe4c0740b6e208e7bebb24806970`。
 - 完整上传后核验压缩包和程序校验值，停服确认退出后复制数据目录；数据库及存在的 WAL/SHM 逐文件校验一致。
-- 数据备份：`/opt/fulibu/backups/20261005-194424-1819215/data`。
-- 当前版本：`/opt/fulibu/releases/20261005-194424-1819215`。
-- 前一版本：`/opt/fulibu/releases/20261005-160041-84d364e`，同时保存于备份目录 `previous-release.txt`。
+- 数据备份：`/opt/assetstar/backups/20261005-194424-1819215/data`。
+- 当前版本：`/opt/assetstar/releases/20261005-194424-1819215`。
+- 前一版本：`/opt/assetstar/releases/20261005-160041-84d364e`，同时保存于备份目录 `previous-release.txt`。
 - 原有数据目录、init 配置、环境变量、开机自启均保留；实际进程 UID65534、GID1001。
 
 ## 验收

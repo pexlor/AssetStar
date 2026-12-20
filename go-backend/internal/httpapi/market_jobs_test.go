@@ -3,7 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 	"testing"
 	"time"
 )

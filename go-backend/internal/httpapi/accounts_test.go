@@ -3,7 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
-	"fulibu-go/internal/database"
+	"assetstar-go/internal/database"
 	"reflect"
 	"strings"
 	"testing"

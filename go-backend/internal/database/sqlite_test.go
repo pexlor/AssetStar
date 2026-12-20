@@ -11,7 +11,7 @@ import (
 // TestOpenRejectsOlderSchemaWithoutAddingColumns 验证旧表结构被拒绝，且初始化过程不会自动为旧表增加字段。
 func TestOpenRejectsOlderSchemaWithoutAddingColumns(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "fulibu.db")
+	path := filepath.Join(dir, "assetstar.db")
 	db, err := sql.Open("sqlite3", path)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func TestOpenRejectsOlderSchemaWithoutAddingColumns(t *testing.T) {
 // TestRejectedSchemaDoesNotCreateTables 验证拒绝旧表结构时不会创建额外的业务表。
 func TestRejectedSchemaDoesNotCreateTables(t *testing.T) {
 	dir := t.TempDir()
-	db, err := sql.Open("sqlite3", filepath.Join(dir, "fulibu.db"))
+	db, err := sql.Open("sqlite3", filepath.Join(dir, "assetstar.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestRejectedSchemaDoesNotCreateTables(t *testing.T) {
 	if err == nil {
 		t.Fatal("old schema accepted")
 	}
-	db, err = sql.Open("sqlite3", filepath.Join(dir, "fulibu.db"))
+	db, err = sql.Open("sqlite3", filepath.Join(dir, "assetstar.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

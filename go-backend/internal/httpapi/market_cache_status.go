@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // Cache status is scoped to the caller's holdings; job records contain no

@@ -10,7 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"fulibu-go/internal/database"
+	"assetstar-go/internal/database"
 )
 
 // apiFixture 创建临时数据库、测试用户和 HTTP 处理器，返回登录会话 Cookie。

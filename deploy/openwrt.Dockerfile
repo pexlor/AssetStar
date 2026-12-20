@@ -4,8 +4,8 @@ WORKDIR /src
 COPY go-backend/go.mod go-backend/go.sum ./
 RUN go mod download
 COPY go-backend/ ./
-RUN CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -tags netgo,osusergo,sqlite_omit_load_extension -trimpath -ldflags="-s -w -linkmode external -extldflags '-static'" -o /out/fulibu ./cmd/server
-RUN CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -tags netgo,osusergo,sqlite_omit_load_extension -trimpath -ldflags="-s -w -linkmode external -extldflags '-static'" -o /out/fulibu-backup-status ./cmd/backup-status
+RUN CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -tags netgo,osusergo,sqlite_omit_load_extension -trimpath -ldflags="-s -w -linkmode external -extldflags '-static'" -o /out/assetstar ./cmd/server
+RUN CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -tags netgo,osusergo,sqlite_omit_load_extension -trimpath -ldflags="-s -w -linkmode external -extldflags '-static'" -o /out/assetstar-backup-status ./cmd/backup-status
 FROM node:22-bookworm-slim AS frontend
 WORKDIR /app
 COPY frontend/package.json ./

@@ -61,5 +61,5 @@
 **Files:** deployment artifacts and execution ledger.
 - [x] Run Go tests/race checks, frontend tests/build, diff checks and fresh whole-change review.
 - [x] Build static ARM64 backend and frontend using existing deployment Dockerfile.
-- [x] Back up stopped SQLite service, stage new release, atomically activate and restart as nobody:fulibu.
+- [x] Back up stopped SQLite service, stage new release, atomically activate and restart as nobody:assetstar.
 - [x] Verify health, authenticated cache counts/dates, repeated local reads, scheduler state, unchanged holdings and page behavior. Record material source limitations.

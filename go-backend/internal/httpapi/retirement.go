@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // retirementResponse 在当前事务中重新计算退休计划，并返回变更前后数据和预览标记。

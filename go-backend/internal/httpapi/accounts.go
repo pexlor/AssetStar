@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"fulibu-go/internal/service"
+	"assetstar-go/internal/service"
 )
 
 // accountRead 在同一账本事务读取本人账户、变更记录或分账户日汇总。

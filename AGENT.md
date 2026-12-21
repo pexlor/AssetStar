@@ -21,7 +21,7 @@
 
 从 2026-12-11 起，生产服务运行在 `192.168.31.116` 的 Orange Pi（Ubuntu 22.04 / `aarch64`）。Go 原生进程同时提供静态页面和 API，监听 `3000`。局域网入口为 `https://www.pexlor.com/assetstar/`，同一 Nginx 容器在 `/guitar/` 提供电吉他练习站。
 
-> 2026-12-20 仓库已由 `fulibu` 全量重命名为 `assetstar`，但生产机尚未迁移（迁移需在局域网内执行）。迁移完成前，实际运行的服务、目录、数据库与 Nginx 路径仍为 `fulibu.service`、`/opt/fulibu`、`fulibu.db` 和 `/fulibu/`，操作生产机时以实际状态为准。迁移时需停服并备份，重命名服务单元、目录、SQLite 文件（含 WAL / SHM 与锁文件）、运行组及 Nginx 路径，并部署新的 `assetstar` 二进制。
+> 2026-12-22（北京时间）已完成生产迁移，版本为 `20261222-10c8979`。原入口 `/fulibu/` 通过 308 跳转至 `/assetstar/`。旧备份内部仍使用原始文件名。恢复时须先停服并备份当前数据，核对并转换数据库、WAL、SHM 和锁文件名称，避免覆盖迁移后记录。
 
 | 项目 | 当前配置 |
 |---|---|
@@ -30,7 +30,8 @@
 | 版本入口 | `/opt/assetstar/current` |
 | SQLite | `/opt/assetstar/data/assetstar.db`，包含可能存在的 WAL / SHM 文件 |
 | 历史备份 | `/opt/assetstar/backups/` |
-| 迁移备份 | `/opt/assetstar-migration-20261211-182338/`，包括停服快照 `data.tar.gz` 和发布及历史备份归档 `site.tar.gz` |
+| 更名备份 | `/opt/assetstar-migration-20261222-10c8979/`，含停服快照 `data.tar.gz`、校验文件 `data.sha256`、旧服务单元和 Nginx 配置 |
+| 换机备份 | `/opt/fulibu-migration-20261211-182338/`，包括停服快照 `data.tar.gz` 和发布及历史备份归档 `site.tar.gz` |
 
 服务通过 `DATA_DIR=/opt/assetstar/data`、`STATIC_DIR=/opt/assetstar/current/static`、`PORT=3000`、`SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt` 和 `TZ=Asia/Shanghai` 配置。SQLite 为主库，当前未启用 MySQL 备份。
 

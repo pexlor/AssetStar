@@ -1,0 +1,14 @@
+AGENT.md
+  h_98f6acd36e7809 24,33-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f70a7d641ffd928fe5d7d31c52c73d847365b651",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

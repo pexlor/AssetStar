@@ -1,0 +1,28 @@
+frontend/src/FXChart.tsx
+  h_98f6acd36e7809 1-232
+frontend/src/MarketCenter.tsx
+  h_98f6acd36e7809 10-12,228-231,234,242-246
+frontend/src/fx-chart.css
+  h_98f6acd36e7809 1-75
+frontend/src/fx-series.ts
+  h_98f6acd36e7809 1-16
+frontend/tests/fx-series.test.mjs
+  h_98f6acd36e7809 1-16
+go-backend/internal/httpapi/handlers.go
+  h_98f6acd36e7809 74
+go-backend/internal/httpapi/market_cache_status.go
+  h_98f6acd36e7809 143-202
+go-backend/internal/httpapi/market_center_test.go
+  h_98f6acd36e7809 77-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "83b8b3fe6a87c7a4ba03846ae85b22a7e87b3c2e",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

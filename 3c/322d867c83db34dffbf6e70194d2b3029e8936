@@ -1,0 +1,40 @@
+go-backend/cmd/backfill-bars/main.go
+  h_98f6acd36e7809 1-37
+go-backend/docs/daily-bars.md
+  h_98f6acd36e7809 1-17
+go-backend/internal/database/market_cache.go
+  h_98f6acd36e7809 3-25
+go-backend/internal/database/sqlite.go
+  h_98f6acd36e7809 58-61
+go-backend/internal/httpapi/daily_bar.go
+  h_98f6acd36e7809 1-25
+go-backend/internal/httpapi/export.go
+  h_98f6acd36e7809 204,222
+go-backend/internal/httpapi/export_test.go
+  h_98f6acd36e7809 179
+go-backend/internal/httpapi/market.go
+  h_98f6acd36e7809 6,56,316-328
+go-backend/internal/httpapi/market_backfill.go
+  h_98f6acd36e7809 1-120
+go-backend/internal/httpapi/market_backfill_test.go
+  h_98f6acd36e7809 1-41
+go-backend/internal/httpapi/market_cache.go
+  h_98f6acd36e7809 318
+go-backend/internal/httpapi/market_recent.go
+  h_98f6acd36e7809 67
+go-backend/internal/httpapi/market_sources.go
+  h_98f6acd36e7809 19,198-199,223,225-232,234,317,319,323,327
+go-backend/internal/httpapi/market_sources_test.go
+  h_98f6acd36e7809 71,79-83,112,121-125,166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3c322d867c83db34dffbf6e70194d2b3029e8936",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

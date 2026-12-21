@@ -64,8 +64,7 @@ func (c *marketCache) syncRecent(ctx context.Context, cat, code string) error {
 		if _, err = time.Parse(time.DateOnly, row.Date); err != nil || !finitePositive(row.Price) || !finitePositive(row.ReturnPrice) || math.IsNaN(row.Income) || math.IsInf(row.Income, 0) {
 			return fmt.Errorf("每日行情无效")
 		}
-		result, err := tx.ExecContext(ctx, `INSERT INTO market_daily_prices(category,code,price_date,price,return_price,income,annual_rate,currency,source,fetched_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(category,code,price_date) DO NOTHING`, cat, code, row.Date, row.Price, row.ReturnPrice, row.Income, row.AnnualRate, series.Currency, series.Source, now)
+		result, err := tx.ExecContext(ctx, insertDailyPrice, cat, code, row.Date, row.Price, row.ReturnPrice, row.Income, row.AnnualRate, series.Currency, series.Source, now, row.Open, row.High, row.Low, row.Volume)
 		if err != nil {
 			return err
 		}

@@ -176,7 +176,7 @@ func TestExportOwnedSubsetAndEmptyHistory(t *testing.T) {
 	}
 	w := exportRequest(h, c, "", "GET", "/api/export?datasets=prices&from=2025-01-01&to=2025-01-02")
 	rows, e := csv.NewReader(strings.NewReader(strings.TrimPrefix(w.Body.String(), "\ufeff"))).ReadAll()
-	if w.Code != 200 || e != nil || len(rows) != 1 || len(rows[0]) != 10 {
+	if w.Code != 200 || e != nil || len(rows) != 1 || len(rows[0]) != 14 || rows[0][10] != "开盘价" {
 		t.Fatal(w.Code, rows, e)
 	}
 }

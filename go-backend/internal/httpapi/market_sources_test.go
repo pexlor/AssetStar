@@ -68,7 +68,7 @@ func TestYahooSeriesRetainsRawAndAdjustedPrices(t *testing.T) {
 			w.WriteHeader(502)
 			return
 		}
-		fmt.Fprint(w, `{"chart":{"result":[{"meta":{"firstTradeDate":1704067200},"timestamp":[1704067200,1704153600],"indicators":{"adjclose":[{"adjclose":[9,10]}],"quote":[{"close":[19,20]}]}}]}}`)
+		fmt.Fprint(w, `{"chart":{"result":[{"meta":{"firstTradeDate":1704067200},"timestamp":[1704067200,1704153600],"indicators":{"adjclose":[{"adjclose":[9,10]}],"quote":[{"close":[19,20],"open":[18,null],"high":[21,21],"low":[17,18],"volume":[0]}]}}]}}`)
 	}))
 	defer server.Close()
 	from, _ := time.Parse("2006-01-02", "2020-01-01")
@@ -76,6 +76,11 @@ func TestYahooSeriesRetainsRawAndAdjustedPrices(t *testing.T) {
 	if err != nil || len(series.Rows) != 2 || series.Rows[0].Price != 19 || series.Rows[0].ReturnPrice != 9 || !series.InceptionKnown {
 		t.Fatalf("%+v %v", series, err)
 	}
+	b := series.Rows[0]
+	if b.Open == nil || *b.Open != 18 || *b.High != 21 || *b.Low != 17 || b.Volume == nil || *b.Volume != 0 || series.Rows[1].Open != nil || series.Rows[1].Volume != nil {
+		t.Fatal(series.Rows)
+	}
+
 }
 
 // TestMoneySeriesStoresPublishedSevenDayAnnualRate 验证货币基金保留公布七日年化及每日收益，不把收益当成单位净值。
@@ -104,7 +109,7 @@ func TestTencentSeriesSeparatesRawAndAdjustedPrices(t *testing.T) {
 		if strings.HasSuffix(r.URL.Query().Get("param"), ",qfq") {
 			fmt.Fprint(w, `{"code":0,"data":{"sh600519":{"qfqday":[["2026-01-02","8","9"],["2026-01-05","9","10"]]}}}`)
 		} else {
-			fmt.Fprint(w, `{"code":0,"data":{"sh600519":{"day":[["2026-01-02","18","19"],["2026-01-05","19","20"]]}}}`)
+			fmt.Fprint(w, `{"code":0,"data":{"sh600519":{"day":[["2026-01-02","18","19","21","17","123"],["2026-01-05","19","20","18","17","-1"]]}}}`)
 		}
 	}))
 	defer server.Close()
@@ -113,6 +118,11 @@ func TestTencentSeriesSeparatesRawAndAdjustedPrices(t *testing.T) {
 	if err != nil || series.Rows[0].Price != 19 || series.Rows[0].ReturnPrice != 9 {
 		t.Fatalf("%+v %v", series, err)
 	}
+	b := series.Rows[0]
+	if b.Open == nil || *b.Open != 18 || *b.High != 21 || *b.Low != 17 || b.Volume == nil || *b.Volume != 123 || series.Rows[1].Open != nil || series.Rows[1].Volume != nil {
+		t.Fatal(series.Rows)
+	}
+
 }
 
 // TestTencentYoungSecurityConfirmsAvailableHistoryStart 验证较新证券用交易起点信息确认历史不足，而不是误判来源截断。
@@ -153,7 +163,7 @@ func TestHKSeriesUsesAdjustedNativePrices(t *testing.T) {
 			w.WriteHeader(502)
 			return
 		}
-		fmt.Fprint(w, `{"chart":{"result":[{"meta":{"firstTradeDate":1704067200},"timestamp":[1704067200,1704153600],"indicators":{"adjclose":[{"adjclose":[9,10]}],"quote":[{"close":[19,20]}]}}]}}`)
+		fmt.Fprint(w, `{"chart":{"result":[{"meta":{"firstTradeDate":1704067200},"timestamp":[1704067200,1704153600],"indicators":{"adjclose":[{"adjclose":[9,10]}],"quote":[{"close":[19,20],"open":[18,null],"high":[21,21],"low":[17,18],"volume":[0]}]}}]}}`)
 	}))
 	defer server.Close()
 	from, _ := time.Parse("2006-01-02", "2020-01-01")

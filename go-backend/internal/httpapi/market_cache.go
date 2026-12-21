@@ -315,7 +315,7 @@ func (c *marketCache) sync(ctx context.Context, cat, code string, force bool) er
 		return err
 	}
 	for _, row := range series.Rows {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO market_daily_prices(category,code,price_date,price,return_price,income,annual_rate,currency,source,fetched_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(category,code,price_date) DO UPDATE SET price=excluded.price,return_price=excluded.return_price,income=excluded.income,annual_rate=excluded.annual_rate,currency=excluded.currency,source=excluded.source,fetched_at=excluded.fetched_at`, cat, code, row.Date, row.Price, row.ReturnPrice, row.Income, row.AnnualRate, series.Currency, series.Source, now); err != nil {
+		if _, err = tx.ExecContext(ctx, insertDailyPrice, cat, code, row.Date, row.Price, row.ReturnPrice, row.Income, row.AnnualRate, series.Currency, series.Source, now, row.Open, row.High, row.Low, row.Volume); err != nil {
 			return err
 		}
 	}

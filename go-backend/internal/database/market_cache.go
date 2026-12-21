@@ -1,5 +1,28 @@
 package database
 
+import "database/sql"
+
+// migrateDailyBars 为新旧库增补可空行情列，保留缺失值与零成交量的区别。
+func migrateDailyBars(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, col := range []string{"open_price", "high_price", "low_price", "volume"} {
+		var exists bool
+		if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('market_daily_prices') WHERE name=?)`, col).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			if _, err = tx.Exec("ALTER TABLE market_daily_prices ADD COLUMN " + col + " REAL"); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
+}
+
 // Each observation retains the provider's date; fetch time never masquerades
 // as a trading date. Cache metadata extends the legacy returns contract.
 const marketCacheSchema = `

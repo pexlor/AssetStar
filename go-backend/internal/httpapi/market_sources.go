@@ -16,6 +16,7 @@ import (
 
 // dailyObservation 保存实际交易日的原始价格、收益价格和货币基金收益指标。
 type dailyObservation struct {
+	dailyBar
 	Date        string
 	Price       float64 // 原始收盘价或单位净值。
 	ReturnPrice float64 // 复权价或累计净值，用于收益计算。
@@ -194,7 +195,8 @@ func fetchUSSeries(ctx context.Context, client *http.Client, code string, from t
 						Values []*float64 `json:"adjclose"`
 					} `json:"adjclose"`
 					Quote []struct {
-						Close []*float64 `json:"close"`
+						Close                   []*float64 `json:"close"`
+						Open, High, Low, Volume []*float64
 					} `json:"quote"`
 				}
 			} `json:"result"`
@@ -218,10 +220,18 @@ func fetchUSSeries(ctx context.Context, client *http.Client, code string, from t
 			continue
 		}
 		price := *adj[i]
+		var bar dailyBar
 		if len(r.Indicators.Quote) > 0 && i < len(r.Indicators.Quote[0].Close) && r.Indicators.Quote[0].Close[i] != nil && finitePositive(*r.Indicators.Quote[0].Close[i]) {
-			price = *r.Indicators.Quote[0].Close[i]
+			q := r.Indicators.Quote[0]
+			price = *q.Close[i]
+			if i < len(q.Open) && i < len(q.High) && i < len(q.Low) && q.Open[i] != nil && q.High[i] != nil && q.Low[i] != nil {
+				bar.setPrices(*q.Open[i], *q.High[i], *q.Low[i], price)
+			}
+			if i < len(q.Volume) && q.Volume[i] != nil {
+				bar.setVolume(*q.Volume[i])
+			}
 		}
-		series.Rows = append(series.Rows, dailyObservation{Date: time.Unix(stamp, 0).UTC().Format("2006-01-02"), Price: price, ReturnPrice: *adj[i]})
+		series.Rows = append(series.Rows, dailyObservation{dailyBar: bar, Date: time.Unix(stamp, 0).UTC().Format("2006-01-02"), Price: price, ReturnPrice: *adj[i]})
 	}
 	series.Rows = sortObservations(series.Rows)
 	if len(series.Rows) < 2 {
@@ -304,17 +314,17 @@ func fetchTencentSeries(ctx context.Context, client *http.Client, category, code
 		if err != nil {
 			return series, err
 		}
-		prices := map[string]float64{}
+		prices := map[string]marketPoint{}
 		for _, p := range raw {
-			prices[p.at.Format("2006-01-02")] = p.price
+			prices[p.at.Format("2006-01-02")] = p
 		}
 		for _, p := range adjusted {
 			date := p.at.Format("2006-01-02")
-			price, ok := prices[date]
+			rawPoint, ok := prices[date]
 			if !ok {
 				return series, fmt.Errorf("腾讯原始日线和复权日线不一致")
 			}
-			series.Rows = append(series.Rows, dailyObservation{Date: date, Price: price, ReturnPrice: p.price})
+			series.Rows = append(series.Rows, dailyObservation{Date: date, Price: rawPoint.price, dailyBar: rawPoint.dailyBar, ReturnPrice: p.price})
 		}
 		start = stop.AddDate(0, 0, 1)
 	}

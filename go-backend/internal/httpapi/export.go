@@ -201,7 +201,7 @@ func exportCSV(ctx context.Context, tx *sql.Tx, userID int64, assets []service.A
 		queries = append(queries, exportQuery{`SELECT s.asset_id,a.name,s.snapshot_date,s.amount,s.quantity,s.currency,s.annual_rate,s.price_date,s.source,s.fetched_at FROM asset_daily_snapshots s JOIN assets a ON a.id=s.asset_id AND a.user_id=s.user_id WHERE s.user_id=? AND a.id IN (SELECT id FROM assets WHERE ` + filter + `)`, append([]any{userID}, args...)})
 	case "prices", "returns":
 		if name == "prices" {
-			headers = []string{"类别", "证券代码", "行情日期", "原始价格", "收益计算价格(复权或累计净值)", "万份收益", "七日年化(%)", "币种", "来源", "获取时间"}
+			headers = []string{"类别", "证券代码", "行情日期", "原始价格", "收益计算价格(复权或累计净值)", "万份收益", "七日年化(%)", "币种", "来源", "获取时间", "开盘价", "最高价", "最低价", "成交量(腾讯手/Yahoo股)"}
 		} else {
 			headers = []string{"类别", "证券代码", "测试区间(天)", "计算日期", "年化(%)", "区间收益(%)", "请求天数", "实际天数", "历史不足", "起始日期", "结束日期", "来源", "计算时间"}
 		}
@@ -219,7 +219,7 @@ func exportCSV(ctx context.Context, tx *sql.Tx, userID int64, assets []service.A
 				continue
 			}
 			seen[key] = true
-			query := `SELECT category,code,price_date,price,return_price,income,annual_rate,currency,source,fetched_at FROM market_daily_prices WHERE category=? AND code=?`
+			query := `SELECT category,code,price_date,price,return_price,income,annual_rate,currency,source,fetched_at,open_price,high_price,low_price,volume FROM market_daily_prices WHERE category=? AND code=?`
 			if name == "returns" {
 				query = `SELECT category,code,lookback_days,calculation_date,annual_rate,period_return,requested_days,actual_days,history_limited,start_date,end_date,source,calculated_at FROM market_returns WHERE category=? AND code=?`
 			}

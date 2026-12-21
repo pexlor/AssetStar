@@ -3,9 +3,9 @@
 package httpapi
 
 import (
+	"assetstar-go/internal/service"
 	"encoding/json"
 	"fmt"
-	"assetstar-go/internal/service"
 	"io"
 	"math"
 	"net/http"
@@ -53,6 +53,7 @@ type tencentKlineData struct {
 
 // marketPoint 表示某个日期的有效价格，作为年化收益计算的端点。
 type marketPoint struct {
+	dailyBar
 	price float64
 	at    time.Time
 }
@@ -312,7 +313,19 @@ func tencentHistoryPoints(rows []json.RawMessage, cutoff time.Time) []marketPoin
 		at, dateErr := time.Parse("2006-01-02", row[0])
 		price, priceErr := strconv.ParseFloat(row[2], 64)
 		if dateErr == nil && priceErr == nil && price > 0 && !at.Before(cutoff) {
-			points = append(points, marketPoint{price: price, at: at})
+			point := marketPoint{price: price, at: at}
+			if len(row) >= 5 {
+				o, _ := strconv.ParseFloat(row[1], 64)
+				h, _ := strconv.ParseFloat(row[3], 64)
+				l, _ := strconv.ParseFloat(row[4], 64)
+				point.setPrices(o, h, l, price)
+			}
+			if len(row) >= 6 {
+				if v, e := strconv.ParseFloat(row[5], 64); e == nil {
+					point.setVolume(v)
+				}
+			}
+			points = append(points, point)
 		}
 	}
 	return points

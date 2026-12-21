@@ -65,7 +65,7 @@ func (a *app) marketCacheStatus(w http.ResponseWriter, r *http.Request) {
 		securities = append(securities, map[string]any{
 			"name": asset.Name, "category": asset.Category, "code": strings.ToUpper(*asset.Code),
 			"quote": price, "currency": currency, "quoteDate": quoteDate, "quoteSource": quoteSource,
-			"historySource": historySource, "dailyRows": count, "firstDate": first, "lastDate": last,
+			"historySource": historySource, "chartable": cat == "stock", "dailyRows": count, "firstDate": first, "lastDate": last,
 			"checkedAt": checked, "fetchedAt": fetchedAt, "error": failure, "retryAfter": retry,
 			"returnIntervals": returns, "pending": marketCacheFor(a.db).busy(cat, code),
 		})

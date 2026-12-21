@@ -6,6 +6,7 @@ RUN go mod download
 COPY go-backend/ ./
 RUN CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -tags netgo,osusergo,sqlite_omit_load_extension -trimpath -ldflags="-s -w -linkmode external -extldflags '-static'" -o /out/assetstar ./cmd/server
 RUN CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -tags netgo,osusergo,sqlite_omit_load_extension -trimpath -ldflags="-s -w -linkmode external -extldflags '-static'" -o /out/assetstar-backup-status ./cmd/backup-status
+RUN CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -tags netgo,osusergo,sqlite_omit_load_extension -trimpath -ldflags="-s -w -linkmode external -extldflags '-static'" -o /out/assetstar-backfill-bars ./cmd/backfill-bars
 FROM node:22-bookworm-slim AS frontend
 WORKDIR /app
 COPY frontend/package.json ./

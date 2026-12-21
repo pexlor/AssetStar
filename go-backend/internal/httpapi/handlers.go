@@ -70,6 +70,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("/api/market", a.market)
 	mux.HandleFunc("/api/market/quotes", a.liveQuotes)
 	mux.HandleFunc("/api/market/cache-status", a.marketCacheStatus)
+	mux.HandleFunc("/api/market/bars", a.marketBars)
 	mux.HandleFunc("/api/portfolio/summary", a.portfolioSummary)
 	mux.HandleFunc("/api/forecast", a.forecast)
 	mux.HandleFunc("/api/valuations/refresh", a.refreshValuations)

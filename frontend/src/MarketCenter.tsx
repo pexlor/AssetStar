@@ -1,8 +1,11 @@
 import { pollQuotes, type LiveQuote } from "./live-quotes";
 import { MarketError } from "./MarketError";
 import { marketErrorText } from "./market-cache";
-import { useEffect, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useState } from "react";
 import "./market-center.css";
+
+// 仅在首次展开证券时下载图表模块。
+const StockChart = memo(lazy(() => import("./StockChart")));
 
 // SecurityStatus 展示单个证券独立的报价日期和历史日线覆盖。
 type SecurityStatus = {
@@ -14,6 +17,7 @@ type SecurityStatus = {
   quoteDate: string;
   quoteSource: string;
   historySource: string;
+  chartable: boolean;
   dailyRows: number;
   firstDate: string;
   lastDate: string;
@@ -66,6 +70,7 @@ async function readStatus(signal: AbortSignal): Promise<Status> {
 
 // MarketCenter 定时读取报价与同步状态，分项错误通过对应行的感叹号查看。
 export function MarketCenter() {
+  const [opened,setOpened]=useState<Record<string,boolean>>({});
   const [data, setData] = useState<Status>();
   const [seconds,setSeconds] = useState(Number(localStorage.getItem("quoteSeconds")) || 1);
   const [quotes,setQuotes] = useState<Record<string,LiveQuote>>({});
@@ -169,14 +174,17 @@ export function MarketCenter() {
           }).map(
             /* 日线与报价日期不一致时，在列表中直接提示。 */ (s) => (
               <article className="mc-item" key={s.category + ":" + s.code}>
-                <details>
+                <details onToggle={/* 收起时释放图表和行情请求。 */ event=>{
+                    const open=event.currentTarget.open;
+                    setOpened(old=>({...old,[s.category+":"+s.code]:open}));
+                  }}>
                   <summary className="mc-columns">
                     <span className="mc-name">
                       <span className="mc-title">
                         <strong>{s.name.split(/[｜|]/).pop()?.trim() || s.code}</strong>
                         {s.error && <MarketError label={`查看 ${s.code} 行情异常`} message={s.error} />}
                       </span>
-                      <small>{s.code}</small>
+                      <small>{s.code}{s.chartable && <span className="mc-k">K线</span>}</small>
                     </span>
                     <strong className="mc-price">
                       {s.quote > 0
@@ -192,6 +200,11 @@ export function MarketCenter() {
                       )}
                     </span>
                   </summary>
+                  {s.chartable && opened[s.category+":"+s.code] && (
+                    <Suspense fallback={<p>正在载入图表…</p>}>
+                      <StockChart category={s.category} code={s.code} lastDate={s.lastDate} count={s.dailyRows} />
+                    </Suspense>
+                  )}
                   <div className="mc-info">
                     <span>报价来源　{s.quoteSource || "未知"}</span>
                     <span>

@@ -1,0 +1,36 @@
+deploy/openwrt.Dockerfile
+  h_98f6acd36e7809 9
+frontend/package.json
+  h_98f6acd36e7809 7
+frontend/src/MarketCenter.tsx
+  h_98f6acd36e7809 4,7-9,20,73,177-180,187,203-207
+frontend/src/StockChart.tsx
+  h_98f6acd36e7809 1-386
+frontend/src/bars.ts
+  h_98f6acd36e7809 1-79
+frontend/src/market-center.css
+  h_98f6acd36e7809 158
+frontend/src/stock-chart.css
+  h_98f6acd36e7809 1-103
+frontend/tests/bars.test.mjs
+  h_98f6acd36e7809 1-34
+go-backend/internal/httpapi/handlers.go
+  h_98f6acd36e7809 73
+go-backend/internal/httpapi/market_bars.go
+  h_98f6acd36e7809 1-79
+go-backend/internal/httpapi/market_cache_status.go
+  h_98f6acd36e7809 68
+go-backend/internal/httpapi/market_center_test.go
+  h_98f6acd36e7809 52-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ca496226c9c3ca168a56c937032b31673b844049",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

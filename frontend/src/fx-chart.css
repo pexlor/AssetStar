@@ -1,0 +1,75 @@
+.mc-fx .mc-k {
+  margin: 1px 0 0 8px;
+  white-space: nowrap;
+}
+.fxc {
+  padding: 10px 10px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.fxc-head,
+.fxc-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.fxc-head {
+  justify-content: space-between;
+}
+.fxc-head b {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.fxc b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.fxc-head div {
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--canvas);
+}
+.fxc button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 7px 13px;
+  border-radius: 6px;
+  font-weight: 550;
+}
+.fxc button:hover {
+  color: var(--green);
+}
+.fxc button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.fxc-stats {
+  margin: 12px 0 4px;
+  font-size: 12px;
+}
+.fxc-plot {
+  height: 285px;
+  width: 100%;
+}
+@media (max-width: 650px) {
+  .fxc {
+    padding-inline: 0;
+  }
+  .fxc-head div {
+    width: 100%;
+  }
+  .fxc button {
+    flex: 1;
+    font-size: 12px;
+    padding: 8px 0;
+  }
+  .fxc-plot {
+    height: 220px;
+  }
+  .fxc-stats {
+    gap: 5px 10px;
+  }
+}

@@ -7,6 +7,9 @@ import "./market-center.css";
 // 仅在首次展开证券时下载图表模块。
 const StockChart = memo(lazy(() => import("./StockChart")));
 
+// 汇率走势图与股票图表共享按需加载的绘图库。
+const FXChart = memo(lazy(() => import("./FXChart")));
+
 // SecurityStatus 展示单个证券独立的报价日期和历史日线覆盖。
 type SecurityStatus = {
   name: string;
@@ -222,10 +225,13 @@ export function MarketCenter() {
           {data.fx.map(
             /* 展开汇率可查看完整区间和已完成的年度片段。 */ (fx) => (
               <div className="mc-item" key={fx.currency}>
-                <details>
+                <details onToggle={/* 仅对展开的币种加载历史。 */ event => {
+                    const open = event.currentTarget.open;
+                    setOpened(old => ({...old, ["fx:" + fx.currency]: open}));
+                  }}>
                   <summary className="mc-columns mc-fx">
                     <span className="mc-title">
-                      <strong>{fx.currency} / CNY</strong>
+                      <strong>{fx.currency} / CNY</strong><span className="mc-k">走势</span>
                       {fx.error && <MarketError label={`查看 ${fx.currency} 汇率异常`} message={fx.error} />}
                     </span>
                     <strong className="mc-price">
@@ -233,6 +239,11 @@ export function MarketCenter() {
                     </strong>
                     <span className="mc-date">{fx.date || (fx.rate > 0 ? "日期未知" : "—")}</span>
                   </summary>
+                  {opened["fx:" + fx.currency] && (
+                    <Suspense fallback={<p>正在加载汇率走势…</p>}>
+                      <FXChart currency={fx.currency} days={fx.days} date={fx.date} rate={fx.rate} />
+                    </Suspense>
+                  )}
                   <div className="mc-info">
                     <span>历史 {fx.days.toLocaleString()} 条 · 已完成 {fx.segments} 个年度片段</span>
                     <span>{fx.from ? `完整回补区间　${fx.from} 至 ${fx.to}` : "尚未完整回补"}</span>

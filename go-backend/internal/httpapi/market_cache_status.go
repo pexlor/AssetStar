@@ -140,3 +140,63 @@ func (a *app) marketFXStatus(assets []service.Asset) ([]map[string]any, error) {
 	}
 	return result, nil
 }
+
+// fxPoint 表示交易日每一单位外币对应的人民币金额。
+type fxPoint struct {
+	Date string  `json:"date"`
+	Rate float64 `json:"rate"`
+}
+
+// fxHistory 仅在展开当前用户资产涉及的外币时读取本地历史，避免随报价轮询重复发送。
+func (a *app) fxHistory(w http.ResponseWriter, r *http.Request) {
+	u := a.need(w, r)
+	if u == nil {
+		return
+	}
+	if r.Method != http.MethodGet {
+		fail(w, 405, "方法不允许")
+		return
+	}
+	currency := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("currency")))
+	if currency == "CNY" || !service.Currency(currency) {
+		fail(w, 400, "请选择外币")
+		return
+	}
+	assets, err := a.listAssets(u.ID)
+	if err != nil {
+		writeAPIError(w, err)
+		return
+	}
+	found := false
+	for _, asset := range assets {
+		if asset.Currency == currency {
+			found = true
+			break
+		}
+	}
+	if !found {
+		fail(w, 404, "未找到该币种")
+		return
+	}
+	rows, err := a.db.QueryContext(r.Context(), `SELECT rate_date,cny_rate FROM exchange_rate_history WHERE currency=? AND cny_rate>0 ORDER BY rate_date`, currency)
+	if err != nil {
+		writeAPIError(w, err)
+		return
+	}
+	defer rows.Close()
+	points := []fxPoint{}
+	for rows.Next() {
+		var p fxPoint
+		if err = rows.Scan(&p.Date, &p.Rate); err != nil {
+			writeAPIError(w, err)
+			return
+		}
+		points = append(points, p)
+	}
+	if err = rows.Err(); err != nil {
+		writeAPIError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	out(w, 200, map[string]any{"points": points})
+}

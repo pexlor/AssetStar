@@ -74,3 +74,29 @@ func TestMarketBars(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+// TestFXHistory 校验汇率方向、日期顺序、空历史和用户币种隔离。
+func TestFXHistory(t *testing.T) {
+	db, h, c := apiFixture(t)
+	_, err := db.Exec(`INSERT INTO assets(user_id,name,category,amount,currency) VALUES(1,'美元','cash',100,'USD'),(1,'日元','cash',100,'JPY'),(2,'欧元','cash',100,'EUR');
+ DELETE FROM exchange_rate_history;
+ INSERT INTO exchange_rate_history(currency,cny_rate,rate_date,source,fetched_at) VALUES('USD',7.2,'2026-01-02','test','now'),('USD',7.1,'2026-01-01','test','now'),('EUR',8,'2026-01-01','test','now')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const path = "/api/market/fx-history?currency="
+	s, b := requestAPI(t, h, c, "", "GET", path+"usd", "", "")
+	if s != 200 {
+		t.Fatal(s, b)
+	}
+	p := b["points"].([]any)
+	if len(p) != 2 || p[0].(map[string]any)["rate"] != 7.1 || p[1].(map[string]any)["date"] != "2026-01-02" {
+		t.Fatal(p)
+	}
+	for code, want := range map[string]int{"JPY": 200, "EUR": 404, "CNY": 400, "": 400} {
+		s, b = requestAPI(t, h, c, "", "GET", path+code, "", "")
+		if s != want || s == 200 && len(b["points"].([]any)) != 0 {
+			t.Fatal(code, s, b)
+		}
+	}
+}

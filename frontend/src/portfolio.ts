@@ -9,26 +9,36 @@ type PortfolioAsset = {
 // PreparedInvestment 保存已换算的初始市值与收益率。
 type PreparedInvestment = { rate: number; initial: number };
 
-// preparePortfolio 汇总当前资产并计算预测所需的加权收益率。
+// PreparedPortfolio 保存总资产、总负债、净资产及非负债资产的加权收益率。
+type PreparedPortfolio = { total: number; assetsTotal: number; liabilitiesTotal: number; weightedRate: number; asOf: Date };
+
+// preparePortfolio 汇总当前资产与负债，按正资产计算加权收益率并得到净资产。
 function preparePortfolio(
   assets: PortfolioAsset[],
   rates: Partial<Record<string, number>>,
   asOf = new Date(),
 ) {
   if (assets.some(/* 检查相关资产或预测现金流是否缺少有效汇率。 */ (asset) => !Number.isFinite(rates[asset.currency]) || (rates[asset.currency] ?? 0) <= 0)) return null;
-  const total = assets.reduce(/* 按汇率换算并累计资产的人民币总额。 */ (sum, asset) => sum + asset.amount * (rates[asset.currency] ?? 0), 0);
-  const weightedRate = total
-    ? assets.reduce(/* 按人民币资产市值加权累计收益率，固定资产按零收益处理。 */ (sum, asset) => sum + asset.amount * (rates[asset.currency] ?? 0) * (asset.category === "fixed" ? 0 : asset.annual_rate), 0) / total
-    : 0;
-  return { total, weightedRate, asOf };
+  let assetsTotal = 0, liabilitiesTotal = 0, weighted = 0;
+  for (const asset of assets) {
+    const value = asset.amount * (rates[asset.currency] ?? 0);
+    if (asset.category === "liability") {
+      liabilitiesTotal += value;
+    } else {
+      assetsTotal += value;
+      weighted += value * (asset.category === "fixed" ? 0 : asset.annual_rate);
+    }
+  }
+  return { total: assetsTotal - liabilitiesTotal, assetsTotal, liabilitiesTotal, weightedRate: assetsTotal ? weighted / assetsTotal : 0, asOf };
 }
 
-// prepareInvestments 将现有资产市值换算为人民币并整理其收益率。
+// prepareInvestments 将现有资产市值换算为人民币并整理其收益率，负债按负本金且零收益计入。
 function prepareInvestments(assets: PortfolioAsset[], rates: Partial<Record<string, number>>): PreparedInvestment[] {
-  return assets.map(/* 换算资产市值，固定资产按零收益处理。 */ (asset) => ({
-    rate: asset.category === "fixed" ? 0 : asset.annual_rate / 100,
-    initial: asset.amount * (rates[asset.currency] ?? 0),
-  }));
+  return assets.map(/* 换算资产市值，固定资产与负债按零收益处理。 */ (asset) => {
+    const initial = asset.amount * (rates[asset.currency] ?? 0);
+    if (asset.category === "liability") return { rate: 0, initial: -initial };
+    return { rate: asset.category === "fixed" ? 0 : asset.annual_rate / 100, initial };
+  });
 }
 
 // calculateMonthEndGrowth 按预测基准日到本月底的剩余天数估算现有资产收益，只计基准日之后本月到账的本金。
@@ -39,7 +49,8 @@ export function calculateMonthEndGrowth(
   monthlySavings = 0,
   cashflows: Cashflow[] = [],
 ) {
-  if (!Number.isFinite(asOf.getTime()) || !preparePortfolio(assets, rates, asOf)) return null;
+  const prepared = preparePortfolio(assets, rates, asOf);
+  if (!Number.isFinite(asOf.getTime()) || !prepared || prepared.total < 0) return null;
   const end = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() + 1, 0));
   const daysRemaining = Math.max(0, (end.getTime() - asOf.getTime()) / 86400000);
   const daysInYear = (Date.UTC(asOf.getUTCFullYear() + 1, 0, 1) - Date.UTC(asOf.getUTCFullYear(), 0, 1)) / 86400000;
@@ -91,6 +102,7 @@ export function calculatePortfolioSeries(
   const prepared = preparePortfolio(assets, rates, asOf);
   if (!prepared) return null;
   const horizon = Math.max(0, Math.floor(maxHorizon));
+  if (prepared.total < 0 && horizon > 0) return null;
   const end = new Date(asOf); end.setUTCFullYear(end.getUTCFullYear() + horizon);
   if (cashflows.some(/* 检查相关资产或预测现金流是否缺少有效汇率。 */ event => { const date = new Date(`${event.date}T00:00:00Z`); return date > asOf && date <= end && (!Number.isFinite(rates[event.currency]) || (rates[event.currency] ?? 0) <= 0); })) return null;
   const investments = prepareInvestments(assets, rates);

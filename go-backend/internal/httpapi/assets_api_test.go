@@ -159,3 +159,29 @@ func TestAssetsAPILegacyInvestment(t *testing.T) {
 		t.Fatal(status, v)
 	}
 }
+
+// TestAssetsAPILiabilityValidation 验证负债可正常创建，但拒绝证券代码和持有数量。
+func TestAssetsAPILiabilityValidation(t *testing.T) {
+	db, h, c := apiFixture(t)
+	tok := issueToken(t, h, c, "write")
+	status, v := requestAPI(t, h, nil, tok, "POST", "/api/assets", `{"name":"房贷","category":"liability","amount":100000,"currency":"CNY"}`, "liability-create")
+	if status != 201 {
+		t.Fatalf("create liability %d %v", status, v)
+	}
+	a := v["asset"].(map[string]any)
+	if a["category"] != "liability" || a["amount"] != float64(10000000) || a["quantity"] != nil {
+		t.Fatalf("liability asset %v", a)
+	}
+	status, _ = requestAPI(t, h, nil, tok, "POST", "/api/assets", `{"name":"带数量负债","category":"liability","amount":100,"quantity":1}`, "liability-quantity")
+	if status != 400 {
+		t.Fatalf("liability quantity accepted: %d", status)
+	}
+	status, _ = requestAPI(t, h, nil, tok, "POST", "/api/assets", `{"name":"带代码负债","category":"liability","code":"LOAN","amount":100}`, "liability-code")
+	if status != 400 {
+		t.Fatalf("liability code accepted: %d", status)
+	}
+	var stored int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM assets WHERE category='liability'`).Scan(&stored); err != nil || stored != 1 {
+		t.Fatalf("stored liabilities %d %v", stored, err)
+	}
+}

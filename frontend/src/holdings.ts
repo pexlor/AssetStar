@@ -2,6 +2,7 @@ import type { Asset } from "./Dashboard";
 
 // assetLabel 按类别生成名称，去掉导入名称里的账户前缀。
 function assetLabel(x: Asset, currencyName: string) {
+  if (x.category === "liability") return x.name.trim();
   if (x.category === "deposit") return currencyName + "存款";
   if (x.category === "housing") return x.currency === "CNY" ? "公积金" : currencyName + "公积金";
   const name = x.name.split(/[｜|]/).pop()?.trim() || x.name;
@@ -18,7 +19,8 @@ export function groupHoldings(assets: Asset[], currencies: Record<Asset["currenc
   for (const x of assets) {
     const code = x.code?.trim().toUpperCase();
     const balance = x.category === "deposit" || x.category === "housing";
-    const key = balance ? x.category + ":" + x.currency
+    const key = x.category === "liability" ? "liability:" + x.id
+      : balance ? x.category + ":" + x.currency
       : code && x.category !== "fixed" ? x.category + ":" + code : String(x.id);
     const parts = groups.get(key);
     if (parts) parts.push(x);
@@ -44,8 +46,8 @@ export function groupHoldings(assets: Asset[], currencies: Record<Asset["currenc
     return {
       ...first, parts, name, amount, currency, missing,
       quantity: parts.every(/* 缺少份额时不显示部分合计。 */ x => x.quantity != null) ? units : null,
-      annual_rate: amount ? weighted / amount : first.annual_rate,
-      liveQuote: mixed ? undefined : first.liveQuote,
+      annual_rate: first.category === "liability" ? 0 : amount ? weighted / amount : first.annual_rate,
+      liveQuote: first.category === "liability" || mixed ? undefined : first.liveQuote,
     };
   });
 }

@@ -39,13 +39,15 @@ type AccountAsset struct {
 	CNY         *int64      `json:"cny"`
 }
 
-// AccountBook 汇总当前用户的账面资产，缺汇率时只提供可折算部分。
+// AccountBook 汇总当前用户的账面资产，总资产、总负债与净资产均以人民币分表示。
 type AccountBook struct {
-	Accounts []Account      `json:"accounts"`
-	Assets   []AccountAsset `json:"assets"`
-	Total    int64          `json:"total_cny"`
-	Complete bool           `json:"complete"`
-	RateDate string         `json:"rate_date"`
+	Accounts       []Account      `json:"accounts"`
+	Assets         []AccountAsset `json:"assets"`
+	AssetsCNY      int64          `json:"assets_cny"`      // 非负债资产折合人民币合计。
+	LiabilitiesCNY int64          `json:"liabilities_cny"` // 负债折合人民币合计，以正数保存金额大小。
+	Total          int64          `json:"total_cny"`       // 净资产，等于资产合计减负债合计。
+	Complete       bool           `json:"complete"`
+	RateDate       string         `json:"rate_date"`
 }
 
 // accountConflict 表示需要重新读取最新账本后再确认的冲突。
@@ -97,7 +99,7 @@ func readAccountDetails(tx *sql.Tx, uid, id int64) (map[int64]AccountAsset, erro
 	return details, rows.Err()
 }
 
-// ReadAccounts 在同一事务中按单项折算后相加，供总历史和账户视图共用。
+// ReadAccounts 在同一事务中按单项折算后相加，负债以负值写入明细，供总历史和账户视图共用。
 func ReadAccounts(tx *sql.Tx, uid int64) (AccountBook, error) {
 	b := AccountBook{Complete: true, Accounts: []Account{}, Assets: []AccountAsset{}}
 	rows, err := tx.Query("SELECT id,name,kind,institution,version,archived_at IS NOT NULL FROM accounts WHERE user_id=? ORDER BY id", uid)
@@ -154,15 +156,27 @@ func ReadAccounts(tx *sql.Tx, uid int64) (AccountBook, error) {
 			b.Complete = false
 		} else {
 			n := math.Round(float64(a.Amount) * rate)
-			if n < 0 || n >= float64(math.MaxInt64) || b.Total > math.MaxInt64-int64(n) {
+			if n < 0 || n >= float64(math.MaxInt64) {
 				return b, invalid("资产汇总超出可表示范围")
 			}
 			converted := int64(n)
+			if IsLiability(a.Category) {
+				if b.LiabilitiesCNY > math.MaxInt64-converted {
+					return b, invalid("负债汇总超出可表示范围")
+				}
+				b.LiabilitiesCNY += converted
+				converted = -converted
+			} else {
+				if b.AssetsCNY > math.MaxInt64-converted {
+					return b, invalid("资产汇总超出可表示范围")
+				}
+				b.AssetsCNY += converted
+			}
 			x.CNY = &converted
-			b.Total += converted
 		}
 		b.Assets = append(b.Assets, x)
 	}
+	b.Total = b.AssetsCNY - b.LiabilitiesCNY
 	return b, nil
 }
 
@@ -179,7 +193,7 @@ func snapshotAccounts(tx *sql.Tx, uid int64, b AccountBook, date string) error {
 		account  int64
 		currency string
 	}
-	// dailyTotal 同时保留原币金额和逐项舍入后的人民币合计。
+	// dailyTotal 同时保留带符号原币净额和逐项舍入后的人民币净额。
 	type dailyTotal struct {
 		amount, cny int64
 		rateDate    string
@@ -189,11 +203,17 @@ func snapshotAccounts(tx *sql.Tx, uid int64, b AccountBook, date string) error {
 	for _, x := range b.Assets {
 		k := balanceKey{x.AccountID, x.Currency}
 		v := totals[k]
-		if v.amount > math.MaxInt64-x.Amount {
-			return invalid("账户原币金额超出可表示范围")
+		amount := x.Amount
+		if IsLiability(x.Category) {
+			amount = -amount
 		}
-		v.amount += x.Amount
-		v.cny += *x.CNY
+		var ok bool
+		if v.amount, ok = checkedAdd(v.amount, amount); !ok {
+			return invalid("账户原币净额超出可表示范围")
+		}
+		if v.cny, ok = checkedAdd(v.cny, *x.CNY); !ok {
+			return invalid("账户人民币净额超出可表示范围")
+		}
 		v.rateDate = x.RateDate
 		totals[k] = v
 		occupied[x.AccountID] = true

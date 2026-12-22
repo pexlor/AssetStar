@@ -18,8 +18,8 @@ import { exchangePairs } from "./exchange-rates";
 import { mutationHeaders } from "./mutations";
 import { marketErrorText, mergeMarketResults, missingMarketRates, needsMarketRate, shouldApplyMarketResponse } from "./market-cache";
 
-// Category 列出仪表盘支持的资产类别。
-type Category = "stock" | "fund" | "money" | "deposit" | "housing" | "fixed";
+// Category 列出仪表盘支持的资产与负债类别。
+type Category = "stock" | "fund" | "money" | "deposit" | "housing" | "fixed" | "liability";
 // Currency 列出前端支持的资产与收入币种。
 type Currency = "CNY" | "USD" | "HKD" | "EUR" | "JPY" | "GBP" | "SGD" | "AUD" | "CAD" | "CHF";
 // MarketReturnMeta 描述行情价格、收益率、历史覆盖区间和缓存状态。
@@ -78,6 +78,7 @@ const categoryMeta: Record<Category, /* 定义资产类别的中文名称、缩�
   deposit: { name: "存款", short: "存", color: "#e7b344" },
   housing: { name: "公积金", short: "积", color: "#5196e3" },
   fixed: { name: "固定资产", short: "固", color: "#8c98a4" },
+  liability: { name: "负债", short: "负", color: "#d45746" },
 };
 
 const assetColors = ["#34775c", "#e4a83f", "#df7259", "#6f8fd6", "#9a76c4", "#3aa6a0", "#c985a2", "#84975a", "#c47b3d", "#70818d"];
@@ -358,9 +359,22 @@ export default function Dashboard() {
   // portfolio: each asset already stores its last known market value. Only a
   // genuinely missing currency conversion should block the aggregate view.
   const missingExchangeRate = displayAssets.some(/* 检查相关资产是否缺少有效汇率。 */ (asset) => !exchangeRates[asset.currency]);
-  const currentPortfolio = useMemo(/* 仅汇总当前资产。 */ () => calculatePortfolio(displayAssets, exchangeRates, 0), [displayAssets, exchangeRates]);
-  const total=currentPortfolio?.total??0;
+  const currentPortfolio = useMemo(/* 仅汇总当前资产并计算非负债资产加权年化。 */ () => calculatePortfolio(displayAssets, exchangeRates, 0), [displayAssets, exchangeRates]);
+  const totals = useMemo(/* 按非负债资产与负债分别汇总人民币金额并计算净资产。 */ () => {
+    let assetsTotal = 0, liabilitiesTotal = 0;
+    for (const asset of displayAssets) {
+      const value = toCny(asset, exchangeRates);
+      if (asset.category === "liability") liabilitiesTotal += value;
+      else assetsTotal += value;
+    }
+    return { assetsTotal, liabilitiesTotal, netWorth: assetsTotal - liabilitiesTotal };
+  }, [displayAssets, exchangeRates]);
+  const assetsTotal = totals.assetsTotal;
+  const liabilitiesTotal = totals.liabilitiesTotal;
+  const total = totals.netWorth;
   const weightedRate=currentPortfolio?.weightedRate??0;
+  const assetCount = displayAssets.filter(/* 统计非负债资产数量。 */ (asset) => asset.category !== "liability").length;
+  const liabilityCount = displayAssets.length - assetCount;
   const grouped = useMemo(/* 缓存各资产类别的人民币金额合计。 */ () => {
     return (Object.keys(categoryMeta) as Category[]).map(/* 计算当前类别下的资产人民币金额合计。 */ (category) => ({
       category,
@@ -371,16 +385,16 @@ export default function Dashboard() {
     asset,
     amount: toCny(asset, exchangeRates),
     color: assetColors[index % assetColors.length],
-  })).filter(/* 仅保留金额为正的资产分布项。 */ (item) => item.amount > 0).sort(/* 按人民币金额从大到小排列资产分布项。 */ (left, right) => right.amount - left.amount), [displayAssets, exchangeRates]);
+  })).filter(/* 配置图只保留金额为正的非负债资产。 */ (item) => item.asset.category !== "liability" && item.amount > 0).sort(/* 按人民币金额从大到小排列资产分布项。 */ (left, right) => right.amount - left.amount), [displayAssets, exchangeRates]);
   const allocationSegments: AllocationSegment[] = allocationMode === "category"
-    ? grouped.map(/* 将类别汇总转换为分布图的名称、金额和颜色。 */ (item) => ({ key: item.category, label: categoryMeta[item.category].name, amount: item.amount, color: categoryMeta[item.category].color }))
+    ? grouped.filter(/* 配置图不展示负债类别。 */ (item) => item.category !== "liability").map(/* 将类别汇总转换为分布图的名称、金额和颜色。 */ (item) => ({ key: item.category, label: categoryMeta[item.category].name, amount: item.amount, color: categoryMeta[item.category].color }))
     : assetAllocations.map(/* 将单项资产转换为分布图的名称、金额和颜色。 */ (item) => ({ key: String(item.asset.id), label: item.asset.name, amount: item.amount, color: item.color }));
   let allocationBefore = 0;
-  const allocationGradient = total
+  const allocationGradient = assetsTotal > 0
     ? `conic-gradient(${allocationSegments.map(/* 累计各分布项的起止比例，生成环形图的颜色区间。 */ (item) => {
-      const start = allocationBefore / total * 100;
+      const start = allocationBefore / assetsTotal * 100;
       allocationBefore += item.amount;
-      return `${item.color} ${start}% ${allocationBefore / total * 100}%`;
+      return `${item.color} ${start}% ${allocationBefore / assetsTotal * 100}%`;
     }).join(",")})`
     : "#edf1ee";
 
@@ -395,6 +409,7 @@ export default function Dashboard() {
   const historicalRateStatus = !marketChecked || marketPending || syncing ? "正在计算" : "年化暂不可用";
   const limitedHistoryCount = displayAssets.filter(/* 筛选历史价格覆盖不足的证券资产。 */ (asset) => asset.market_return?.historyLimited).length;
   const selectedMarket = selected ? displayAssets.find(/* 从最新展示资产中查找当前选中资产。 */ (asset) => asset.id === selected.id) ?? selected : null;
+  const selectedCny = selectedMarket ? toCny(selectedMarket, exchangeRates) : 0;
 
 
   // refreshHistory 重新读取资产历史走势数据。
@@ -441,6 +456,7 @@ export default function Dashboard() {
       readingMarket = false;
       const inputAmount = quantityAsset ? quantity! * marketReturn!.currentPrice! : Number(form.get("amount"));
       const inputCurrency = quantityAsset ? marketReturn!.priceCurrency! : form.get("currency");
+      const recordLabel = category === "liability" ? "负债" : "资产";
       const response = await fetch("/api/assets", {
         method: "POST",
         headers: mutationHeaders(),
@@ -459,7 +475,7 @@ export default function Dashboard() {
       if (marketReturn?.annualReady === true) setMarketRates(/* 将最新行情合并到现有缓存，保留其他证券的数据。 */ (current) => ({ ...current, [marketKey(category, code)]: marketReturn! }));
       await refreshHistory();
       setModalOpen(false);
-      setToast(data.snapshot ? "资产已加入总览，今日历史已更新" : "资产已加入；汇率不完整，今日历史暂未更新");
+      setToast(data.snapshot ? `${recordLabel}已加入总览，今日历史已更新` : `${recordLabel}已加入；汇率不完整，今日历史暂未更新`);
     } catch (error) {
       if (readingMarket) setPriceError(error instanceof Error ? error.message : "暂时无法读取实时价格");
       else setToast(error instanceof Error ? error.message : "保存失败，请检查本地服务后重试");
@@ -507,7 +523,8 @@ export default function Dashboard() {
     setAssets(/* 从最新持仓状态中移除已归档资产。 */ (current) => current.filter(/* 排除已经归档的资产记录。 */ (item) => item.id !== asset.id));
     await refreshHistory();
     setSelected(null);
-    setToast(data.snapshot ? "资产已移除，今日历史已更新" : "资产已移除，今日历史暂未更新");
+    const recordLabel = asset.category === "liability" ? "负债" : "资产";
+    setToast(data.snapshot ? `${recordLabel}已移除，今日历史已更新` : `${recordLabel}已移除，今日历史暂未更新`);
   }
 
   // updateAsset 保存修改后的资产，查价失败时在编辑表单内提示。
@@ -553,7 +570,8 @@ export default function Dashboard() {
       setAssets(/* 用接口返回的新记录替换同编号的资产，保留其他持仓。 */ (current) => current.map(/* 用接口返回的新记录替换同编号的资产，保留其他持仓。 */ (asset) => asset.id === updated.id ? updated : asset));
       setSelected(updated);
       await refreshHistory();
-      setToast(data.snapshot ? `${quantityAsset ? "持有数量" : "资产金额与币种"}已保存，今日历史已更新` : "资产已保存，今日历史暂未更新");
+      const savedField = quantityAsset ? "持有数量" : selected.category === "liability" ? "负债金额与币种" : "资产金额与币种";
+      setToast(data.snapshot ? `${savedField}已保存，今日历史已更新` : `${savedField}已保存，今日历史暂未更新`);
     } catch (error) {
       if (readingMarket) setPriceError(error instanceof Error ? error.message : "暂时无法读取实时价格");
       else setToast(error instanceof Error ? error.message : "修改失败，请重试");
@@ -606,17 +624,21 @@ export default function Dashboard() {
             <p className="eyebrow">{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Shanghai" })} · {activePage.label}</p>
             <h1>{user.displayName}，{activePage.title}</h1>
           </div>
-          {!inIncome && activeNav !== "#market" && activeNav !== "#freedom" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产</button>}
+          {!inIncome && activeNav !== "#market" && activeNav !== "#freedom" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产/负债</button>}
         </div>
 
         <section className="summary-grid" id="overview" hidden={activeNav !== "#overview"} aria-label="资产总览">
           <article className="total-card">
-            <div className="card-label"><span>总资产 · 折合人民币</span><button className={`exchange-status${exchangeOutdated ? " stale" : ""}`} onClick={refreshExchangeRates} disabled={exchangeLoading}>{exchangeLoading ? "正在读取汇率…" : exchangeDate ? `${exchangeDate}${exchangeOutdated ? " · 旧数据" : ""} · 刷新汇率` : "读取汇率缓存"}</button></div>
+            <div className="card-label"><span>净资产 · 折合人民币</span><button className={`exchange-status${exchangeOutdated ? " stale" : ""}`} onClick={refreshExchangeRates} disabled={exchangeLoading}>{exchangeLoading ? "正在读取汇率…" : exchangeDate ? `${exchangeDate}${exchangeOutdated ? " · 旧数据" : ""} · 刷新汇率` : "读取汇率缓存"}</button></div>
             <div className="total-card-main">
               <div className="total-card-amount">
-                <div className="total-value">{missingExchangeRate ? "行情或汇率暂不可用" : money(total)}</div>
+                <div className={`total-value${total < 0 ? " negative" : ""}`}>{missingExchangeRate ? "行情或汇率暂不可用" : money(total)}</div>
+                <div className="net-worth-breakdown">
+                  <span>总资产 <b>{missingExchangeRate ? "—" : money(assetsTotal)}</b></span>
+                  <span>总负债 <b>{missingExchangeRate ? "—" : money(liabilitiesTotal > 0 ? -liabilitiesTotal : 0)}</b></span>
+                </div>
                 <div className="change-row">
-                  <span className="change-pill">{assets.length} 项资产</span>
+                  <span className="change-pill">{assetCount} 项资产 · {liabilityCount} 项负债</span>
                   <span>{!symbols.length ? "按账本估值汇总" : missingQuotes === null ? "正在读取证券价格…" : missingQuotes ? "沿用最近估值" : "证券价格每 3 秒刷新"}</span>
                   {overviewError && activeNav === "#overview" && <MarketError label="查看行情与汇率异常" message={overviewError} />}
                 </div>
@@ -630,7 +652,7 @@ export default function Dashboard() {
               </aside>
             </div>
             <div className="mini-stats">
-              <div><span>可产生收益</span><strong>{missingExchangeRate ? "等待汇率" : money(total - (grouped.find(/* 查找固定资产分组，用于显示固定资产总额。 */ (g) => g.category === "fixed")?.amount || 0))}</strong></div>
+              <div><span>可产生收益</span><strong>{missingExchangeRate ? "等待汇率" : money(assetsTotal - (grouped.find(/* 查找固定资产分组，用于显示固定资产总额。 */ (g) => g.category === "fixed")?.amount || 0))}</strong></div>
               <div><span>组合历史年化（近{lookback}年）</span><strong>{missingExchangeRate ? "等待汇率" : missingHistoricalRates ? historicalRateStatus : `${weightedRate.toFixed(2)}%`}</strong><small className="portfolio-rate-note">{limitedHistoryCount ? `其中 ${limitedHistoryCount} 项历史不足` : "\u00a0"}</small></div>
             </div>
           <div className="sync-row">
@@ -655,7 +677,7 @@ export default function Dashboard() {
                   else setSelected(assetAllocations.find(/* 根据分布图选项找到对应的资产。 */ (allocation) => String(allocation.asset.id) === item.key)?.asset ?? null);
                   }}>
                   <span className="legend-dot" style={{ background: item.color }} />
-                  <span>{item.label}</span><strong>{total ? (item.amount / total * 100).toFixed(1) : "0.0"}%</strong>
+                  <span>{item.label}</span><strong>{assetsTotal > 0 ? (item.amount / assetsTotal * 100).toFixed(1) : "0.0"}%</strong>
                 </button>)}
               </div>}
             </div>
@@ -681,8 +703,8 @@ export default function Dashboard() {
         </div>
 
         <section className="assets-section" id="assets" hidden={activeNav !== "#assets"} aria-label="我的资产">
-          <div className="section-heading"><h2>我的资产</h2><div className="section-actions"><span>{accountMode ? assets.length : holdings.length} 项资产</span></div></div>
-          <div className="ab-hero"><div><span>总资产</span><strong>{missingExchangeRate ? "等待汇率" : money(total)}</strong></div></div>
+          <div className="section-heading"><h2>我的资产</h2><div className="section-actions"><span>{accountMode ? assets.length : holdings.length} 项记录</span></div></div>
+          <div className="ab-hero"><div><span>净资产</span><strong className={total < 0 ? "negative" : ""}>{missingExchangeRate ? "等待汇率" : money(total)}</strong><small>总资产 {missingExchangeRate ? "—" : money(assetsTotal)} · 总负债 {missingExchangeRate ? "—" : money(liabilitiesTotal > 0 ? -liabilitiesTotal : 0)}</small></div></div>
           <div className="account-mode" aria-label="资产视图">
             {["按类别","按账户"].map(/* 选择查看维度，复用同一账本。 */(text,i)=><button key={text} aria-pressed={accountMode===Boolean(i)} onClick={/* 只保存当前用户的浏览偏好。 */()=>{setAccountMode(Boolean(i));localStorage.setItem("assets-mode-"+user.id,i?"accounts":"categories")}}>{text}</button>)}
           </div>
@@ -699,22 +721,26 @@ export default function Dashboard() {
             {(Object.keys(categoryMeta) as Category[]).map(/* 为每个资产类别渲染筛选按钮。 */ (category) => <button className={activeFilter === category ? "active" : ""} key={category} onClick={/* 更新资产类别筛选与资产列表页码。 */ () => { setActiveFilter(category); setAssetPage(0); }}>{categoryMeta[category].name}</button>)}
           </div>
           <div className="asset-list">
-            {filtered.length === 0 && <div className="empty-assets"><span>＋</span><h3>{activeFilter === "all" ? "账本还是空的" : `还没有${categoryMeta[activeFilter as Category].name}资产`}</h3><p>从记录第一项资产开始，慢慢建立属于你的全资产视图。</p><button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}>记录第一项资产</button></div>}
+            {filtered.length === 0 && <div className="empty-assets"><span>＋</span><h3>{activeFilter === "all" ? "账本还是空的" : activeFilter === "liability" ? "还没有负债记录" : `还没有${categoryMeta[activeFilter as Category].name}资产`}</h3><p>从记录第一项资产或负债开始，慢慢建立属于你的全资产视图。</p><button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}>记录第一项</button></div>}
             {pagedAssets.map(/* 渲染资产分布项的交互按钮，允许筛选类别或选择资产。 */ (asset) => {
               const meta = categoryMeta[asset.category];
               const cnyAmount = toCny(asset, exchangeRates);
+              const signedAmount = asset.category === "liability" ? -asset.amount : asset.amount;
+              const signedCnyAmount = asset.category === "liability" ? -cnyAmount : cnyAmount;
+              const noReturn = asset.category === "fixed" || asset.category === "liability";
+              const missingRate = !exchangeRates[asset.currency];
               return <div key={asset.id}><button className="asset-row" aria-expanded={asset.parts.length>1 ? expanded===asset.id : undefined} onClick={/* 合并行展开后逐笔编辑。 */ () => asset.parts.length===1 ? setSelected(asset.parts[0]) : setExpanded(expanded===asset.id ? null : asset.id)}>
                 <span className="asset-icon" style={{ background: `${meta.color}18`, color: meta.color }}>{meta.short}</span>
                 <span className="asset-main"><strong>{asset.name}</strong><small>{meta.name}{asset.code ? ` · ${asset.code}` : ""}{asset.quantity ? ` · ${quantityText(asset.quantity)} ${asset.category === "stock" ? "股" : "份"}` : ""}</small></span>
                 <span className="asset-rate">
-                  <small>{asset.category === "fixed" ? "不计收益" : "历史/输入年化"}</small>
-                  <strong className={asset.annual_rate < 0 ? "negative" : ""}>{asset.category === "fixed" || asset.missing ? "—" : needsMarketRate(asset) && !asset.market_return ? historicalRateStatus : `${asset.annual_rate.toFixed(2)}%`}</strong>
+                  <small>{noReturn ? "不计收益" : "历史/输入年化"}</small>
+                  <strong className={asset.annual_rate < 0 ? "negative" : ""}>{noReturn || asset.missing ? "—" : needsMarketRate(asset) && !asset.market_return ? historicalRateStatus : `${asset.annual_rate.toFixed(2)}%`}</strong>
                   <em className={asset.market_return?.historyLimited ? "asset-rate-note limited" : "asset-rate-note"}>{asset.market_return?.stale ? "旧数据 · " : ""}{asset.market_return?.historyLimited ? <>历史不足，使用 {asset.market_return.actualDays} 天的数据计算</> : asset.market_return ? `数据截至 ${asset.market_return.endDate}` : "\u00a0"}</em>
                 </span>
-                <span className="asset-amount"><strong>{asset.missing ? "等待汇率" : originalMoney(asset.amount, asset.currency)}</strong><small>{!asset.missing && <>{asset.quantity && asset.liveQuote ? `${quantityText(asset.quantity)} × ${priceText(asset.liveQuote.price, asset.currency)}` : asset.currency === "CNY" ? "人民币" : exchangeRates[asset.currency] ? `≈ ${money(cnyAmount)} · ${currencyMeta[asset.currency]}` : "等待汇率"}{!missingExchangeRate && total && cnyAmount ? ` · ${(cnyAmount / total * 100).toFixed(1)}%` : ""}</>}</small></span>
+                <span className="asset-amount"><strong className={signedAmount < 0 ? "negative" : ""}>{asset.missing ? "等待汇率" : originalMoney(signedAmount, asset.currency)}</strong><small>{!asset.missing && <>{asset.quantity && asset.liveQuote ? `${quantityText(asset.quantity)} × ${priceText(asset.liveQuote.price, asset.currency)}` : asset.currency === "CNY" ? "人民币" : missingRate ? "等待汇率" : `≈ ${money(signedCnyAmount)} · ${currencyMeta[asset.currency]}`}{asset.category !== "liability" && !missingExchangeRate && assetsTotal > 0 && cnyAmount ? ` · ${(cnyAmount / assetsTotal * 100).toFixed(1)}%` : ""}</>}</small></span>
                 <span className="chevron">›</span>
               </button>
-              {asset.parts.length>1 && expanded===asset.id && asset.parts.map(/* 按原记录打开详情。 */ (part,i)=><button className="holding-part" key={part.id} onClick={/* 选择单笔持仓。 */ ()=>setSelected(part)}><span>{asset.name} · 第 {i+1} 笔{part.quantity!=null && " · "+quantityText(part.quantity)}</span><b>{originalMoney(part.amount,part.currency)} ›</b></button>)}
+              {asset.parts.length>1 && expanded===asset.id && asset.parts.map(/* 按原记录打开详情。 */ (part,i)=><button className="holding-part" key={part.id} onClick={/* 选择单笔持仓。 */ ()=>setSelected(part)}><span>{asset.name} · 第 {i+1} 笔{part.quantity!=null && " · "+quantityText(part.quantity)}</span><b>{originalMoney(part.category === "liability" ? -part.amount : part.amount, part.currency)} ›</b></button>)}
               </div>;
             })}
           </div>
@@ -732,7 +758,7 @@ export default function Dashboard() {
       {modalOpen && <div className="modal-backdrop" onMouseDown={/* 仅点击遮罩本身时关闭弹窗，避免弹窗内部点击触发关闭。 */ (event) => event.target === event.currentTarget && setModalOpen(false)}>
         <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <button className="modal-close" onClick={/* 更新新增资产弹窗的显示状态。 */ () => setModalOpen(false)} aria-label="关闭">×</button>
-          <span className="card-kicker">新增记录</span><h2 id="modal-title">把一项资产放进账本</h2><p>股票按股数、基金按份数记录，市值会读取最新价格自动计算。</p>
+          <span className="card-kicker">新增记录</span><h2 id="modal-title">把一项资产或负债放进账本</h2><p>股票按股数、基金按份数记录，市值会读取最新价格自动计算；负债按固定金额计入并自动从净资产扣除。</p>
           <AssetForm onSubmit={addAsset} saving={saving} initialAccount={initialAccount} priceError={priceError} />
         </section>
       </div>}
@@ -743,17 +769,17 @@ export default function Dashboard() {
           <span className="asset-icon large" style={{ background: `${categoryMeta[selectedMarket.category].color}18`, color: categoryMeta[selectedMarket.category].color }}>{categoryMeta[selectedMarket.category].short}</span>
           <span className="card-kicker">{categoryMeta[selectedMarket.category].name}</span><h2>{activeNav === "#assets" && !accountMode ? holdings.find(/* 对单笔详情沿用合并行名称。 */ row=>row.parts.some(part=>part.id===selectedMarket.id))?.name ?? selectedMarket.name : selectedMarket.name}</h2>{(activeNav !== "#assets" || accountMode) && <p>{selectedMarket.note || "暂无备注"}</p>}
           <form className="asset-edit-form" key={`${selectedMarket.id}-${selectedMarket.version}`} onSubmit={updateAsset}>
-            <div className="edit-heading"><strong>修改资产</strong><span>{isQuantityAsset(selectedMarket) ? "修改数量后按最新价格重新计算市值" : "仅可修改币种和当前市值"}</span></div>
+            <div className="edit-heading"><strong>{selectedMarket.category === "liability" ? "修改负债" : "修改资产"}</strong><span>{isQuantityAsset(selectedMarket) ? "修改数量后按最新价格重新计算市值" : selectedMarket.category === "liability" ? "仅可修改币种和负债金额" : "仅可修改币种和当前市值"}</span></div>
             {isQuantityAsset(selectedMarket)
               ? <label><span>持有{selectedMarket.category === "stock" ? "股数" : "份数"}</span><input required name="quantity" type="number" min="0.00000001" step="any" defaultValue={selectedMarket.quantity ?? ""} /></label>
-              : <div className="form-two"><label><span>计价币种</span><select name="currency" defaultValue={selectedMarket.currency}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>当前市值</span><input required name="amount" type="number" min="0.01" step="0.01" defaultValue={(selectedMarket.amount / 100).toFixed(2)} /></label></div>}
+              : <div className="form-two"><label><span>计价币种</span><select name="currency" defaultValue={selectedMarket.currency}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>{selectedMarket.category === "liability" ? "负债金额" : "当前市值"}</span><input required name="amount" type="number" min="0.01" step="0.01" defaultValue={(selectedMarket.amount / 100).toFixed(2)} /></label></div>}
             <div className="asset-submit-row">
               <button className="save-edit-button" disabled={updating}>{updating ? "正在保存…" : "保存修改"}</button>
               {priceError && <MarketError label="查看实时价格异常" message={priceError} />}
             </div>
           </form>
-          <dl>{selectedMarket.quantity && <div><dt>持有数量</dt><dd>{quantityText(selectedMarket.quantity)} {selectedMarket.category === "stock" ? "股" : "份"}</dd></div>}{selectedMarket.liveQuote && <div><dt>最新价格</dt><dd>{priceText(selectedMarket.liveQuote.price, selectedMarket.currency)} · {selectedMarket.liveQuote.date}</dd></div>}{selectedMarket.currency !== "CNY" && <div><dt>折合人民币</dt><dd>{exchangeRates[selectedMarket.currency] ? money(toCny(selectedMarket, exchangeRates)) : "等待汇率"}</dd></div>}<div><dt>历史/输入年化</dt><dd>{selectedMarket.category === "fixed" ? "不计收益" : needsMarketRate(selectedMarket) && !selectedMarket.market_return ? historicalRateStatus : `${selectedMarket.annual_rate.toFixed(2)}%`}</dd></div>{selectedMarket.code && <div><dt>资产代码</dt><dd>{selectedMarket.code}</dd></div>}{selectedMarket.market_return && <><div><dt>请求历史区间</dt><dd>{selectedMarket.market_return.requestedDays} 天</dd></div><div><dt>实际行情区间</dt><dd>{selectedMarket.market_return.startDate} 至 {selectedMarket.market_return.endDate} · {selectedMarket.market_return.actualDays} 天</dd></div><div><dt>行情缓存日期</dt><dd>{selectedMarket.market_return.calculationDate}{selectedMarket.market_return.stale ? " · 旧数据" : ""}</dd></div></>}</dl>
-          <button className="danger-button" onClick={/* 提交当前资产的归档操作，并更新持仓展示。 */ () => removeAsset(selectedMarket)}>归档这项资产</button>
+          <dl>{selectedMarket.quantity && <div><dt>持有数量</dt><dd>{quantityText(selectedMarket.quantity)} {selectedMarket.category === "stock" ? "股" : "份"}</dd></div>}{selectedMarket.liveQuote && <div><dt>最新价格</dt><dd>{priceText(selectedMarket.liveQuote.price, selectedMarket.currency)} · {selectedMarket.liveQuote.date}</dd></div>}{(selectedMarket.currency !== "CNY" || selectedMarket.category === "liability") && <div><dt>{selectedMarket.category === "liability" ? "计入净资产" : "折合人民币"}</dt><dd>{exchangeRates[selectedMarket.currency] ? money(selectedMarket.category === "liability" ? -selectedCny : selectedCny) : "等待汇率"}</dd></div>}<div><dt>历史/输入年化</dt><dd>{selectedMarket.category === "fixed" || selectedMarket.category === "liability" ? "不计收益" : needsMarketRate(selectedMarket) && !selectedMarket.market_return ? historicalRateStatus : `${selectedMarket.annual_rate.toFixed(2)}%`}</dd></div>{selectedMarket.code && <div><dt>资产代码</dt><dd>{selectedMarket.code}</dd></div>}{selectedMarket.market_return && <><div><dt>请求历史区间</dt><dd>{selectedMarket.market_return.requestedDays} 天</dd></div><div><dt>实际行情区间</dt><dd>{selectedMarket.market_return.startDate} 至 {selectedMarket.market_return.endDate} · {selectedMarket.market_return.actualDays} 天</dd></div><div><dt>行情缓存日期</dt><dd>{selectedMarket.market_return.calculationDate}{selectedMarket.market_return.stale ? " · 旧数据" : ""}</dd></div></>}</dl>
+          <button className="danger-button" onClick={/* 提交当前资产的归档操作，并更新持仓展示。 */ () => removeAsset(selectedMarket)}>归档这项记录</button>
         </aside>
       </div>}
 
@@ -778,10 +804,10 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
     const rows = history.map(/* 比较相邻快照，计算可见历史记录的金额变化。 */ (entry, index) => {
       const previous = history[index - 1];
       const change = previous ? entry.total_cny - previous.total_cny : null;
-      const changeRate = previous && previous.total_cny ? (change! / previous.total_cny) * 100 : null;
+      const changeRate = previous && previous.total_cny > 0 ? (change! / previous.total_cny) * 100 : null;
       return { ...entry, change, changeRate };
     });
-    const values = history.map(/* 提取全部历史资产总额，用于确定图表纵轴范围。 */ (entry) => entry.total_cny);
+    const values = history.map(/* 提取全部历史净资产，用于确定图表纵轴范围。 */ (entry) => entry.total_cny);
     const min = values.length ? Math.min(...values) : 0;
     const max = values.length ? Math.max(...values) : 0;
     const start = Date.parse(startDate);
@@ -815,7 +841,7 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
 
   return <section className="history-section" id="history">
     <div className="section-heading history-heading">
-      <div><span className="card-kicker">资产历史</span><h2>总资产走过的轨迹</h2></div>
+      <div><span className="card-kicker">资产历史</span><h2>净资产走过的轨迹</h2></div>
       <span className="history-count">共 {history.length} 天记录</span>
     </div>
     <div className="history-range">
@@ -824,14 +850,14 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
       <button onClick={/* 恢复默认时间。 */ ()=>{setRange(recentWeek());clearHistoryHover()}}>最近7天</button>
       <button onClick={/* 清除筛选。 */ ()=>{setRange({from:"",to:""});clearHistoryHover()}}>全部时间</button>
     </div>
-    {from && to && from>to ? <p role="alert">开始日期不能晚于结束日期</p> : !history.length && all.length ? <p>所选时间内没有记录</p> : history.length === 0 ? <div className="history-empty"><strong>还没有历史记录</strong><span>新增、修改或归档资产后，这里会保存当天最后一次总资产。</span></div> : <>
+    {from && to && from>to ? <p role="alert">开始日期不能晚于结束日期</p> : !history.length && all.length ? <p>所选时间内没有记录</p> : history.length === 0 ? <div className="history-empty"><strong>还没有历史记录</strong><span>新增、修改或归档资产或负债后，这里会保存当天最后一次净资产。</span></div> : <>
       {history.length >= 2 ? <div className="history-chart-grid">
-        <div className="history-chart" aria-label="历史总资产曲线图">
+        <div className="history-chart" aria-label="历史净资产曲线图">
           <div className="history-chart-labels"><span>{money(max)}</span><span>{money(min)}</span></div>
           <div className="history-plot">
             <svg preserveAspectRatio="none" onPointerEnter={inspectHistory} onPointerMove={inspectHistory}
               onPointerLeave={clearHistoryHover} onPointerCancel={clearHistoryHover}
-              viewBox={`0 0 ${HISTORY_CHART_WIDTH} ${HISTORY_CHART_HEIGHT}`} role="img" aria-label="按日期排列的历史总资产走势">
+              viewBox={`0 0 ${HISTORY_CHART_WIDTH} ${HISTORY_CHART_HEIGHT}`} role="img" aria-label="按日期排列的历史净资产走势">
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_PADDING_Y} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_PADDING_Y} />
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_HEIGHT / 2} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_HEIGHT / 2} />
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} />
@@ -854,13 +880,13 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
           <div className="history-axis"><span>{startDate}</span><span>{endDate}</span></div>
         </div>
         <div className="history-summary">
-          <span>最新总资产</span><strong>{money(history[history.length - 1].total_cny)}</strong>
+          <span>最新净资产</span><strong>{money(history[history.length - 1].total_cny)}</strong>
           <small>区间变化</small><b className={totalChange < 0 ? "negative" : "positive"}>{totalChange > 0 ? "+" : ""}{money(totalChange)}</b>
         </div>
       </div> : <div className="history-empty compact"><strong>{history[0].snapshot_date} · 仅一条记录</strong><span>至少需要两条记录才能显示走势。</span></div>}
       <div className="history-table-wrap">
         <table className="history-table">
-          <thead><tr><th>日期</th><th>总资产</th><th>较上次</th><th>变化率</th></tr></thead>
+          <thead><tr><th>日期</th><th>净资产</th><th>较上次</th><th>变化率</th></tr></thead>
           <tbody>{[...rows].reverse().map(/* 按最新日期优先渲染历史金额及变动记录。 */ (row) => <tr key={row.snapshot_date}>
             <td>{row.snapshot_date}</td><td>{money(row.total_cny)}</td>
             <td className={row.change === null ? "" : row.change < 0 ? "negative" : "positive"}>{row.change === null ? "—" : `${row.change > 0 ? "+" : ""}${money(row.change)}`}</td>
@@ -881,8 +907,8 @@ function AssetForm({ onSubmit, saving, initialAccount, priceError }: /* 定义�
   const needsRate = ["deposit", "housing"].includes(category);
   return <form className="asset-form" onSubmit={onSubmit}>
     <AccountPicker initial={initialAccount} />
-    <label><span>资产类型</span><select name="category" value={category} onChange={/* 更新新增资产类别。 */ (event) => setCategory(event.target.value as Category)}>{(Object.keys(categoryMeta) as Category[]).map(/* 为币种或资产类别渲染下拉选项。 */ (key) => <option value={key} key={key}>{categoryMeta[key].name}</option>)}</select></label>
-    <label><span>资产名称</span><input required name="name" placeholder={category === "fixed" ? "例如：自住房产" : "例如：沪深300指数基金"} /></label>
+    <label><span>资产/负债类型</span><select name="category" value={category} onChange={/* 更新新增资产类别。 */ (event) => setCategory(event.target.value as Category)}>{(Object.keys(categoryMeta) as Category[]).map(/* 为币种或资产类别渲染下拉选项。 */ (key) => <option value={key} key={key}>{categoryMeta[key].name}</option>)}</select></label>
+    <label><span>资产名称</span><input required name="name" placeholder={category === "liability" ? "例如：房贷" : category === "fixed" ? "例如：自住房产" : "例如：沪深300指数基金"} /></label>
     {needsCode && <label><span>{category === "stock" ? "股票代码" : "基金代码"}</span><input required name="code" inputMode="text" autoCapitalize="characters" placeholder="例如 510300、QQQ、VOO" maxLength={16} onChange={/* 更新资产币种。 */ (event) => {
       const code = event.target.value.trim();
       if (/^[a-z][a-z0-9.-]*$/i.test(code)) setCurrency("USD");
@@ -890,9 +916,9 @@ function AssetForm({ onSubmit, saving, initialAccount, priceError }: /* 定义�
     }} /><small>支持国内 6 位代码和美股代码；QQQ 等美股代码会自动选择美元，也可手动修改</small></label>}
     {quantityAsset
       ? <label><span>持有{category === "stock" ? "股数" : "份数"}</span><input required name="quantity" type="number" min="0.00000001" step="any" placeholder={category === "stock" ? "例如 100.5" : "例如 1250.75"} /><small>支持小数；保存时会读取最新价格并自动计算当前市值和计价币种</small></label>
-      : <div className="form-two"><label><span>计价币种</span><select name="currency" value={currency} onChange={/* 更新资产币种。 */ (event) => setCurrency(event.target.value as Currency)}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>当前市值（{currency}）</span><input required name="amount" type="number" min="0.01" step="0.01" placeholder={currency === "CNY" ? "100000" : "10000"} /></label></div>}
+      : <div className="form-two"><label><span>计价币种</span><select name="currency" value={currency} onChange={/* 更新资产币种。 */ (event) => setCurrency(event.target.value as Currency)}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>{category === "liability" ? "负债金额" : "当前市值"}（{currency}）</span><input required name="amount" type="number" min="0.01" step="0.01" placeholder={currency === "CNY" ? "100000" : "10000"} />{category === "liability" && <small>按正数填写，保存后自动从净资产扣除</small>}</label></div>}
     {needsRate && <label><span>年利率（%）</span><input required name="annualRate" type="number" step="0.01" min="0" placeholder="2.60" /></label>}
-    <label><span>备注</span><input name="note" placeholder="可选，例如到期日或用途" /></label>
+    <label><span>备注</span><input name="note" placeholder={category === "liability" ? "可选，例如贷款银行或到期日" : "可选，例如到期日或用途"} /></label>
     <div className="asset-submit-row">
       <button className="primary-button submit" disabled={saving}>{saving ? "正在保存…" : "确认记录"}</button>
       {priceError && <MarketError label="查看实时价格异常" message={priceError} />}

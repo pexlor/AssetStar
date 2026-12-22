@@ -18,11 +18,12 @@ type ForecastHolding struct {
 	AnnualRate                           float64
 }
 
-// ForecastInput 保存同一快照中的资产、价格、外汇、目标和未来本金。
+// ForecastInput 保存同一快照中的资产、负债、价格、外汇、目标和未来本金。
 type ForecastInput struct {
 	Context                context.Context
 	AsOf                   time.Time
 	Assets                 []ForecastHolding
+	Liabilities            []ForecastHolding
 	StoredAssets           []Asset
 	RateDate               string
 	History                map[string][]PriceObservation
@@ -169,11 +170,21 @@ func prepareForecastModel(in ForecastInput, o ForecastOptions) (forecastModel, e
 		m.Drift = append(m.Drift, drift)
 		m.Assets = append(m.Assets, ForecastAsset{ID: a.ID, Name: a.Name, Benchmark: a.Class, Currency: a.Currency, AnnualRate: math.Expm1(drift*12) * 100, Months: months})
 	}
+	for _, l := range in.Liabilities {
+		if l.Amount < 0 || !positiveFinite(in.Rates[l.Currency]) {
+			return m, fmt.Errorf("负债金额或汇率无效")
+		}
+	}
 	end := in.AsOf.AddDate(o.Years, 0, 0).Format("2006-01-02")
 	needed := map[string]bool{}
 	for _, a := range in.Assets {
 		if a.Currency != "CNY" {
 			needed[a.Currency] = true
+		}
+	}
+	for _, l := range in.Liabilities {
+		if l.Currency != "CNY" {
+			needed[l.Currency] = true
 		}
 	}
 	for _, e := range in.Events {
@@ -380,7 +391,15 @@ func SimulateForecast(in ForecastInput, o ForecastOptions) (ForecastResult, erro
 		total += v
 		liquidTotal += v
 	}
+	for _, l := range in.Liabilities {
+		v := float64(l.Amount) * in.Rates[l.Currency]
+		total -= v
+		liquidTotal -= v
+	}
 
+	if total < 0 {
+		return out, fmt.Errorf("净资产为负，暂无法生成预测")
+	}
 	if math.IsNaN(total) || math.IsInf(total, 0) || total > 9e15 || float64(in.Target)*math.Pow(1+o.Inflation/100, float64(o.Years)+.01) > 9e15 {
 		return out, fmt.Errorf("余额或目标超出安全金额范围")
 	}
@@ -481,6 +500,11 @@ func SimulateForecast(in ForecastInput, o ForecastOptions) (ForecastResult, erro
 				amount := balances[i] * fx[c]
 				v += amount
 				lv += amount
+			}
+			for i, c := range execution.LiabilityCurrencies {
+				amount := execution.LiabilityAmounts[i] * fx[c]
+				v -= amount
+				lv -= amount
 			}
 			if math.IsNaN(v) || math.IsInf(v, 0) || v > 9e15 || v < 0 {
 				return out, fmt.Errorf("模拟金额超出范围，请缩短预测期限")

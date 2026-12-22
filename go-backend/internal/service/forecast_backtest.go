@@ -76,6 +76,16 @@ func BacktestForecast(in ForecastInput, o ForecastOptions) (BacktestReport, erro
 				training.Rates[a.Currency] = rate
 			}
 		}
+		for _, l := range in.Liabilities {
+			if l.Currency != "CNY" {
+				rate, found := observationAt(in.FX[l.Currency], at)
+				if !found {
+					ok = false
+					break
+				}
+				training.Rates[l.Currency] = rate
+			}
+		}
 		if !ok {
 			continue
 		}
@@ -130,6 +140,20 @@ func BacktestForecast(in ForecastInput, o ForecastOptions) (BacktestReport, erro
 			}
 			actual += float64(a.Amount) * ratio * endFX
 			legacy += float64(a.Amount) * legacyRatio * rate
+		}
+		for _, l := range in.Liabilities {
+			rate := training.Rates[l.Currency]
+			endFX := rate
+			if l.Currency != "CNY" {
+				var found bool
+				endFX, found = observationAt(in.FX[l.Currency], at.AddDate(o.Years, 0, 0))
+				if !found {
+					ok = false
+					break
+				}
+			}
+			actual -= float64(l.Amount) * endFX
+			legacy -= float64(l.Amount) * rate
 		}
 		if !ok || !positiveFinite(actual) || actual > 9e15 || legacy > 9e15 {
 			continue

@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -51,6 +52,34 @@ func TestPortfolioAPISummaryAndHistory(t *testing.T) {
 		if status != 400 {
 			t.Fatalf("invalid history %s = %d", query, status)
 		}
+	}
+}
+
+// TestPortfolioAPILiabilityNetWorth 验证组合汇总以净资产为主口径，同时返回资产、负债及带符号分组。
+func TestPortfolioAPILiabilityNetWorth(t *testing.T) {
+	db, h, c := apiFixture(t)
+	tok := issueToken(t, h, c, "read")
+	db.Exec(`INSERT INTO assets(user_id,name,category,amount,currency) VALUES(1,'cash','deposit',100000,'CNY'),(1,'usd','money',10000,'USD'),(1,'loan','liability',30000,'CNY'),(1,'usd loan','liability',1000,'USD')`)
+	db.Exec(`INSERT INTO exchange_rates(currency,cny_rate,rate_date,updated_at) VALUES('USD',7,'2026-10-03',CURRENT_TIMESTAMP)`)
+	status, v := requestAPI(t, h, nil, tok, "GET", "/api/portfolio/summary", "", "")
+	if status != 200 || v["totalCnyMinor"] != float64(133000) || v["assetsCnyMinor"] != float64(170000) || v["liabilitiesCnyMinor"] != float64(37000) || v["assetCount"] != float64(2) || v["complete"] != true {
+		t.Fatalf("liability summary %d %v", status, v)
+	}
+	categories := map[string]map[string]any{}
+	for _, raw := range v["byCategory"].([]any) {
+		group := raw.(map[string]any)
+		categories[group["name"].(string)] = group
+	}
+	if categories["liability"]["valueCnyMinor"] != float64(-37000) {
+		t.Fatalf("liability category %v", categories["liability"])
+	}
+	if share, ok := categories["liability"]["share"].(float64); !ok || math.Abs(share+37000.0/170000.0) > 1e-9 {
+		t.Fatalf("liability share %v", categories["liability"])
+	}
+	db.Exec(`DELETE FROM exchange_rates WHERE currency='USD'`)
+	status, v = requestAPI(t, h, nil, tok, "GET", "/api/portfolio/summary", "", "")
+	if status != 200 || v["complete"] != false || v["totalCnyMinor"] != nil || v["assetsCnyMinor"] != nil || v["liabilitiesCnyMinor"] != nil {
+		t.Fatalf("missing liability rate %d %v", status, v)
 	}
 }
 

@@ -75,3 +75,25 @@ test('a missing currency outside the forecast horizon does not block it',/* 验�
 test('does not invent annual bonus proceeds without dated cashflows',/* 验证未提供现金流时不会凭空计入未安排的年终奖。 */ ()=>{
  assert.equal(calculatePortfolio(assets,{CNY:1},1,new Date('2026-01-01T00:00:00Z'),0).forecast,10000);
 });
+
+test('liabilities reduce net worth without producing returns',/* 验证负债扣减净资产与预测终值，且输入年化不参与收益计算。 */ ()=>{
+ const mixed=[
+  {category:'deposit',amount:10000,currency:'CNY',annual_rate:10},
+  {category:'liability',amount:3000,currency:'CNY',annual_rate:50},
+ ];
+ const result=calculatePortfolio(mixed,{CNY:1},1,new Date('2026-01-01T00:00:00Z'));
+ assert.equal(result.total,7000);
+ assert.equal(result.forecast,8000);
+ assert.equal(result.expectedGain,1000);
+ assert.equal(result.weightedRate,10);
+});
+
+test('negative net worth blocks month-end growth and multi-year forecasts',/* 验证负净资产时不生成增长估算或多年预测，当前展示仍保留净资产。 */ ()=>{
+ const negative=[
+  {category:'deposit',amount:1000,currency:'CNY',annual_rate:5},
+  {category:'liability',amount:3000,currency:'CNY',annual_rate:0},
+ ];
+ assert.equal(calculateMonthEndGrowth(negative,{CNY:1},new Date('2026-10-05T00:00:00Z')),null);
+ assert.equal(calculatePortfolio(negative,{CNY:1},1,new Date('2026-01-01T00:00:00Z')),null);
+ assert.equal(calculatePortfolio(negative,{CNY:1},0,new Date('2026-01-01T00:00:00Z')).total,-2000);
+});

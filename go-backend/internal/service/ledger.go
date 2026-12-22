@@ -54,7 +54,7 @@ func (s *Ledger) Snapshot(userID int64, trigger string) (bool, error) {
 
 // SnapshotTx joins a business mutation's transaction so the daily observation
 // cannot outlive a rolled-back asset change.
-// SnapshotTx 在业务变更事务中记录当天资产快照，使资产写入和快照一起提交或回滚。
+// SnapshotTx 在业务变更事务中记录当天净资产快照，使资产写入和快照一起提交或回滚。
 func SnapshotTx(tx *sql.Tx, userID int64, trigger string) (bool, error) {
 	book, err := ReadAccounts(tx, userID)
 	if err != nil {
@@ -257,7 +257,7 @@ func (s *Ledger) Retirement(userID int64) (Retirement, error) {
 	return result.Retirement, err
 }
 
-// RetirementFor 读取目标、持仓与汇率，仅返回事务中的当前进度；模拟在释放事务后执行。
+// RetirementFor 读取目标、持仓与汇率，按扣除负债后的净资产返回事务中的当前进度；模拟在释放事务后执行。
 func RetirementFor(q Queryer, userID int64) (Retirement, error) {
 	out := Retirement{Items: []RetirementItem{}, Complete: true, MissingCurrencies: []string{}}
 	rates := map[string]float64{"CNY": 1}
@@ -335,14 +335,22 @@ func RetirementFor(q Queryer, userID int64) (Retirement, error) {
 		if e != nil {
 			return out, e
 		}
-		if v > 9000000000000000-out.CurrentCNY {
-			return out, invalid("资产合计超出范围")
+		delta := v
+		if IsLiability(a.Category) {
+			delta = -v
 		}
-		out.CurrentCNY += v
-		out.LiquidCNY += v
+		if delta >= 0 {
+			if out.CurrentCNY > 9000000000000000-delta || out.LiquidCNY > 9000000000000000-delta {
+				return out, invalid("资产或负债合计超出范围")
+			}
+		} else if out.CurrentCNY < -9000000000000000-delta || out.LiquidCNY < -9000000000000000-delta {
+			return out, invalid("资产或负债合计超出范围")
+		}
+		out.CurrentCNY += delta
+		out.LiquidCNY += delta
 	}
 	if out.TargetCNY > 0 && out.Complete {
-		out.Progress = math.Min(100, float64(out.LiquidCNY)/float64(out.TargetCNY)*100)
+		out.Progress = math.Max(0, math.Min(100, float64(out.LiquidCNY)/float64(out.TargetCNY)*100))
 	}
 	return out, nil
 }

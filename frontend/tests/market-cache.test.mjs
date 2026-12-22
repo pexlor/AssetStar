@@ -38,6 +38,10 @@ test('manual cash rates require no unsupported historical data',()=>{
  assert.equal(missingMarketRates([{category:'money',code:null},{category:'fixed',code:'BTC'},{category:'deposit',code:null}],{},1095).length,0);
 });
 
+test('liabilities never depend on market history or annualized returns',()=>{
+ assert.equal(missingMarketRates([{category:'liability',code:null},{category:'liability',code:'LOAN'}],{},1095).length,0);
+});
+
 test('a late response cannot remove the active intervals cache',()=>{
  const current={...valid,requestedDays:365};
  const previous=mergeMarketResults({},[current],365);

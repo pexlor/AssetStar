@@ -108,7 +108,7 @@ func validAsset(a Asset) error {
 		return invalid("资产名称、金额或币种无效")
 	}
 	switch a.Category {
-	case "stock", "fund", "money", "deposit", "housing", "fixed":
+	case "stock", "fund", "money", "deposit", "housing", "fixed", "liability":
 	default:
 		return invalid("资产类别无效")
 	}
@@ -122,7 +122,21 @@ func validAsset(a Asset) error {
 	} else if a.Quantity != nil {
 		return invalid("此资产类别不支持持有数量")
 	}
+	if a.Category == "liability" && a.Code != nil {
+		return invalid("负债不支持证券代码")
+	}
 	return nil
+}
+
+// IsLiability 判断资产类别是否属于负债，负债金额按正数保存但计入净资产时扣减。
+func IsLiability(category string) bool { return category == "liability" }
+
+// checkedAdd 返回两个有符号整数的安全和，发生溢出时第二个返回值用于拒绝汇总。
+func checkedAdd(a, b int64) (int64, bool) {
+	if b > 0 && a > math.MaxInt64-b || b < 0 && a < math.MinInt64-b {
+		return 0, false
+	}
+	return a + b, true
 }
 
 // AssetCreate 承载新增资产输入，金额以主货币单位传入，可选数值通过指针表示。

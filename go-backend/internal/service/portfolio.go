@@ -15,19 +15,21 @@ type PortfolioGroup struct {
 	Share         *float64 `json:"share"`
 }
 
-// PortfolioSummary 表示投资组合总额、资产分组、汇率日期和估值完整性信息。
+// PortfolioSummary 表示净资产总额、资产与负债合计、分组、汇率日期和估值完整性信息。
 type PortfolioSummary struct {
-	TotalCnyMinor  *int64            `json:"totalCnyMinor"`
-	Complete       bool              `json:"complete"`
-	ByCategory     []PortfolioGroup  `json:"byCategory"`
-	ByCurrency     []PortfolioGroup  `json:"byCurrency"`
-	MissingRates   []string          `json:"missingRates"`
-	RateDate       string            `json:"rateDate"`
-	RateDates      map[string]string `json:"rateDates"`
-	Stale          bool              `json:"stale"`
-	ValuationBasis string            `json:"valuationBasis"`
-	GeneratedAt    string            `json:"generatedAt"`
-	AssetCount     int               `json:"assetCount"`
+	TotalCnyMinor       *int64            `json:"totalCnyMinor"`       // 净资产，等于资产合计减负债合计。
+	AssetsCnyMinor      *int64            `json:"assetsCnyMinor"`      // 非负债资产合计。
+	LiabilitiesCnyMinor *int64            `json:"liabilitiesCnyMinor"` // 负债合计，以正数金额大小表示。
+	Complete            bool              `json:"complete"`
+	ByCategory          []PortfolioGroup  `json:"byCategory"`
+	ByCurrency          []PortfolioGroup  `json:"byCurrency"`
+	MissingRates        []string          `json:"missingRates"`
+	RateDate            string            `json:"rateDate"`
+	RateDates           map[string]string `json:"rateDates"`
+	Stale               bool              `json:"stale"`
+	ValuationBasis      string            `json:"valuationBasis"`
+	GeneratedAt         string            `json:"generatedAt"`
+	AssetCount          int               `json:"assetCount"`          // 非负债资产数量。
 }
 
 // PortfolioSummary 在同一个读事务中汇总用户持仓，返回类别、币种分布及汇率完整性信息。
@@ -42,7 +44,7 @@ func (s *Ledger) PortfolioSummary(userID int64) (PortfolioSummary, error) {
 	if err != nil {
 		return PortfolioSummary{}, err
 	}
-	out := PortfolioSummary{Complete: true, ByCategory: []PortfolioGroup{}, ByCurrency: []PortfolioGroup{}, MissingRates: []string{}, RateDates: map[string]string{}, ValuationBasis: "stored_assets", GeneratedAt: time.Now().UTC().Format(time.RFC3339), AssetCount: len(assets)}
+	out := PortfolioSummary{Complete: true, ByCategory: []PortfolioGroup{}, ByCurrency: []PortfolioGroup{}, MissingRates: []string{}, RateDates: map[string]string{}, ValuationBasis: "stored_assets", GeneratedAt: time.Now().UTC().Format(time.RFC3339)}
 	rates := map[string]float64{"CNY": 1}
 	updated := map[string]string{}
 	rows, err := tx.Query(`SELECT currency,cny_rate,rate_date,updated_at FROM exchange_rates`)
@@ -70,9 +72,12 @@ func (s *Ledger) PortfolioSummary(userID int64) (PortfolioSummary, error) {
 	categories, currencies := map[string]int64{}, map[string]int64{}
 	missing := map[string]bool{}
 	badCategory, badCurrency := map[string]bool{}, map[string]bool{}
-	total := int64(0)
+	assetsTotal, liabilitiesTotal := int64(0), int64(0)
 	today := time.Now().In(time.FixedZone("CST", 8*3600)).Format("2006-01-02")
 	for _, a := range assets {
+		if !IsLiability(a.Category) {
+			out.AssetCount++
+		}
 		categories[a.Category] += 0
 		currencies[a.Currency] += 0
 		rate, ok := rates[a.Currency]
@@ -89,12 +94,29 @@ func (s *Ledger) PortfolioSummary(userID int64) (PortfolioSummary, error) {
 			return out, invalid("资产汇总超出可表示范围")
 		}
 		n := int64(converted)
-		if total > math.MaxInt64-n {
-			return out, invalid("资产汇总超出可表示范围")
+		signed := n
+		if IsLiability(a.Category) {
+			if liabilitiesTotal > math.MaxInt64-n {
+				return out, invalid("负债汇总超出可表示范围")
+			}
+			liabilitiesTotal += n
+			signed = -n
+		} else {
+			if assetsTotal > math.MaxInt64-n {
+				return out, invalid("资产汇总超出可表示范围")
+			}
+			assetsTotal += n
 		}
-		total += n
-		categories[a.Category] += n
-		currencies[a.Currency] += n
+		next, added := checkedAdd(categories[a.Category], signed)
+		if !added {
+			return out, invalid("类别汇总超出可表示范围")
+		}
+		categories[a.Category] = next
+		next, added = checkedAdd(currencies[a.Currency], signed)
+		if !added {
+			return out, invalid("币种汇总超出可表示范围")
+		}
+		currencies[a.Currency] = next
 		if a.Currency != "CNY" {
 			d := out.RateDates[a.Currency]
 			if out.RateDate == "" || d < out.RateDate {
@@ -105,8 +127,11 @@ func (s *Ledger) PortfolioSummary(userID int64) (PortfolioSummary, error) {
 			}
 		}
 	}
+	total := assetsTotal - liabilitiesTotal
 	if out.Complete {
 		out.TotalCnyMinor = &total
+		out.AssetsCnyMinor = &assetsTotal
+		out.LiabilitiesCnyMinor = &liabilitiesTotal
 	}
 	for c := range missing {
 		out.MissingRates = append(out.MissingRates, c)
@@ -119,8 +144,8 @@ func (s *Ledger) PortfolioSummary(userID int64) (PortfolioSummary, error) {
 			value := n
 			if !bad[name] {
 				g.ValueCnyMinor = &value
-				if out.Complete && total > 0 {
-					share := float64(n) / float64(total)
+				if out.Complete && assetsTotal > 0 {
+					share := float64(n) / float64(assetsTotal)
 					g.Share = &share
 				}
 			}

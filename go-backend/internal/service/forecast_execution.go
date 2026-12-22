@@ -3,6 +3,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"sort"
 )
@@ -21,12 +22,14 @@ type forecastStep struct {
 
 // forecastExecution 保存当前请求独立的币种索引、初始汇率和共享检查点，不缓存用户结果。
 type forecastExecution struct {
-	Steps           []forecastStep
-	InitialFX       []float64
-	AssetCurrencies []int
-	FXCurrencies    []int
-	FXChanges       [][]float64
-	Columns         int
+	Steps               []forecastStep
+	InitialFX           []float64
+	AssetCurrencies     []int
+	LiabilityCurrencies []int
+	LiabilityAmounts    []float64
+	FXCurrencies        []int
+	FXChanges           [][]float64
+	Columns             int
 }
 
 // prepareForecastExecution 保持原运算表达式，预计算日期及重复收益因子；内存不足时退回直接指数运算。
@@ -44,6 +47,14 @@ func prepareForecastExecution(ctx context.Context, in ForecastInput, o ForecastO
 	}
 	for _, a := range in.Assets {
 		x.AssetCurrencies = append(x.AssetCurrencies, currencyIndex[a.Currency])
+	}
+	for _, l := range in.Liabilities {
+		index, ok := currencyIndex[l.Currency]
+		if !ok {
+			return x, fmt.Errorf("缺少 %s 当前汇率", l.Currency)
+		}
+		x.LiabilityCurrencies = append(x.LiabilityCurrencies, index)
+		x.LiabilityAmounts = append(x.LiabilityAmounts, float64(l.Amount))
 	}
 	for _, currency := range currencies {
 		if changes, ok := m.FX[currency]; ok {

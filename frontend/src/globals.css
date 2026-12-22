@@ -75,6 +75,9 @@ h2 { margin: 4px 0 0; font-family: Georgia, "Songti SC", serif; font-size: 25px;
 .exchange-pair span { font-size: 11px; color: rgba(255,255,255,.7); white-space: nowrap; }
 .total-value { font-size: clamp(37px, 4.3vw, 58px); line-height: 1; font-weight: 500; letter-spacing: -.055em; margin: 20px 0 15px; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
 .total-card-amount .total-value { overflow-wrap: anywhere; }
+.total-card .total-value.negative, .ab-hero strong.negative { color: #ffc3b8 !important; }
+.net-worth-breakdown { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: -3px 0 14px; color: rgba(255,255,255,.72); font-size: 12px; }
+.net-worth-breakdown b { color: white; font-weight: 600; font-variant-numeric: tabular-nums; }
 .change-row { display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,.7); font-size: 13px; }
 .total-card .sync-row { position: relative; z-index: 1; flex-wrap: wrap; }
 .total-card .sync-row label { color: rgba(255,255,255,.8); }
@@ -165,6 +168,7 @@ h2 { margin: 4px 0 0; font-family: Georgia, "Songti SC", serif; font-size: 25px;
 .history-summary b { margin-top: 7px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .positive { color: #27825f !important; }
 .negative { color: #c64f42 !important; }
+.asset-row .asset-amount strong.negative { color: #d45746; }
 .history-table-wrap { overflow-x: auto; margin-top: 20px; border-top: 1px solid var(--line); }
 .history-table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .history-table th { padding: 14px 10px 11px; color: var(--muted); font-size: 10px; font-weight: 600; text-align: right; }

@@ -32,3 +32,15 @@ test("证券名称保留公司本名，优先显示不带前缀的名称",()=>{
     /* 后两笔为同一证券。 */ (name,id)=>({...stock,name,id,code:String(Math.min(id,2))}));
   assert.deepEqual(groupHoldings(entries,{},{}).map(x=>x.name),["复星医药","富途控股","谷歌C"]);
 });
+
+// 验证负债独立展示，不与同类或同代码记录合并，也不沿用行情年化。
+test("负债按记录独立分组并保留原始名称",()=>{
+  const loan={category:"liability",name:"房贷",code:null,quantity:null,amount:100,currency:"CNY",annual_rate:12,liveQuote:{price:1,date:"2026-10-01"}};
+  const rows=groupHoldings(
+    [loan,{...loan,id:2,name:"消费贷"},{...loan,id:3,name:"美元贷款",currency:"USD"}],
+    {CNY:"人民币",USD:"美元"},
+    {CNY:1,USD:7},
+  );
+  assert.deepEqual(rows.map(x=>[x.name,x.amount,x.annual_rate]),[["房贷",100,0],["消费贷",100,0],["美元贷款",100,0]]);
+  assert.equal(rows[0].liveQuote,undefined);
+});

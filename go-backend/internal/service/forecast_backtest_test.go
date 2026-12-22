@@ -82,3 +82,20 @@ func TestBacktestMoneyDoesNotInventActualReturns(t *testing.T) {
 		t.Fatal("current money rate used as actual")
 	}
 }
+
+// TestBacktestForecastDeductsLiabilities 验证回测的实际终值和旧算法基线均按固定负债金额扣减。
+func TestBacktestForecastDeductsLiabilities(t *testing.T) {
+	in := ForecastInput{AsOf: day("2023-01-01"), Rates: map[string]float64{"CNY": 1},
+		Assets:      []ForecastHolding{{ID: 1, Category: "deposit", Currency: "CNY", Amount: 1000000}},
+		Liabilities: []ForecastHolding{{ID: 2, Category: "liability", Currency: "CNY", Amount: 200000}},
+	}
+	report, err := BacktestForecast(in, ForecastOptions{Years: 1, Paths: 5})
+	if err != nil || len(report.Cases) == 0 {
+		t.Fatalf("backtest %+v %v", report, err)
+	}
+	for _, c := range report.Cases {
+		if c.Median != 800000 || c.Actual != 800000 || c.Legacy != 800000 {
+			t.Fatalf("liability not deducted: %+v", c)
+		}
+	}
+}

@@ -166,7 +166,13 @@ func LoadForecastInput(q Queryer, userID int64, o ForecastOptions, asOf time.Tim
 		}
 		return readPriceHistory(q, s, asOf)
 	}
+	hasLiability := false
 	for _, a := range assets {
+		if IsLiability(a.Category) {
+			hasLiability = true
+			in.Liabilities = append(in.Liabilities, ForecastHolding{ID: a.ID, Name: a.Name, Category: a.Category, Currency: a.Currency, Amount: a.Amount})
+			continue
+		}
 		h := ForecastHolding{ID: a.ID, Name: a.Name, Category: a.Category, Currency: a.Currency, Amount: a.Amount, AnnualRate: a.AnnualRate, Class: ForecastAssetClass(a, o)}
 		if a.Code != nil && (a.Category == "stock" || a.Category == "fund" || a.Category == "money") {
 			s := ForecastIdentity(a.Category, *a.Code)
@@ -212,10 +218,18 @@ func LoadForecastInput(q Queryer, userID int64, o ForecastOptions, asOf time.Tim
 		}
 		in.Assets = append(in.Assets, h)
 	}
+	if hasLiability {
+		warnings = append(warnings, "负债按固定金额从净资产中扣除，不计收益；外币负债随汇率折算。")
+	}
 	currencies := map[string]bool{}
 	for _, a := range in.Assets {
 		if a.Currency != "CNY" {
 			currencies[a.Currency] = true
+		}
+	}
+	for _, l := range in.Liabilities {
+		if l.Currency != "CNY" {
+			currencies[l.Currency] = true
 		}
 	}
 	for _, e := range in.Events {
@@ -273,8 +287,11 @@ func ForecastFromSnapshot(in ForecastInput, summary Retirement, warnings []strin
 	for _, a := range in.Assets {
 		summary.LiquidCNY += int64(math.Round(float64(a.Amount) * in.Rates[a.Currency]))
 	}
+	for _, l := range in.Liabilities {
+		summary.LiquidCNY -= int64(math.Round(float64(l.Amount) * in.Rates[l.Currency]))
+	}
 	if summary.TargetCNY > 0 {
-		summary.Progress = math.Min(100, float64(summary.LiquidCNY)/float64(summary.TargetCNY)*100)
+		summary.Progress = math.Max(0, math.Min(100, float64(summary.LiquidCNY)/float64(summary.TargetCNY)*100))
 	}
 	if result.State == "ready" {
 		weighted, total := 0.0, 0.0

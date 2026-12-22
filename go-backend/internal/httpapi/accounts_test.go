@@ -1,9 +1,9 @@
 package httpapi
 
 import (
+	"assetstar-go/internal/database"
 	"context"
 	"fmt"
-	"assetstar-go/internal/database"
 	"reflect"
 	"strings"
 	"testing"
@@ -190,5 +190,69 @@ func TestAccountMissingRateRetainsLastCompleteDay(t *testing.T) {
 	var total int
 	if err := db.QueryRow("SELECT total_cny FROM account_daily_balances WHERE account_id=0").Scan(&total); err != nil || total != 500 {
 		t.Fatalf("缺少汇率后丢失完整快照 %v %v", total, err)
+	}
+}
+
+// TestAccountLiabilityNetWorthAndReconcile 验证负债扣减净资产、账户快照写入负值且可按正数余额核对。
+func TestAccountLiabilityNetWorthAndReconcile(t *testing.T) {
+	db, h, c := apiFixture(t)
+	status, created := requestAPI(t, h, c, "", "POST", "/api/accounts", `{"name":"房贷账户","kind":"bank"}`, "account")
+	if status != 201 {
+		t.Fatalf("create account %d %v", status, created)
+	}
+	accountID := int(created["account"].(map[string]any)["id"].(float64))
+	for i, body := range []string{
+		fmt.Sprintf(`{"name":"存款","category":"deposit","amount":10000,"currency":"CNY","account_id":%d}`, accountID),
+		fmt.Sprintf(`{"name":"房贷","category":"liability","amount":2000,"currency":"CNY","account_id":%d}`, accountID),
+	} {
+		status, v := requestAPI(t, h, c, "", "POST", "/api/assets", body, fmt.Sprintf("asset-%d", i))
+		if status != 201 {
+			t.Fatalf("create asset %d %v", status, v)
+		}
+	}
+	status, book := requestAPI(t, h, c, "", "GET", "/api/accounts", "", "")
+	if status != 200 || book["total_cny"] != float64(800000) || book["assets_cny"] != float64(1000000) || book["liabilities_cny"] != float64(200000) {
+		t.Fatalf("book %d %v", status, book)
+	}
+	var liability map[string]any
+	for _, raw := range book["assets"].([]any) {
+		entry := raw.(map[string]any)
+		if entry["category"] == "liability" {
+			liability = entry
+		}
+	}
+	if liability == nil || liability["cny"] != float64(-200000) {
+		t.Fatalf("liability entry %v", liability)
+	}
+	var history, balance int64
+	if err := db.QueryRow(`SELECT total_cny FROM asset_history ORDER BY snapshot_date DESC LIMIT 1`).Scan(&history); err != nil || history != 800000 {
+		t.Fatalf("asset history %d %v", history, err)
+	}
+	if err := db.QueryRow(`SELECT total_cny FROM account_daily_balances WHERE account_id=? AND currency='CNY'`, accountID).Scan(&balance); err != nil || balance != 800000 {
+		t.Fatalf("account balance %d %v", balance, err)
+	}
+	observation := liability["observation"].(map[string]any)
+	reconcile := fmt.Sprintf(`{"kind":"balance","items":[{"id":%.0f,"version":%.0f,"link_id":%.0f,"observation_id":%.0f,"amount":250000}]}`,
+		liability["id"].(float64), liability["version"].(float64), liability["link_id"].(float64), observation["id"].(float64))
+	status, preview := requestAPI(t, h, c, "", "POST", "/api/asset-changes?dryRun=true", reconcile, "")
+	impact := preview["impact"].(map[string]any)
+	accountDelta := impact["accounts"].(map[string]any)[fmt.Sprint(accountID)]
+	if status != 200 || impact["delta"] != float64(-50000) || accountDelta != float64(-50000) {
+		t.Fatalf("reconcile preview %d %v", status, preview)
+	}
+	status, v := requestAPI(t, h, c, "", "POST", "/api/asset-changes", reconcile, "reconcile")
+	if status != 200 {
+		t.Fatalf("reconcile %d %v", status, v)
+	}
+	var stored, total int64
+	if err := db.QueryRow(`SELECT amount FROM assets WHERE category='liability'`).Scan(&stored); err != nil || stored != 250000 {
+		t.Fatalf("stored liability %d %v", stored, err)
+	}
+	if err := db.QueryRow(`SELECT total_cny FROM asset_history ORDER BY snapshot_date DESC LIMIT 1`).Scan(&total); err != nil || total != 750000 {
+		t.Fatalf("history after reconcile %d %v", total, err)
+	}
+	status, accountHistory := requestAPI(t, h, c, "", "GET", fmt.Sprintf("/api/accounts/history?account_id=%d", accountID), "", "")
+	if status != 200 || accountHistory["days"].([]any)[0].(map[string]any)["total_cny"] != float64(750000) {
+		t.Fatalf("account history %d %v", status, accountHistory)
 	}
 }

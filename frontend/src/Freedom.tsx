@@ -95,6 +95,7 @@ function Editor({
   const dirty = JSON.stringify(fields(saved)) !== JSON.stringify(draft);
   const sums = balances(assets, rates);
   const { ratio, target, invested, gap, months, cash } = progress(plan, sums);
+  const liability = sums.get("liability");
   // amount 保留未取得汇率的未知状态。
   const amount = (value: number | null) =>
     value === null ? "—" : money(value, value % 100 ? 2 : 0);
@@ -158,11 +159,11 @@ function Editor({
           {ratio !== null && "%"}
         </strong>
         <div className="fire-track">
-          <div style={{ width: Math.min(100, ratio ?? 0) + "%" }} />
+          <div style={{ width: Math.max(0, Math.min(100, ratio ?? 0)) + "%" }} />
         </div>
         <div className="fire-metrics">
           <div>
-            计入目标的资产<b>{amount(invested)}</b>
+            计入目标的净资产<b>{amount(invested)}</b>
           </div>
           <div>
             目标金额<b>{amount(target)}</b>
@@ -183,7 +184,7 @@ function Editor({
       </article>
       <article className="fire-cash">
         <h2>如果今天停止工作</h2>
-        <p>可动用资金 {amount(cash)}</p>
+        <p>可动用净资产 {amount(cash)}</p>
         <strong>
           {months === null ? "—" : months.toLocaleString("zh-CN")}{" "}
           <small>个月</small>
@@ -241,7 +242,7 @@ function Editor({
         </div>
         <div>
           <h2>计入哪些资产</h2>
-          <p>按人民币估值。请排除无法及时取用的资金，特别是未到期的存款。</p>
+          <p>按人民币估值。请排除无法及时取用的资金，特别是未到期的存款；负债会自动从两项结果中扣除，无需勾选。</p>
           <table>
             <thead>
               <tr>
@@ -286,11 +287,25 @@ function Editor({
                   </tr>
                 ),
               )}
+              {sums.has("liability") && (
+                <tr className="fire-liability">
+                  <td>
+                    <i style={{ background: meta.liability.color }} />
+                    {meta.liability.name}
+                  </td>
+                  <td>
+                    {liability === null
+                      ? "缺汇率"
+                      : amount(-Math.round(liability ?? 0))}
+                  </td>
+                  <td colSpan={2}>已自动从两项结果扣除</td>
+                </tr>
+              )}
             </tbody>
           </table>
           {cash === null || invested === null ? (
             <p role="alert">
-              所选资产缺少汇率，相关结果暂不可用。请在总览刷新汇率。
+              所选资产或负债缺少汇率，相关结果暂不可用。请在总览刷新汇率。
             </p>
           ) : stale &&
             assets.some(

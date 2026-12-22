@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { balances, progress, parseInput } from "../src/freedom-math.ts";
+import { balances, categories, progress, parseInput } from "../src/freedom-math.ts";
 
 const plan = {
   monthly: 1000000,
@@ -40,4 +40,33 @@ test("超过目标保留真实比例，拒绝无效支出", () => {
   for (const input of ["", "0", "-1", "1.111", "100.01", "NaN"])
     assert.equal(parseInput(input, 10000), 0);
   assert.equal(parseInput("3.55", 10000), 355);
+});
+
+// 验证负债自动从两项结果中扣除，且负债类别不出现在可勾选类别中。
+test("负债自动扣减财务自由结果且不可勾选", () => {
+  const withLiability = [
+    ...assets,
+    { category: "liability", amount: 5000000, currency: "CNY" },
+  ];
+  const result = progress(plan, balances(withLiability, { CNY: 1, USD: 8 }));
+  assert.equal(result.invested, 135000000);
+  assert.equal(result.cash, 31000000);
+  assert.equal(result.ratio.toFixed(2), "45.00");
+  assert.equal(result.months, 51);
+  assert.equal(categories.includes("liability"), false);
+});
+
+// 验证外币负债缺少汇率时两项结果保持未知，不按零负债误算。
+test("外币负债缺少汇率时结果未知", () => {
+  const result = progress(
+    plan,
+    balances(
+      [...assets, { category: "liability", amount: 1000, currency: "USD" }],
+      { CNY: 1 },
+    ),
+  );
+  assert.equal(result.invested, null);
+  assert.equal(result.cash, null);
+  assert.equal(result.ratio, null);
+  assert.equal(result.months, null);
 });

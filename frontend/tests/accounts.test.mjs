@@ -21,6 +21,26 @@ test("按归属汇总保留空账户和待分配，忽略归档账户", () => {
     ],
   );
 });
+
+// 验证账户小计直接汇总后端带符号金额，负债以负值参与合计。
+test("账户小计按带符号金额汇总负债", () => {
+  const result = groupAccounts(
+    [{ id: 1 }, { id: 2 }],
+    [
+      { account_id: 1, cny: 1000 },
+      { account_id: 1, cny: -250 },
+      { account_id: 2, cny: -300 },
+    ],
+  );
+  assert.deepEqual(
+    result.map(/* 对比账户与待分配小计。 */ (g) => [g.id, g.total, g.complete]),
+    [
+      [1, 750, true],
+      [2, -300, true],
+      [0, 0, true],
+    ],
+  );
+});
 // 验证核对请求包含资产、归属、观测版本，准确处理小数和零值。
 test("核对保留版本和精确分值，拒绝多余小数", () => {
   assert.deepEqual(changeItem({ id: 2, version: 5, link_id: 10, observation: { id: 3 } }), {

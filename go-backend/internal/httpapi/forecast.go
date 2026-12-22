@@ -101,6 +101,11 @@ func (a *app) forecast(w http.ResponseWriter, r *http.Request) {
 			currencies[asset.Currency] = true
 		}
 	}
+	for _, liability := range in.Liabilities {
+		if liability.Currency != "CNY" {
+			currencies[liability.Currency] = true
+		}
+	}
 	for _, event := range in.Events {
 		if event.Currency != "CNY" {
 			currencies[event.Currency] = true

@@ -145,6 +145,10 @@
 .fire td {
   border-top: 1px solid var(--line);
 }
+.fire .fire-liability td:last-child {
+  color: var(--muted);
+  font-size: 12px;
+}
 .fire tr > :first-child {
   text-align: left;
 }

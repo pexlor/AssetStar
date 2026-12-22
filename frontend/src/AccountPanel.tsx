@@ -34,6 +34,29 @@ function money(n: number, c = "CNY") {
     maximumFractionDigits: 2,
   });
 }
+// signedMoney 将负债金额按负值展示，数据库与核对接口仍保持正数。
+function signedMoney(amount: number, category: string, currency = "CNY") {
+  return money(category === "liability" ? -amount : amount, currency);
+}
+// changeActionLabel 根据记录类别区分资产与负债的变更名称。
+function changeActionLabel(change: Change) {
+  const items = [...(change.before ?? []), ...(change.after ?? [])];
+  const liabilityOnly = items.length > 0 && items.every(/* 判断本次变更是否全部为负债。 */ (x) => x.category === "liability");
+  if (change.kind === "asset_create") return liabilityOnly ? "新增负债" : "新增资产";
+  if (change.kind === "asset_edit") return liabilityOnly ? "修改负债" : "修改资产";
+  if (change.kind === "asset_archive") return liabilityOnly ? "归档负债" : "归档资产";
+  return actions[change.kind] ?? change.kind;
+}
+// changeTitle 组合撤销前缀与资产或负债的变更名称。
+function changeTitle(change: Change) {
+  return (change.undo_of ? "撤销 · " : "") + changeActionLabel(change);
+}
+// itemSummary 统计账户内的资产与负债数量，供账户列表摘要使用。
+function itemSummary(items: Entry[]) {
+  const liabilities = items.filter(/* 统计负债记录。 */ (x) => x.category === "liability").length;
+  const assets = items.length - liabilities;
+  return `${assets} 项资产${liabilities ? ` · ${liabilities} 项负债` : ""}`;
+}
 // date 将数据库 UTC 日期转换为上海日期。
 function date(s: string) {
   return s
@@ -117,6 +140,9 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
         /* 逐行对照归属、数量与实际余额。 */ (x, i) => {
           const prev = c.before?.[i];
           const amount = c.kind === "pending" && !c.undo_of ? x.observation.amount : x.amount;
+          const previousAmount = prev ? (prev.category === "liability" ? -prev.amount : prev.amount) : 0;
+          const currentAmount = x.category === "liability" ? -amount : amount;
+          const netChange = prev && prev.currency === x.currency && amount !== prev.amount ? currentAmount - previousAmount : null;
           return (
             <div key={x.id}>
               {x.name} ·{" "}
@@ -129,15 +155,15 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
                       {prev.quantity != null && prev.quantity !== x.quantity
                         ? prev.quantity + (prev.category === "stock" ? " 股 · " : " 份 · ")
                         : ""}
-                      {money(prev.amount, prev.currency)} →{" "}
+                      {money(previousAmount, prev.currency)} →{" "}
                     </>
                   )}
                   {x.quantity != null ? x.quantity + (x.category === "stock" ? " 股 · " : " 份 · ") : ""}
-                  {money(amount, x.currency)}
-                  {prev && prev.currency === x.currency && amount !== prev.amount && (
+                  {money(currentAmount, x.currency)}
+                  {netChange !== null && (
                     <>
-                      （{amount > prev.amount ? "+" : ""}
-                      {money(amount - prev.amount, x.currency)}）
+                      （{netChange > 0 ? "+" : ""}
+                      {money(netChange, x.currency)}）
                     </>
                   )}
                 </>
@@ -153,7 +179,7 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
               /* 展示各账户的人民币变化。 */ ([id, value]) => (
                 <div key={id}>
                   {accountName(Number(id))}{" "}
-                  <b>
+                  <b className={value < 0 ? "negative" : ""}>
                     {value > 0 ? "+" : ""}
                     {money(value)}
                   </b>
@@ -161,8 +187,8 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
               ),
             )}
             <div>
-              总资产变化{" "}
-              <b>
+              净资产变化{" "}
+              <b className={c.impact.delta < 0 ? "negative" : ""}>
                 {c.impact.delta > 0 ? "+" : ""}
                 {money(c.impact.delta)}
               </b>
@@ -279,7 +305,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
         return;
       }
       clear();
-      setNotice("已保存 · " + (change.undo_of ? "撤销" : "") + actions[change.kind]);
+      setNotice("已保存 · " + changeTitle(change));
       if (change.account) {
         setDetail(!change.account.archive);
         setID(change.account.archive ? null : change.account.id);
@@ -458,13 +484,12 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
         {preview && (
           <div className="ab-box ab-review">
             <h3>
-              {preview.change.undo_of ? "撤销 · " : ""}
-              {actions[preview.change.kind]}
+              {changeTitle(preview.change)}
             </h3>
             <ChangeDetail change={preview.change} accounts={book.accounts} />
             <p>
               {preview.change.kind === "assign"
-                ? "仅调整归属，总资产保持不变。"
+                ? "仅调整归属，净资产保持不变。"
                 : preview.change.kind === "pending"
                   ? "仅保存核对记录，账面余额保持不变。"
                   : preview.change.kind === "balance"
@@ -544,12 +569,12 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
             <form className="ab-box ab-review" onSubmit={reconcile}>
               <h3>核对 · {check.name}</h3>
               <p>
-                账面 {money(check.amount, check.currency)}{" "}
+                账面 {signedMoney(check.amount, check.category, check.currency)}{" "}
                 {check.quantity != null ? " · 持有 " + check.quantity : ""}
               </p>
               {cash && (
                 <label>
-                  实际余额（{check.currency}）
+                  {check.category === "liability" ? "实际负债余额" : "实际余额"}（{check.currency}）
                   <input
                     name="amount"
                     type="text"
@@ -561,6 +586,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                         : check.amount) / 100
                     ).toFixed(2)}
                   />
+                  {check.category === "liability" && <small>按正数填写，保存后自动从净资产扣除</small>}
                 </label>
               )}
               <div className="ab-tools">
@@ -577,7 +603,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                       }
                     }
                   >
-                    修改资产
+                    {check.category === "liability" ? "修改负债" : "修改资产"}
                   </button>
                 )}
                 <button type="button" onClick={clear}>
@@ -593,8 +619,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                   <div className="ab-line" key={c.id}>
                     <div>
                       <b>
-                        {c.undo_of ? "撤销 · " : ""}
-                        {actions[c.kind]}
+                        {changeTitle(c)}
                       </b>
                       <small>{date(c.date)} · 手动操作</small>
                       <ChangeDetail change={c} accounts={book.accounts} />
@@ -615,15 +640,15 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
             </div>
           ) : tab === "待核对" ? (
             <div>
-              {pending.length === 0 && <p>暂无待核对差异。可从账户明细选择资产核对。</p>}
+              {pending.length === 0 && <p>暂无待核对差异。可从账户明细选择资产或负债核对。</p>}
               {pending.map(
                 /* 展示用户暂存的实际金额。 */ (x) => (
                   <div className="ab-line" key={x.id}>
                     <div>
                       <b>{x.name}</b>
                       <small>
-                        {date(x.observation.date)} · 账面 {money(x.amount, x.currency)} · 暂存{" "}
-                        {money(x.observation.amount, x.observation.currency)}
+                        {date(x.observation.date)} · 账面 {signedMoney(x.amount, x.category, x.currency)} · 暂存{" "}
+                        {signedMoney(x.observation.amount, x.category, x.observation.currency)}
                       </small>
                     </div>
                     <button onClick={/* 核对当前明细。 */ () => setCheck(x)}>继续核对</button>
@@ -655,13 +680,13 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                       <span>
                         <b>{g.name}</b>
                         <small>
-                          {kinds[g.kind]} · {g.items.length} 项资产
+                          {kinds[g.kind]} · {itemSummary(g.items)}
                           {g.items.some(/* 标记未处理的差异。 */ (x) => x.observation.source === "pending")
                             ? " · 待核对"
                             : ""}
                         </small>
                       </span>
-                      <b>
+                      <b className={g.total < 0 ? "negative" : ""}>
                         {g.complete ? "" : "部分 "}
                         {money(g.total)}
                       </b>
@@ -698,7 +723,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                           }}>调整归属</button>
                         )}
                         <button onClick={/* 在当前账户新增资产。 */ () => onAdd(current.id)}>
-                          ＋ 记录资产
+                          ＋ 记录资产/负债
                         </button>
                       </>
                     ))}
@@ -706,7 +731,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                 </div>
                 {tab === "账户历史" ? (
                   <>
-                    <p>最近 365 个有记录的日期 · 按当日归属汇总</p>
+                    <p>最近 365 个有记录的日期 · 按当日归属汇总为净资产</p>
                     {!history.length && <p>暂无账户快照</p>}
                     {history.map(
                       /* 历史保持原日归属。 */ (d) => (
@@ -719,8 +744,8 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                   </>
                 ) : (
                   <>
-                    {current.items.length === 0 && <p>{current.id === 0 ? "暂无待分配资产。" : "暂无资产，可记录新资产或从其他账户调整归属。"}</p>}
-                    {current.items.length > 0 && !active.length && <p>新建账户后，即可为这些资产分配账户。</p>}
+                    {current.items.length === 0 && <p>{current.id === 0 ? "暂无待分配资产或负债。" : "暂无资产或负债，可记录新记录或从其他账户调整归属。"}</p>}
+                    {current.items.length > 0 && !active.length && <p>新建账户后，即可为这些资产或负债分配账户。</p>}
                     {showSelection && (
                       <form onSubmit={move} className="ab-tools ab-move">
                         <label>
@@ -778,10 +803,11 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
                               <b>{x.name}</b>
                             </label>
                             {x.observation.source === "pending" && <small>差异待核对</small>}
+                            {x.category === "liability" && <small>负债</small>}
                             {x.quantity != null && <small>持有 {x.quantity}</small>}
                           </div>
                           <div className="ab-value">
-                            <b>{money(x.amount, x.currency)}</b>
+                            <b className={x.category === "liability" ? "negative" : ""}>{signedMoney(x.amount, x.category, x.currency)}</b>
                             {!adjusting && <div className="ab-tools">
                               <button onClick={/* 核对当前明细。 */ () => setCheck(x)}>核对</button>
                               <button onClick={/* 查看资产详情。 */ () => onEdit(x)}>详情</button>

@@ -3,6 +3,7 @@
 package service
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -118,5 +119,41 @@ func TestRetirementAggregateBound(t *testing.T) {
 				t.Fatal("aggregate beyond safe integer accepted")
 			}
 		})
+	}
+}
+
+// TestRetirementAndSnapshotDeductLiabilities 验证负债扣减当前资产、退休进度与每日历史快照。
+func TestRetirementAndSnapshotDeductLiabilities(t *testing.T) {
+	db, err := database.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO users(email,display_name,password_hash,password_salt) VALUES('liability@example.test','test','hash','salt')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO assets(user_id,name,category,amount,currency) VALUES(1,'存款','deposit',100000,'CNY'),(1,'负债','liability',30000,'CNY')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO retirement_goal_items(user_id,name,category,amount,currency) VALUES(1,'目标','deposit',100000,'CNY')`); err != nil {
+		t.Fatal(err)
+	}
+	summary, err := RetirementFor(db, 1)
+	if err != nil || summary.CurrentCNY != 70000 || summary.LiquidCNY != 70000 || math.Abs(summary.Progress-70) > 1e-9 {
+		t.Fatalf("retirement %+v %v", summary, err)
+	}
+	if ok, err := NewLedger(db).Snapshot(1, "test"); err != nil || !ok {
+		t.Fatalf("snapshot %v %v", ok, err)
+	}
+	var total int64
+	if err := db.QueryRow(`SELECT total_cny FROM asset_history WHERE user_id=1`).Scan(&total); err != nil || total != 70000 {
+		t.Fatalf("snapshot total %d %v", total, err)
+	}
+	if _, err := db.Exec(`INSERT INTO assets(user_id,name,category,amount,currency) VALUES(1,'外币负债','liability',100,'USD')`); err != nil {
+		t.Fatal(err)
+	}
+	summary, err = RetirementFor(db, 1)
+	if err != nil || summary.Complete || len(summary.MissingCurrencies) != 1 || summary.MissingCurrencies[0] != "USD" {
+		t.Fatalf("missing rate %+v %v", summary, err)
 	}
 }

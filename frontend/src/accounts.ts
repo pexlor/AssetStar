@@ -19,8 +19,8 @@ export type Entry = Asset & {
   price_date: string;
   observation: { id: number; amount: number; currency: string; source: string; date: string };
 };
-// Book 表示后端同一读事务返回的完整视图。
-export type Book = { assets: Entry[]; accounts: Account[]; total_cny: number; complete: boolean };
+// Book 表示后端同一读事务返回的完整视图，total_cny 为扣除负债后的净资产。
+export type Book = { assets: Entry[]; accounts: Account[]; assets_cny: number; liabilities_cny: number; total_cny: number; complete: boolean };
 // Change 描述预览或已提交的批次。
 export type Change = {
   receipt?:import("./salary").Receipt;
@@ -47,7 +47,7 @@ export function groupAccounts(accounts: Account[], assets: Entry[]) {
       return {
         ...a,
         items,
-        total: items.reduce(/* 汇总可计算的金额。 */ (s, x) => s + (x.cny ?? 0), 0),
+        total: items.reduce(/* 汇总带符号人民币金额，负债已由后端返回负值。 */ (s, x) => s + (x.cny ?? 0), 0),
         complete: items.every(/* 缺汇率时不展示为完整余额。 */ (x) => x.cny !== null),
       };
     },

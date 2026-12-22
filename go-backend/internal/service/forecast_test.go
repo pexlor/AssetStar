@@ -179,3 +179,40 @@ func TestForecastRetirementIncludesEveryAsset(t *testing.T) {
 		t.Fatalf("date %s", out.RetirementDate)
 	}
 }
+
+// TestForecastLiabilitiesReduceNetWorthWithoutReturns 验证负债只按固定金额扣减净资产、不产生收益且同步影响退休进度。
+func TestForecastLiabilitiesReduceNetWorthWithoutReturns(t *testing.T) {
+	in := ForecastInput{AsOf: day("2026-01-01"), Rates: map[string]float64{"CNY": 1}, Target: 100000,
+		Assets:      []ForecastHolding{{ID: 1, Category: "deposit", Currency: "CNY", Amount: 100000, AnnualRate: 10}},
+		Liabilities: []ForecastHolding{{ID: 2, Category: "liability", Currency: "CNY", Amount: 20000, AnnualRate: 50}},
+	}
+	out, err := SimulateForecast(in, ForecastOptions{Years: 1, Paths: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Assets) != 1 || out.Series[0].P50 != 80000 || math.Abs(float64(out.Series[1].P50)-90000) > 1 {
+		t.Fatalf("liability forecast %+v", out.Series)
+	}
+	response := ForecastFromSnapshot(in, Retirement{Complete: true, TargetCNY: 100000}, nil, ForecastOptions{Years: 1, Paths: 1})
+	if response.Retirement.LiquidCNY != 80000 || response.Retirement.Progress != 80 {
+		t.Fatalf("liability retirement %+v", response.Retirement)
+	}
+}
+
+// TestForecastLiabilityRequiresValidNetWorthAndFX 验证净资产为负或外币负债缺少汇率历史时明确拒绝预测。
+func TestForecastLiabilityRequiresValidNetWorthAndFX(t *testing.T) {
+	in := ForecastInput{AsOf: day("2026-01-01"), Rates: map[string]float64{"CNY": 1},
+		Assets:      []ForecastHolding{{ID: 1, Category: "deposit", Currency: "CNY", Amount: 10000}},
+		Liabilities: []ForecastHolding{{ID: 2, Category: "liability", Currency: "CNY", Amount: 20000}},
+	}
+	if _, err := SimulateForecast(in, ForecastOptions{Years: 1, Paths: 1}); err == nil || !strings.Contains(err.Error(), "净资产为负") {
+		t.Fatalf("negative net worth accepted: %v", err)
+	}
+	foreign := ForecastInput{AsOf: day("2026-01-01"), Rates: map[string]float64{"CNY": 1, "USD": 7},
+		Assets:      []ForecastHolding{{ID: 1, Category: "deposit", Currency: "CNY", Amount: 100000}},
+		Liabilities: []ForecastHolding{{ID: 2, Category: "liability", Currency: "USD", Amount: 100}},
+	}
+	if _, err := SimulateForecast(foreign, ForecastOptions{Years: 1, Paths: 1}); err == nil || !strings.Contains(err.Error(), "历史汇率") {
+		t.Fatalf("missing liability FX history accepted: %v", err)
+	}
+}

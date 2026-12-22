@@ -1,0 +1,40 @@
+README.md
+  h_98f6acd36e7809 40
+frontend/src/Dashboard.tsx
+  h_98f6acd36e7809 627
+frontend/src/DataExport.tsx
+  h_98f6acd36e7809 3,8-16,19,24-31,33,35-37,45-49,81-132,144,148-155,163,173,176-206
+frontend/src/data-export.ts
+  h_98f6acd36e7809 2-5,30-46
+frontend/src/globals.css
+  h_98f6acd36e7809 460-483
+frontend/tests/data-export.test.mjs
+  h_98f6acd36e7809 20-35
+go-backend/README.md
+  h_98f6acd36e7809 21-22
+go-backend/docs/accounts.md
+  h_98f6acd36e7809 9,17,27,36-38,40,46
+go-backend/docs/cli-api.md
+  h_98f6acd36e7809 138,148-149,159-202
+go-backend/internal/database/backup_tables.go
+  h_98f6acd36e7809 41-81
+go-backend/internal/httpapi/backup.go
+  h_98f6acd36e7809 1-1172
+go-backend/internal/httpapi/backup_test.go
+  h_98f6acd36e7809 1-717
+go-backend/internal/httpapi/export.go
+  h_98f6acd36e7809 41-43,139-147,171,248-273,292-293,295,297-298,397
+go-backend/internal/httpapi/handlers.go
+  h_98f6acd36e7809 58-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "19fc2ff4eb58e59dc9163e303e15f14bf471b8cf",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

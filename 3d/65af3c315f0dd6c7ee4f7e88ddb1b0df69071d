@@ -1,0 +1,58 @@
+README.md
+  h_98f6acd36e7809 36,38-40,44-49,54,63-64
+frontend/src/AccountPanel.tsx
+  h_98f6acd36e7809 20,131,144-145,147,164-165
+frontend/src/Dashboard.tsx
+  h_98f6acd36e7809 5,48-50,468,563-565,581,695,779-787,789,793,925,929,938,940
+frontend/src/TermPanel.tsx
+  h_98f6acd36e7809 1-98
+frontend/src/accounts.ts
+  h_98f6acd36e7809 26
+frontend/src/terms.css
+  h_98f6acd36e7809 1-10
+frontend/src/terms.ts
+  h_98f6acd36e7809 1-19
+frontend/tests/terms.test.mjs
+  h_98f6acd36e7809 1-16
+go-backend/docs/cli-api.md
+  h_98f6acd36e7809 26,37,46,79,83,147-156
+go-backend/internal/database/backup_capture.go
+  h_98f6acd36e7809 61-62,66
+go-backend/internal/database/backup_mysql.go
+  h_98f6acd36e7809 119-128,203,211
+go-backend/internal/database/backup_replication.go
+  h_98f6acd36e7809 103-111
+go-backend/internal/database/backup_tables.go
+  h_98f6acd36e7809 18
+go-backend/internal/database/sqlite.go
+  h_98f6acd36e7809 58-61,101-121
+go-backend/internal/database/terms_test.go
+  h_98f6acd36e7809 1-46
+go-backend/internal/httpapi/accounts.go
+  h_98f6acd36e7809 77,82-83,114-115
+go-backend/internal/httpapi/export.go
+  h_98f6acd36e7809 194-195
+go-backend/internal/httpapi/export_test.go
+  h_98f6acd36e7809 55
+go-backend/internal/httpapi/handlers.go
+  h_98f6acd36e7809 54
+go-backend/internal/httpapi/repayment_test.go
+  h_98f6acd36e7809 1-54
+go-backend/internal/service/account_changes.go
+  h_98f6acd36e7809 55-65,324,345,373,384-385
+go-backend/internal/service/assets.go
+  h_98f6acd36e7809 15-16,32,43,107-122,146,162-164,176,186,199-200,214,217-222,248
+go-backend/internal/service/repayment.go
+  h_98f6acd36e7809 1-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3d65af3c315f0dd6c7ee4f7e88ddb1b0df69071d",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

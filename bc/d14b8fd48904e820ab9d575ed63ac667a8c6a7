@@ -1,0 +1,74 @@
+frontend/src/AccountPanel.tsx
+  h_98f6acd36e7809 37-59,143-145,158,162-163,165-166,182,190-191,308,487,492,572,577,589,606,622,643,650-651,683,689,726,734,747-748,806,810
+frontend/src/Dashboard.tsx
+  h_98f6acd36e7809 21-22,81,362-374,376-377,388,390,393,395,397,412,459,478,526-527,573-574,627,632,635-639,641,655,680,706-707,724,728-731,736-737,740,743,761,772,775,781-782,807,810,844,853,855,860,883,889,910-911,919,921
+frontend/src/ForecastPanel.tsx
+  h_98f6acd36e7809 58
+frontend/src/Freedom.tsx
+  h_98f6acd36e7809 98,162,166,187,245,290-303,308
+frontend/src/accounts.ts
+  h_98f6acd36e7809 22-23,50
+frontend/src/freedom-math.ts
+  h_98f6acd36e7809 55-65,76-77,83,85
+frontend/src/freedom.css
+  h_98f6acd36e7809 148-151
+frontend/src/globals.css
+  h_98f6acd36e7809 78-80,171
+frontend/src/holdings.ts
+  h_98f6acd36e7809 5,22-23,49-50
+frontend/src/portfolio.ts
+  h_98f6acd36e7809 12-15,22-32,35,37-41,52-53,105
+frontend/tests/accounts.test.mjs
+  h_98f6acd36e7809 24-43
+frontend/tests/freedom.test.mjs
+  h_98f6acd36e7809 3,44-72
+frontend/tests/holdings.test.mjs
+  h_98f6acd36e7809 35-46
+frontend/tests/market-cache.test.mjs
+  h_98f6acd36e7809 41-44
+frontend/tests/portfolio.test.mjs
+  h_98f6acd36e7809 78-99
+go-backend/internal/httpapi/accounts_test.go
+  h_98f6acd36e7809 4,195-258
+go-backend/internal/httpapi/assets_api_test.go
+  h_98f6acd36e7809 162-187
+go-backend/internal/httpapi/forecast.go
+  h_98f6acd36e7809 104-108
+go-backend/internal/httpapi/freedom_test.go
+  h_98f6acd36e7809 15
+go-backend/internal/httpapi/portfolio_api_test.go
+  h_98f6acd36e7809 6,58-85
+go-backend/internal/service/accounts.go
+  h_98f6acd36e7809 42,44-50,102,159,163-174,179,196,206-215
+go-backend/internal/service/assets.go
+  h_98f6acd36e7809 111,125-127,131-141
+go-backend/internal/service/forecast.go
+  h_98f6acd36e7809 21,26,173-177,185-189,394-398,400-402,504-508
+go-backend/internal/service/forecast_backtest.go
+  h_98f6acd36e7809 79-88,144-157
+go-backend/internal/service/forecast_backtest_test.go
+  h_98f6acd36e7809 85-101
+go-backend/internal/service/forecast_execution.go
+  h_98f6acd36e7809 6,25-32,51-58
+go-backend/internal/service/forecast_store.go
+  h_98f6acd36e7809 169,171-175,221-223,230-234,290-292,294
+go-backend/internal/service/forecast_test.go
+  h_98f6acd36e7809 182-218
+go-backend/internal/service/ledger.go
+  h_98f6acd36e7809 57,260,338-340,342-350,353
+go-backend/internal/service/ledger_test.go
+  h_98f6acd36e7809 6,124-159
+go-backend/internal/service/portfolio.go
+  h_98f6acd36e7809 18,20-32,47,75,78-80,97-117,119,130,133-134,147-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bcd14b8fd48904e820ab9d575ed63ac667a8c6a7",
+  "prompts": {},
+  "humans": {
+    "h_98f6acd36e7809": {
+      "author": "pexlor <pexlor@pexlordeMacBook-Air.local>"
+    }
+  }
+}

@@ -55,6 +55,10 @@ func Open(dataDir string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
+	if err = migrateTerms(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err = migrateDailyBars(db); err != nil {
 		db.Close()
 		return nil, err
@@ -94,3 +98,24 @@ CREATE TABLE IF NOT EXISTS asset_history(id INTEGER PRIMARY KEY AUTOINCREMENT,us
 CREATE INDEX IF NOT EXISTS assets_user_id_idx ON assets(user_id);
 CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS market_returns_lookup_idx ON market_returns(category,code,lookback_days,calculation_date);`
+
+// migrateTerms 给旧账本补上期限与借款成本，已有数据默认无期限、不计息。
+func migrateTerms(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, col := range []struct{ name, definition string }{{"due_date", "TEXT NOT NULL DEFAULT ''"}, {"debt_rate", "REAL NOT NULL DEFAULT 0"}} {
+		var exists bool
+		if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('assets') WHERE name=?)", col.name).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			if _, err = tx.Exec("ALTER TABLE assets ADD COLUMN " + col.name + " " + col.definition); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
+}

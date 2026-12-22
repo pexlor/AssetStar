@@ -23,7 +23,7 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 - 写入金额参数使用主货币单位：`amount: 100` 表示 100 元/美元等。
 - 资产 `amount`、工资/储蓄/奖金及退休目标响应金额均为整数分；新增响应标注 `moneyUnit: "minor"`。期权每份 `strikePrice`、`marketPrice` 在请求和响应中均为所选币种的主单位，详见 [收入到账与退休预测](compensation.md)。
 - 薪资日历响应中的金额和基数均为整数分并标注 `moneyUnit: "minor"`；保存计薪配置时请求金额使用主货币单位元。
-- 总览使用 `totalCnyMinor` / `valueCnyMinor`，单位是人民币分；`share` 为 0–1 的比例。
+- 总览使用 `totalCnyMinor` / `valueCnyMinor`，单位是人民币分；`totalCnyMinor` 为扣除负债后的净资产，`assetsCnyMinor` 和 `liabilitiesCnyMinor` 分别为资产合计与负债金额大小；`share` 为 0–1 的比例。
 - `annualRate` 写入值为百分数，`2` 表示 2%；这是预测假设，不是真实个人投资收益。
 - 日期筛选采用 `YYYY-MM-DD`，资产历史为 Asia/Shanghai 的业务日期。
 - 总览的 `valuationBasis: "stored_assets"` 表示当前已保存市值，不承诺实时行情；`generatedAt` 仅为响应生成时间。行情日期和汇率日期需分别解释。
@@ -34,7 +34,7 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 |---|---|---|
 | `GET /api/assets` | 可选 `name`（不区分大小写包含匹配）、`code`（不区分大小写精确匹配）、`category`、`includeArchived=true` | `assets` 列表，默认排除归档 |
 | `GET /api/assets?id=…` | 正整数 ID，可选 `includeArchived=true` | `asset`，默认归档记录视为不存在 |
-| `GET /api/portfolio/summary` | 无 | 总额、类别/币种汇总、assetCount、汇率日期与 stale；不会写资产或快照 |
+| `GET /api/portfolio/summary` | 无 | 净资产总额、资产与负债合计、类别/币种汇总、assetCount（非负债资产数量）、汇率日期与 stale；不会写资产或快照 |
 | `GET /api/history` | 可选 `from`、`to`、`limit`（默认 365，最多 3650） | 范围内最近 limit 条，以日期升序返回；范围包含两端 |
 | `GET /api/income` | 无 | `income`，包含 version |
 | `GET /api/salary-calendar` | 可选 `month=YYYY-MM`，默认当前上海月份 | `month`、`settings`（含 version）、`days`、`summary` 和 `moneyUnit: "minor"`；`summary` 始终按当前上海时刻计算 |
@@ -43,7 +43,7 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 | `GET /api/market` | 指定 `code`、`category`、`days`；不指定 code 查询当前证券持仓 | 复用现有行情格式，含来源、日期、可能的 stale / errors |
 | `GET /api/exchange-rates` | 可选 `refresh=1` | 复用现有 rates、date、stale；此查询可能更新公共汇率缓存 |
 
-总览缺少所需币种汇率时 `complete: false`、`totalCnyMinor: null`、`missingRates` 列出缺失币种。无法完整换算的分组金额与占比为 null；完整总额不可用时所有占比为 null。`rateDates` 保留各币种日期，`rateDate` 是本次涉及外币汇率中最早的日期。仅人民币资产不需要外币汇率。
+总览缺少所需币种汇率时 `complete: false`、`totalCnyMinor: null`、`assetsCnyMinor: null`、`liabilitiesCnyMinor: null`、`missingRates` 列出缺失币种。`byCategory` 与 `byCurrency` 中负债以负值计入，占比分母为正资产合计；无法完整换算的分组金额与占比为 null，完整总额不可用时所有占比为 null。`rateDates` 保留各币种日期，`rateDate` 是本次涉及外币汇率中最早的日期。仅人民币资产和负债不需要外币汇率。
 
 资产总额变化可能包含入金、出金和人工修改。当前系统没有完整交易流水，不能将历史总额差额直接解释为投资盈亏。
 
@@ -76,11 +76,11 @@ CLI 只能通过 HTTP 访问本服务。默认部署入口是 `http://localhost:
 
 定投功能已移除，资产接口不再接受 investmentStrategy、investmentAmount，也不返回对应字段。旧数据库字段仅保留用于历史备份兼容。
 
-资产类别为 stock、fund、money、deposit、housing、fixed。stock/fund 必须带非空证券代码与大于零的 quantity。金额大于零，至少 0.01；收入字段可为零。支持的币种为 CNY、USD、HKD、EUR、JPY、GBP、SGD、AUD、CAD、CHF。
+资产类别为 stock、fund、money、deposit、housing、fixed、liability。stock/fund 必须带非空证券代码与大于零的 quantity；liability 按正数金额保存，不接受 code 或 quantity，并以负值计入净资产，不产生收益。金额大于零，至少 0.01；收入字段可为零。支持的币种为 CNY、USD、HKD、EUR、JPY、GBP、SGD、AUD、CAD、CHF。
 
 估值刷新获取行情后再提交事务。如果期间持仓版本改变或归档，返回 version_conflict，不应用那次刷新。部分行情失败时保留失败资产原估值，响应 complete 为 false，并在 errors 逐项说明；成功项目仍可写入。snapshotRecorded 为 false 时不能宣称历史已记录，通常是缺失汇率。重试已成功请求直接返回原响应，不重新获取行情。
 
-每天只有一个资产总额快照：实际资产变更/归档会更新当日快照，过去日期的历史保持原值。只有修改工资或退休计划不会改变资产历史。
+每天只有一个资产快照，`total_cny` 为扣除负债后的净资产：实际资产或负债变更/归档会更新当日快照，过去日期的历史保持原值。只有修改工资或退休计划不会改变资产历史。
 
 ## 薪资日历
 
@@ -144,3 +144,13 @@ curl -X PATCH "$ASSETSTAR_BASE_URL/api/assets" \
 股票/基金行情和年化按所选资产关联证券去重。汇率仅包含这些资产币种；快照按用户及资产隔离。CSV 带 UTF-8 BOM 和中文表头；金额为原币种主单位，利率为百分数，空历史保留表头。ZIP 每类一份 CSV，附行数及单位说明。表格导入时将证券代码列设为文本以保留前导零。
 
 例：`/api/export?datasets=assets,prices&assetIds=1,2&from=2026-01-01&to=2026-10-05` 下载 ZIP。客户端按 `Content-Disposition` 保存二进制响应，错误仍为 JSON。导出大小上限 64 MiB，超出时缩小资产或日期范围。
+
+## 到期与还款
+
+资产新增与修改支持 `due_date`（存款到期日或负债下次还款日，YYYY-MM-DD，空字符串清除）和 `debt_rate`（借款年利率百分数）。未提供的字段在 PATCH 时保持原值。
+
+`POST /api/repayments` 支持幂等键、预览和最近一笔撤销。示例中还款本金 100 元、实付利息 5 元，均以原币分提交。省略存款编号及版本表示账外付款，省略下次日期表示清除提醒。
+
+```json
+{"id":2,"version":1,"principal":10000,"interest":500,"deposit_id":1,"deposit_version":1,"next_date":"2027-01-15"}
+```

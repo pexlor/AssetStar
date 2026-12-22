@@ -58,11 +58,12 @@ func initializeCapture(ctx context.Context, db *sql.DB, reset bool) (string, err
 		// An existing source keeps its identity and checkpoint while additive
 		// application tables acquire capture and an initial row seed.
 		for _, table := range backupTables {
-			if !isAdditiveBackupTable(table.name) {
+			// 旧资产触发器未捕获期限，升级后重建并补录一次当前值。
+			if table.name != "assets" && !isAdditiveBackupTable(table.name) {
 				continue
 			}
 			var triggers int
-			if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN (?,?,?)`, "backup_capture_"+table.name+"_insert", "backup_capture_"+table.name+"_update", "backup_capture_"+table.name+"_delete").Scan(&triggers); err != nil {
+			if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN (?,?,?) AND (? <> 'assets' OR name LIKE '%_delete' OR sql LIKE '%debt_rate%')`, "backup_capture_"+table.name+"_insert", "backup_capture_"+table.name+"_update", "backup_capture_"+table.name+"_delete", table.name).Scan(&triggers); err != nil {
 				return "", err
 			}
 			if triggers == 3 {

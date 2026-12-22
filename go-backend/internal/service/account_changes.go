@@ -52,16 +52,17 @@ func CompareAccounts(before, after AccountBook) *AccountImpact {
 
 // ChangeSet 同一事务的变更前后镜像按下标配对，作为预览、审计及反向操作依据。
 type ChangeSet struct {
-	Receipt *Receipt       `json:"receipt,omitempty"`
-	Impact  *AccountImpact `json:"impact,omitempty"`
-	ID      int64          `json:"id"`
-	Kind    string         `json:"kind"`
-	Before  []AccountAsset `json:"before"`
-	After   []AccountAsset `json:"after"`
-	Old     *Account       `json:"old,omitempty"`
-	Account *Account       `json:"account,omitempty"`
-	UndoOf  int64          `json:"undo_of"`
-	Date    string         `json:"date"`
+	Interest int64          `json:"interest,omitempty"` // 还款利息，单位为原币分。
+	Receipt  *Receipt       `json:"receipt,omitempty"`
+	Impact   *AccountImpact `json:"impact,omitempty"`
+	ID       int64          `json:"id"`
+	Kind     string         `json:"kind"`
+	Before   []AccountAsset `json:"before"`
+	After    []AccountAsset `json:"after"`
+	Old      *Account       `json:"old,omitempty"`
+	Account  *Account       `json:"account,omitempty"`
+	UndoOf   int64          `json:"undo_of"`
+	Date     string         `json:"date"`
 }
 
 // saveChange 记录一次变更，批次明细序列化在同一行，避免拆散操作。
@@ -320,7 +321,7 @@ func finishChange(tx *sql.Tx, uid int64, c ChangeSet) (ChangeSet, error) {
 		if err = snapshotAccounts(tx, uid, b, accountToday()); err != nil {
 			return c, err
 		}
-	case "receipt", "balance", "asset_create", "asset_edit", "asset_archive":
+	case "repayment", "receipt", "balance", "asset_create", "asset_edit", "asset_archive":
 		if _, err := SnapshotTx(tx, uid, "asset_change"); err != nil {
 			return c, err
 		}
@@ -341,6 +342,7 @@ func UndoLatest(tx *sql.Tx, uid, id int64) (ChangeSet, error) {
 	prev := history[0]
 	c.Kind = prev.Kind
 	c.Receipt = prev.Receipt
+	c.Interest = prev.Interest
 	c.UndoOf = id
 	if prev.Account != nil {
 		current, e := getAccount(tx, uid, prev.Account.ID)
@@ -368,7 +370,7 @@ func UndoLatest(tx *sql.Tx, uid, id int64) (ChangeSet, error) {
 		if e != nil {
 			return c, e
 		}
-		if x.LinkID != expected.LinkID || x.Observation.ID != expected.Observation.ID || x.ArchivedAt != nil && prev.Kind != "asset_archive" || x.Version != expected.Version && prev.Kind != "assign" && prev.Kind != "confirm" {
+		if x.LinkID != expected.LinkID || x.Observation.ID != expected.Observation.ID || x.ArchivedAt != nil && prev.Kind != "asset_archive" && prev.Kind != "repayment" || x.Version != expected.Version && prev.Kind != "assign" && prev.Kind != "confirm" {
 			return c, accountConflict("资产已有后续修改，无法直接撤销")
 		}
 		c.Before = append(c.Before, x)
@@ -379,8 +381,8 @@ func UndoLatest(tx *sql.Tx, uid, id int64) (ChangeSet, error) {
 			switch prev.Kind {
 			case "assign":
 				e = bindAsset(tx, uid, x.ID, old.AccountID)
-			case "receipt", "balance", "asset_edit", "asset_archive":
-				_, e = tx.Exec("UPDATE assets SET name=?,note=?,amount=?,quantity=?,currency=?,annual_rate=?,archived_at=NULL WHERE user_id=? AND id=?", old.Name, old.Note, old.Amount, old.Quantity, old.Currency, old.AnnualRate, uid, x.ID)
+			case "repayment", "receipt", "balance", "asset_edit", "asset_archive":
+				_, e = tx.Exec("UPDATE assets SET name=?,note=?,amount=?,quantity=?,currency=?,annual_rate=?,due_date=?,debt_rate=?,archived_at=NULL WHERE user_id=? AND id=?", old.Name, old.Note, old.Amount, old.Quantity, old.Currency, old.AnnualRate, old.DueDate, old.DebtRate, uid, x.ID)
 			}
 			if e == nil && old.Observation.ID != x.Observation.ID {
 				_, e = tx.Exec("DELETE FROM asset_observations WHERE user_id=? AND asset_id=? AND id=?", uid, x.ID, x.Observation.ID)

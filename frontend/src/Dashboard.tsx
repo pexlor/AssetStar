@@ -2,6 +2,7 @@
 
 "use client";
 
+import { Terms, TermFields, RepayForm } from "./TermPanel";
 import { Accounts, AccountPicker } from "./AccountPanel";
 import { DataExport } from "./DataExport";
 import Freedom from "./Freedom";
@@ -44,6 +45,9 @@ type MarketReturnMeta = {
 };
 // Asset 表示前端持仓数据及关联行情，金额以最小货币单位记录。
 export type Asset = {
+  due_date?: string;
+  debt_rate?: number;
+  archived_at?: string | null;
   id: number;
   version: number;
   name: string;
@@ -461,6 +465,7 @@ export default function Dashboard() {
         method: "POST",
         headers: mutationHeaders(),
         body: JSON.stringify({
+          due_date: form.get("due_date") || "", debt_rate: Number(form.get("debt_rate")),
           name: form.get("name"), category, code, account_id: Number(form.get("account_id")),
           amount: inputAmount, quantity, currency: inputCurrency, annualRate: rate, note: form.get("note"),
         }),
@@ -555,6 +560,9 @@ export default function Dashboard() {
         headers: mutationHeaders(),
         body: JSON.stringify({
           id: selected.id, version: selected.version,
+          due_date: form.get("due_date") ?? undefined,
+          debt_rate: form.has("debt_rate") ? Number(form.get("debt_rate")) : undefined,
+          annualRate: form.has("annualRate") ? Number(form.get("annualRate")) : undefined,
           amount: quantityAsset ? quantity! * currentPrice! : Number(form.get("amount")),
           quantity,
           currency: quantityAsset ? currency : form.get("currency"),
@@ -570,7 +578,7 @@ export default function Dashboard() {
       setAssets(/* 用接口返回的新记录替换同编号的资产，保留其他持仓。 */ (current) => current.map(/* 用接口返回的新记录替换同编号的资产，保留其他持仓。 */ (asset) => asset.id === updated.id ? updated : asset));
       setSelected(updated);
       await refreshHistory();
-      const savedField = quantityAsset ? "持有数量" : selected.category === "liability" ? "负债金额与币种" : "资产金额与币种";
+      const savedField = quantityAsset ? "持有数量" : selected.category === "liability" ? "负债信息" : "资产信息";
       setToast(data.snapshot ? `${savedField}已保存，今日历史已更新` : `${savedField}已保存，今日历史暂未更新`);
     } catch (error) {
       if (readingMarket) setPriceError(error instanceof Error ? error.message : "暂时无法读取实时价格");
@@ -684,6 +692,7 @@ export default function Dashboard() {
           </article>
         </section>
 
+        {(activeNav==="#overview" || activeNav==="#assets") && <Terms key={activeNav} assets={assets} overview={activeNav==="#overview"} edit={setSelected}/>}
         {inIncome && <section className="salary-page" aria-label="收入">
           <div className="income-tabs" aria-label="收入视图">
             {[["#income","收入概览"],["#salary","薪资日历"],["#payslips","工资单"],["#savings","储蓄计划"],["#income-settings","收入设置"]].map(
@@ -767,12 +776,21 @@ export default function Dashboard() {
         <aside className="detail-panel" role="dialog" aria-modal="true">
           <button className="modal-close" onClick={/* 更新选中的资产。 */ () => setSelected(null)} aria-label="关闭">×</button>
           <span className="asset-icon large" style={{ background: `${categoryMeta[selectedMarket.category].color}18`, color: categoryMeta[selectedMarket.category].color }}>{categoryMeta[selectedMarket.category].short}</span>
-          <span className="card-kicker">{categoryMeta[selectedMarket.category].name}</span><h2>{activeNav === "#assets" && !accountMode ? holdings.find(/* 对单笔详情沿用合并行名称。 */ row=>row.parts.some(part=>part.id===selectedMarket.id))?.name ?? selectedMarket.name : selectedMarket.name}</h2>{(activeNav !== "#assets" || accountMode) && <p>{selectedMarket.note || "暂无备注"}</p>}
+          <span className="card-kicker">{categoryMeta[selectedMarket.category].name}</span><h2>{activeNav === "#assets" && !accountMode && selectedMarket.category!=="deposit" ? holdings.find(/* 对单笔详情沿用合并行名称。 */ row=>row.parts.some(part=>part.id===selectedMarket.id))?.name ?? selectedMarket.name : selectedMarket.name}</h2>{(activeNav !== "#assets" || accountMode) && <p>{selectedMarket.note || "暂无备注"}</p>}
+          {selectedMarket.category==="liability" && <RepayForm key={selectedMarket.id+"-"+selectedMarket.version} debt={selectedMarket} assets={assets}
+            onLogout={/* 仅处理当前会话。 */ ()=>{if(activeUserId.current===user.id)setUser(null)}}
+            onDone={/* 同步两边余额并移除已结清的记录。 */ rows=>{
+              if(activeUserId.current!==user.id)return;
+              const changed=new Map(rows.map(/* 按编号对应还款后的记录。 */ a=>[a.id,a]));
+              setAssets(/* 保留本次还款以外的更新。 */ current=>current.map(/* 替换余额。 */ a=>changed.get(a.id)??a).filter(/* 排除已归档项。 */ a=>!a.archived_at));
+              setSelected(null);void refreshHistory();setToast("还款已登记，可在账户变更记录查看");
+            }}/>}
           <form className="asset-edit-form" key={`${selectedMarket.id}-${selectedMarket.version}`} onSubmit={updateAsset}>
-            <div className="edit-heading"><strong>{selectedMarket.category === "liability" ? "修改负债" : "修改资产"}</strong><span>{isQuantityAsset(selectedMarket) ? "修改数量后按最新价格重新计算市值" : selectedMarket.category === "liability" ? "仅可修改币种和负债金额" : "仅可修改币种和当前市值"}</span></div>
+            <div className="edit-heading"><strong>{selectedMarket.category === "liability" ? "修改负债" : "修改资产"}</strong><span>{isQuantityAsset(selectedMarket) ? "修改数量后按最新价格重新计算市值" : selectedMarket.category === "liability" ? "直接校正余额不会扣减存款" : selectedMarket.category === "deposit" ? "更新续存或转活期后的余额和利率" : "仅可修改币种和当前市值"}</span></div>
             {isQuantityAsset(selectedMarket)
               ? <label><span>持有{selectedMarket.category === "stock" ? "股数" : "份数"}</span><input required name="quantity" type="number" min="0.00000001" step="any" defaultValue={selectedMarket.quantity ?? ""} /></label>
               : <div className="form-two"><label><span>计价币种</span><select name="currency" defaultValue={selectedMarket.currency}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>{selectedMarket.category === "liability" ? "负债金额" : "当前市值"}</span><input required name="amount" type="number" min="0.01" step="0.01" defaultValue={(selectedMarket.amount / 100).toFixed(2)} /></label></div>}
+            <TermFields category={selectedMarket.category} asset={selectedMarket}/>
             <div className="asset-submit-row">
               <button className="save-edit-button" disabled={updating}>{updating ? "正在保存…" : "保存修改"}</button>
               {priceError && <MarketError label="查看实时价格异常" message={priceError} />}
@@ -904,11 +922,11 @@ function AssetForm({ onSubmit, saving, initialAccount, priceError }: /* 定义�
   const [currency, setCurrency] = useState<Currency>("CNY");
   const needsCode = ["stock", "fund", "money"].includes(category);
   const quantityAsset = category === "stock" || category === "fund";
-  const needsRate = ["deposit", "housing"].includes(category);
+  const needsRate = category === "housing";
   return <form className="asset-form" onSubmit={onSubmit}>
     <AccountPicker initial={initialAccount} />
     <label><span>资产/负债类型</span><select name="category" value={category} onChange={/* 更新新增资产类别。 */ (event) => setCategory(event.target.value as Category)}>{(Object.keys(categoryMeta) as Category[]).map(/* 为币种或资产类别渲染下拉选项。 */ (key) => <option value={key} key={key}>{categoryMeta[key].name}</option>)}</select></label>
-    <label><span>资产名称</span><input required name="name" placeholder={category === "liability" ? "例如：房贷" : category === "fixed" ? "例如：自住房产" : "例如：沪深300指数基金"} /></label>
+    <label><span>资产名称</span><input required name="name" placeholder={category === "liability" ? "例如：房贷" : category === "deposit" ? "例如：一年期存款" : category === "fixed" ? "例如：自住房产" : "例如：沪深300指数基金"} /></label>
     {needsCode && <label><span>{category === "stock" ? "股票代码" : "基金代码"}</span><input required name="code" inputMode="text" autoCapitalize="characters" placeholder="例如 510300、QQQ、VOO" maxLength={16} onChange={/* 更新资产币种。 */ (event) => {
       const code = event.target.value.trim();
       if (/^[a-z][a-z0-9.-]*$/i.test(code)) setCurrency("USD");
@@ -917,8 +935,9 @@ function AssetForm({ onSubmit, saving, initialAccount, priceError }: /* 定义�
     {quantityAsset
       ? <label><span>持有{category === "stock" ? "股数" : "份数"}</span><input required name="quantity" type="number" min="0.00000001" step="any" placeholder={category === "stock" ? "例如 100.5" : "例如 1250.75"} /><small>支持小数；保存时会读取最新价格并自动计算当前市值和计价币种</small></label>
       : <div className="form-two"><label><span>计价币种</span><select name="currency" value={currency} onChange={/* 更新资产币种。 */ (event) => setCurrency(event.target.value as Currency)}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>{category === "liability" ? "负债金额" : "当前市值"}（{currency}）</span><input required name="amount" type="number" min="0.01" step="0.01" placeholder={currency === "CNY" ? "100000" : "10000"} />{category === "liability" && <small>按正数填写，保存后自动从净资产扣除</small>}</label></div>}
+    <TermFields key={category} category={category}/>
     {needsRate && <label><span>年利率（%）</span><input required name="annualRate" type="number" step="0.01" min="0" placeholder="2.60" /></label>}
-    <label><span>备注</span><input name="note" placeholder={category === "liability" ? "可选，例如贷款银行或到期日" : "可选，例如到期日或用途"} /></label>
+    <label><span>备注</span><input name="note" placeholder={category === "liability" ? "可选，例如贷款银行" : "可选，例如用途"} /></label>
     <div className="asset-submit-row">
       <button className="primary-button submit" disabled={saving}>{saving ? "正在保存…" : "确认记录"}</button>
       {priceError && <MarketError label="查看实时价格异常" message={priceError} />}

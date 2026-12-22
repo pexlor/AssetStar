@@ -51,7 +51,7 @@ func (a *app) routes() http.Handler {
 	for _, route := range []string{"GET /api/accounts", "GET /api/asset-changes", "GET /api/accounts/history"} {
 		mux.HandleFunc(route, a.accountRead)
 	}
-	for _, route := range []string{"POST /api/accounts", "PATCH /api/accounts/{id}", "POST /api/asset-changes", "POST /api/asset-changes/{id}/undo"} {
+	for _, route := range []string{"POST /api/repayments", "POST /api/accounts", "PATCH /api/accounts/{id}", "POST /api/asset-changes", "POST /api/asset-changes/{id}/undo"} {
 		mux.HandleFunc(route, a.accountWrite)
 	}
 	mux.HandleFunc("/api/export", a.exportData)

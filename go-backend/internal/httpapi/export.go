@@ -191,8 +191,8 @@ func exportCSV(ctx context.Context, tx *sql.Tx, userID int64, assets []service.A
 	headers := []string{}
 	switch name {
 	case "assets":
-		headers = []string{"资产编号", "资产名称", "类别", "证券代码", "金额(原币种主单位)", "持有数量", "币种", "年化假设(%)", "备注", "创建时间", "归档时间"}
-		queries = append(queries, exportQuery{`SELECT id,name,category,code,amount,quantity,currency,annual_rate,note,created_at,archived_at FROM assets WHERE ` + filter + ` ORDER BY id`, args})
+		headers = []string{"资产编号", "资产名称", "类别", "证券代码", "金额(原币种主单位)", "持有数量", "币种", "年化假设(%)", "备注", "创建时间", "归档时间", "存款到期日或下次还款日", "借款年利率(%)"}
+		queries = append(queries, exportQuery{`SELECT id,name,category,code,amount,quantity,currency,annual_rate,note,created_at,archived_at,due_date,debt_rate FROM assets WHERE ` + filter + ` ORDER BY id`, args})
 	case "accounts":
 		headers = []string{"资产编号", "资产名称", "账户编号", "账户名称", "账户类型", "机构"}
 		queries = append(queries, exportQuery{`SELECT a.id,a.name,b.id,b.name,b.kind,b.institution FROM (SELECT * FROM assets WHERE ` + filter + `) a LEFT JOIN asset_account_links l ON l.user_id=a.user_id AND l.asset_id=a.id AND l.ended_at='' LEFT JOIN accounts b ON b.user_id=a.user_id AND b.id=l.account_id ORDER BY a.id`, args})

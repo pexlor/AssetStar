@@ -17,6 +17,7 @@ const actions: Record<string, string> = {
   edit: "编辑账户",
   archive: "归档账户",
   assign: "调整归属",
+  repayment: "登记还款",
   receipt: "收入到账",
   balance: "余额校正",
   pending: "暂存差异",
@@ -127,6 +128,7 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
     accounts.find(/* 按编号对应历史账户。 */ (a) => a.id === id)?.name ?? "待分配";
   return (
     <div className="ab-detail">
+      {c.kind==="repayment" && c.before?.[0] && <span>{c.before.length===1?"账本外付款":"存款付款"} · 利息 {money(c.interest??0,c.before[0].currency)}</span>}
       {c.receipt?.unpaid && <span>{c.receipt.slip.name} · 未发放</span>}
       {c.receipt && !c.receipt.unpaid && <span>{c.receipt.slip.name} · {c.receipt.received} · {money(c.receipt.actual,c.receipt.slip.currency)} · {c.receipt.target} {c.receipt.credit?"已入账":"仅确认"}</span>}
       {c.account && (
@@ -139,10 +141,10 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
       {c.after?.map(
         /* 逐行对照归属、数量与实际余额。 */ (x, i) => {
           const prev = c.before?.[i];
-          const amount = c.kind === "pending" && !c.undo_of ? x.observation.amount : x.amount;
-          const previousAmount = prev ? (prev.category === "liability" ? -prev.amount : prev.amount) : 0;
+          const amount = x.archived_at ? 0 : c.kind === "pending" && !c.undo_of ? x.observation.amount : x.amount;
+          const previousAmount = prev && !prev.archived_at ? (prev.category === "liability" ? -prev.amount : prev.amount) : 0;
           const currentAmount = x.category === "liability" ? -amount : amount;
-          const netChange = prev && prev.currency === x.currency && amount !== prev.amount ? currentAmount - previousAmount : null;
+          const netChange = prev && prev.currency === x.currency && currentAmount !== previousAmount ? currentAmount - previousAmount : null;
           return (
             <div key={x.id}>
               {x.name} ·{" "}
@@ -159,7 +161,8 @@ function ChangeDetail({ change: c, accounts }: { change: Change; accounts: Accou
                     </>
                   )}
                   {x.quantity != null ? x.quantity + (x.category === "stock" ? " 股 · " : " 份 · ") : ""}
-                  {money(currentAmount, x.currency)}
+                  {money(currentAmount, x.currency)}{x.archived_at && "（已归档）"}
+                  {prev && prev.due_date !== x.due_date && <small> · 日期 {prev.due_date || "未设"} → {x.due_date || "未设"}</small>}
                   {netChange !== null && (
                     <>
                       （{netChange > 0 ? "+" : ""}

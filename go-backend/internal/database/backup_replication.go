@@ -100,6 +100,15 @@ func applyBackupEvent(ctx context.Context, tx *sql.Tx, event BackupEvent) error 
 	if err := decodeBackupJSON(event.Row, &row); err != nil {
 		return err
 	}
+	// 已排队的旧版资产事件没有期限字段。
+	if table.name == "assets" && len(row) == len(table.columns)-2 {
+		if _, ok := row["due_date"]; !ok {
+			row["due_date"] = ""
+		}
+		if _, ok := row["debt_rate"]; !ok {
+			row["debt_rate"] = json.Number("0")
+		}
+	}
 	if len(row) != len(table.columns) {
 		return errors.New("incomplete backup row")
 	}

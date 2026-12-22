@@ -15,7 +15,7 @@ var backupTables = []backupTable{
 	{"api_tokens", fields("id,user_id,name,token_hash,scope,expires_at,created_at"), fields("id")},
 	{"mutation_requests", fields("user_id,operation,request_key,fingerprint,status,response,created_at"), fields("user_id,operation,request_key")},
 	{"operation_logs", fields("id,user_id,operation,request_key,response,created_at"), fields("id")},
-	{"assets", fields("id,user_id,name,category,code,amount,quantity,currency,annual_rate,investment_strategy,investment_amount,note,created_at,version,archived_at"), fields("id")},
+	{"assets", fields("id,user_id,name,category,code,amount,quantity,currency,annual_rate,investment_strategy,investment_amount,note,created_at,version,archived_at,due_date,debt_rate"), fields("id")},
 	{"income_settings", fields("user_id,monthly_salary,monthly_savings,annual_bonus,updated_at,compensation,version"), fields("user_id")},
 	{"freedom_settings", fields("user_id,settings,version,updated_at"), fields("user_id")},
 	{"salary_settings", fields("user_id,settings,version,updated_at"), fields("user_id")},

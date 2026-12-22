@@ -12,6 +12,8 @@ import (
 
 // Asset 表示持久化资产记录，包含市值、持仓数量、版本与归档状态。
 type Asset struct {
+	DueDate    string   `json:"due_date"`
+	DebtRate   float64  `json:"debt_rate"` // 借款年利率，仅供记录，不参与收益计算。
 	ID         int64    `json:"id"`
 	UserID     int64    `json:"user_id"`
 	Name       string   `json:"name"`
@@ -27,7 +29,7 @@ type Asset struct {
 	ArchivedAt *string  `json:"archived_at"`
 }
 
-const AssetColumns = "id,user_id,name,category,code,amount,quantity,currency,annual_rate,note,created_at,version,archived_at"
+const AssetColumns = "id,user_id,name,category,code,amount,quantity,currency,annual_rate,note,created_at,version,archived_at,due_date,debt_rate"
 
 // Queryer 抽象数据库和事务共有的查询能力，供业务读取逻辑复用。
 type Queryer interface {
@@ -38,7 +40,7 @@ type Queryer interface {
 // ScanAsset 按照统一字段顺序将数据库行读取为资产对象。
 func ScanAsset(s interface{ Scan(...any) error }) (Asset, error) {
 	var a Asset
-	err := s.Scan(&a.ID, &a.UserID, &a.Name, &a.Category, &a.Code, &a.Amount, &a.Quantity, &a.Currency, &a.AnnualRate, &a.Note, &a.CreatedAt, &a.Version, &a.ArchivedAt)
+	err := s.Scan(&a.ID, &a.UserID, &a.Name, &a.Category, &a.Code, &a.Amount, &a.Quantity, &a.Currency, &a.AnnualRate, &a.Note, &a.CreatedAt, &a.Version, &a.ArchivedAt, &a.DueDate, &a.DebtRate)
 	return a, err
 }
 
@@ -102,6 +104,22 @@ func Money(v float64, allowZero bool) (int64, error) {
 	return n, nil
 }
 
+// ValidateTerms 校验存款到期日或负债下次还款日，允许补录已过期记录。
+func ValidateTerms(category, due string, rate float64) error {
+	if due != "" {
+		if category != "deposit" && category != "liability" {
+			return invalid("仅存款和负债可设置日期")
+		}
+		if d, err := time.Parse(time.DateOnly, due); err != nil || d.Year() < 1 {
+			return invalid("日期无效，请填写 YYYY-MM-DD")
+		}
+	}
+	if math.IsNaN(rate) || rate < 0 || rate > 1000 || category != "liability" && rate != 0 {
+		return invalid("借款年利率无效")
+	}
+	return nil
+}
+
 // validAsset 校验资产类别、名称、币种、数量、收益率。
 func validAsset(a Asset) error {
 	if strings.TrimSpace(a.Name) == "" || len([]rune(a.Name)) > 120 || len([]rune(a.Note)) > 10000 || !Currency(a.Currency) || a.Amount <= 0 {
@@ -125,7 +143,7 @@ func validAsset(a Asset) error {
 	if a.Category == "liability" && a.Code != nil {
 		return invalid("负债不支持证券代码")
 	}
-	return nil
+	return ValidateTerms(a.Category, a.DueDate, a.DebtRate)
 }
 
 // IsLiability 判断资产类别是否属于负债，负债金额按正数保存但计入净资产时扣减。
@@ -141,7 +159,9 @@ func checkedAdd(a, b int64) (int64, bool) {
 
 // AssetCreate 承载新增资产输入，金额以主货币单位传入，可选数值通过指针表示。
 type AssetCreate struct {
-	AccountID                            int64 `json:"account_id"`
+	DueDate                              string  `json:"due_date"`
+	DebtRate                             float64 `json:"debt_rate"`
+	AccountID                            int64   `json:"account_id"`
 	Name, Category, Code, Currency, Note string
 	Amount, AnnualRate                   float64
 	Quantity                             *float64
@@ -153,7 +173,7 @@ func CreateAsset(tx *sql.Tx, userID int64, x AssetCreate) (Asset, error) {
 	if err != nil {
 		return Asset{}, err
 	}
-	a := Asset{UserID: userID, Name: strings.TrimSpace(x.Name), Category: x.Category, Amount: amount, Quantity: x.Quantity, Currency: strings.ToUpper(strings.TrimSpace(x.Currency)), AnnualRate: x.AnnualRate, Note: strings.TrimSpace(x.Note)}
+	a := Asset{DueDate: x.DueDate, DebtRate: x.DebtRate, UserID: userID, Name: strings.TrimSpace(x.Name), Category: x.Category, Amount: amount, Quantity: x.Quantity, Currency: strings.ToUpper(strings.TrimSpace(x.Currency)), AnnualRate: x.AnnualRate, Note: strings.TrimSpace(x.Note)}
 	if a.Currency == "" {
 		a.Currency = "CNY"
 	}
@@ -163,7 +183,7 @@ func CreateAsset(tx *sql.Tx, userID int64, x AssetCreate) (Asset, error) {
 	if err = validAsset(a); err != nil {
 		return a, err
 	}
-	res, err := tx.Exec(`INSERT INTO assets(user_id,name,category,code,amount,quantity,currency,annual_rate,note) VALUES(?,?,?,?,?,?,?,?,?)`, userID, a.Name, a.Category, a.Code, a.Amount, a.Quantity, a.Currency, a.AnnualRate, a.Note)
+	res, err := tx.Exec(`INSERT INTO assets(user_id,name,category,code,amount,quantity,currency,annual_rate,note,due_date,debt_rate) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, userID, a.Name, a.Category, a.Code, a.Amount, a.Quantity, a.Currency, a.AnnualRate, a.Note, a.DueDate, a.DebtRate)
 	if err != nil {
 		return a, err
 	}
@@ -176,6 +196,8 @@ func CreateAsset(tx *sql.Tx, userID int64, x AssetCreate) (Asset, error) {
 
 // AssetPatch 承载资产部分更新输入，指针区分未提供字段与显式零值。
 type AssetPatch struct {
+	DueDate    *string  `json:"due_date"`
+	DebtRate   *float64 `json:"debt_rate"`
 	ID         int64    `json:"id"`
 	Version    *int64   `json:"version"`
 	Name       *string  `json:"name"`
@@ -189,8 +211,14 @@ type AssetPatch struct {
 // PatchAsset 合并已提供的修改字段，校验后在事务中保存资产并返回最新记录。
 func PatchAsset(tx *sql.Tx, userID int64, before Asset, x AssetPatch) (Asset, error) {
 	after := before
-	if x.Name == nil && x.Note == nil && x.Amount == nil && x.Quantity == nil && x.Currency == nil && x.AnnualRate == nil {
+	if x.Name == nil && x.Note == nil && x.Amount == nil && x.Quantity == nil && x.Currency == nil && x.AnnualRate == nil && x.DueDate == nil && x.DebtRate == nil {
 		return after, invalid("至少提供一个修改字段")
+	}
+	if x.DueDate != nil {
+		after.DueDate = *x.DueDate
+	}
+	if x.DebtRate != nil {
+		after.DebtRate = *x.DebtRate
 	}
 	if x.Name != nil {
 		after.Name = strings.TrimSpace(*x.Name)
@@ -217,7 +245,7 @@ func PatchAsset(tx *sql.Tx, userID int64, before Asset, x AssetPatch) (Asset, er
 	if err := validAsset(after); err != nil {
 		return after, err
 	}
-	_, err := tx.Exec(`UPDATE assets SET name=?,note=?,amount=?,quantity=?,currency=?,annual_rate=? WHERE id=? AND user_id=?`, after.Name, after.Note, after.Amount, after.Quantity, after.Currency, after.AnnualRate, before.ID, userID)
+	_, err := tx.Exec(`UPDATE assets SET name=?,note=?,amount=?,quantity=?,currency=?,annual_rate=?,due_date=?,debt_rate=? WHERE id=? AND user_id=?`, after.Name, after.Note, after.Amount, after.Quantity, after.Currency, after.AnnualRate, after.DueDate, after.DebtRate, before.ID, userID)
 	if err != nil {
 		return after, err
 	}

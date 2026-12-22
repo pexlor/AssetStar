@@ -52,7 +52,7 @@ func TestExportCSVIsolationAndUnits(t *testing.T) {
 	if len(records) != 2 || !strings.Contains(w.Body.String(), "123.45") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "archived") {
 		t.Fatal(records)
 	}
-	if strings.Contains(strings.Join(records[0], ","), "定投") || len(records[0]) != 11 {
+	if strings.Contains(strings.Join(records[0], ","), "定投") || len(records[0]) != 13 || records[0][11] != "存款到期日或下次还款日" || records[0][12] != "借款年利率(%)" {
 		t.Fatal("removed fields in export", records[0])
 	}
 	if records[1][1] != "'=danger,\"quoted\"" || !strings.Contains(w.Body.String(), "line1\nline2") {

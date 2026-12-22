@@ -116,6 +116,16 @@ func InitializeBackupTarget(ctx context.Context, target *sql.DB, sourceID string
 	if source != sourceID {
 		return ErrBackupSourceConflict
 	}
+	// 仅在归属一致且旧结构完整匹配时，给既有目标增加期限与利率列。
+	if tables["assets"] {
+		legacy, _ := findBackupTable("assets")
+		legacy.columns = legacy.columns[:len(legacy.columns)-2]
+		if validateMySQLBackupTable(ctx, target, legacy) == nil {
+			if _, err = target.ExecContext(ctx, "ALTER TABLE assets ADD COLUMN due_date VARBINARY(64) NOT NULL DEFAULT '', ADD COLUMN debt_rate DOUBLE NOT NULL DEFAULT 0"); err != nil {
+				return err
+			}
+		}
+	}
 	if initialized == 1 {
 		// Validate the owned legacy schema before creating only the explicitly
 		// known new cache, account and salary tables. Never repair an incompatible existing table.
@@ -190,7 +200,7 @@ func mysqlBackupType(column string) string {
 	switch column {
 	case "account_id", "undo_of", "id", "user_id", "password_iterations", "expires_at", "amount", "investment_amount", "version", "monthly_salary", "monthly_savings", "annual_bonus", "status", "total_cny", "lookback_days", "requested_days", "actual_days", "history_limited", "asset_id", "inception_known", "input_version", "observation_count", "success_count", "failure_count", "leave_start_minutes", "leave_end_minutes":
 		return "BIGINT"
-	case "quantity", "annual_rate", "cny_rate", "period_return", "price", "return_price", "income":
+	case "debt_rate", "quantity", "annual_rate", "cny_rate", "period_return", "price", "return_price", "income":
 		return "DOUBLE"
 	case "email":
 		return "VARBINARY(2048)"
@@ -198,7 +208,7 @@ func mysqlBackupType(column string) string {
 		return "VARBINARY(512)"
 	case "code":
 		return "VARBINARY(1024)"
-	case "currency", "rate_date", "snapshot_date", "calculation_date", "price_date", "run_date", "slot", "date":
+	case "due_date", "currency", "rate_date", "snapshot_date", "calculation_date", "price_date", "run_date", "slot", "date":
 		return "VARBINARY(64)"
 	default:
 		return "LONGTEXT"

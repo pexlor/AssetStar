@@ -74,10 +74,13 @@ func (a *app) accountWrite(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
+	var repayment service.Repayment
 	var acc service.AccountInput
 	var change service.ChangeRequest
 	var input any = &change
 	switch r.Pattern {
+	case "POST /api/repayments":
+		input = &repayment
 	case "POST /api/accounts", "PATCH /api/accounts/{id}":
 		input = &acc
 	case "POST /api/asset-changes/{id}/undo":
@@ -108,6 +111,8 @@ func (a *app) accountWrite(w http.ResponseWriter, r *http.Request) {
 		}
 		status := 200
 		switch r.Pattern {
+		case "POST /api/repayments":
+			c, e = service.Repay(tx, u.ID, repayment)
 		case "POST /api/accounts", "PATCH /api/accounts/{id}":
 			if id == 0 {
 				status = 201

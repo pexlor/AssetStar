@@ -55,6 +55,8 @@ func (a *app) routes() http.Handler {
 		mux.HandleFunc(route, a.accountWrite)
 	}
 	mux.HandleFunc("/api/export", a.exportData)
+	mux.HandleFunc("/api/backup", a.backupDownload)
+	mux.HandleFunc("/api/backup/restore", a.backupRestore)
 	mux.HandleFunc("/api/assets/archive", a.archiveAsset)
 	mux.HandleFunc("/api/income", a.income)
 	mux.HandleFunc("POST /api/income/receipts", a.confirmReceipt)

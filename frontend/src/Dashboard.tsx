@@ -624,7 +624,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      {exportOpen && <DataExport assets={assets} onClose={/* 关闭数据导出窗口。 */ () => setExportOpen(false)} />}
+      {exportOpen && <DataExport assets={assets} onClose={/* 关闭数据导出窗口。 */ () => setExportOpen(false)} onRestored={/* 恢复成功后稍作提示再重新加载页面，读取最新账本。 */ () => { window.setTimeout(() => window.location.reload(), 800); }} />}
 
       <section className="content" id="top">
         <div className="welcome-row">

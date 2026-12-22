@@ -18,6 +18,8 @@ curl http://localhost:8080/healthz
 
 完整请求契约与示例见 [CLI 接口文档](docs/cli-api.md)。CLI 程序与 Skill 将单独实现。
 
+网页和接口还提供当前用户级完整备份：`GET /api/backup` 下载业务数据 ZIP，`POST /api/backup/restore` 先 `?dryRun=true` 预览，再带 `Idempotency-Key` 在单事务中恢复。该功能与下方可选 MySQL 全量复制独立；认证、审计日志和公共缓存不在用户级备份中。详见 [CLI 接口文档](docs/cli-api.md#完整备份与恢复)。
+
 验证：`go test ./...`、`go test -race ./...`、`go vet ./...`。
 
 年终奖领取日期、分期归属期权、到账现金流与退休预测的计算口径见 [收入到账与退休预测](docs/compensation.md)。

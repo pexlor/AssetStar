@@ -135,7 +135,7 @@ curl -X PATCH "$ASSETSTAR_BASE_URL/api/assets" \
 
 | 参数 | 说明 |
 |---|---|
-| `datasets` | 必填，逗号分隔：`assets` 当前资产、`prices` 股票/基金日行情、`returns` 历史年化、`snapshots` 资产每日快照、`rates` 汇率历史 |
+| `datasets` | 必填，逗号分隔：`assets` 当前资产、`accounts` 资产账户归属、`prices` 股票/基金日行情、`returns` 历史年化、`snapshots` 资产每日快照、`rates` 汇率历史、`account_list` 账户清单、`income` 收入设置、`retirement` 退休目标明细、`freedom` 财务自由设置、`salary_settings` 薪资日历设置、`salary_days` 每日出勤、`history` 净资产历史、`account_daily_balances` 账户每日余额 |
 | `assetIds` | 可选，逗号分隔本人资产编号；省略表示全部当前资产。非法或其他用户编号不会返回数据 |
 | `from` / `to` | 可选 `YYYY-MM-DD`，含两端，只过滤历史数据；资产清单始终是当前状态 |
 | `format` | 单类默认 `csv`，多类默认 `zip`；多类不能使用 `csv` |
@@ -144,6 +144,8 @@ curl -X PATCH "$ASSETSTAR_BASE_URL/api/assets" \
 股票/基金行情和年化按所选资产关联证券去重。汇率仅包含这些资产币种；快照按用户及资产隔离。CSV 带 UTF-8 BOM 和中文表头；金额为原币种主单位，利率为百分数，空历史保留表头。ZIP 每类一份 CSV，附行数及单位说明。表格导入时将证券代码列设为文本以保留前导零。
 
 例：`/api/export?datasets=assets,prices&assetIds=1,2&from=2026-01-01&to=2026-10-05` 下载 ZIP。客户端按 `Content-Disposition` 保存二进制响应，错误仍为 JSON。导出大小上限 64 MiB，超出时缩小资产或日期范围。
+
+新增设置类导出中的 JSON 字段保留数据库原值；月薪、月储蓄、年终奖、退休目标金额、历史净资产和账户每日余额均以主单位输出；`account_daily_balances` 的账户编号 `0` 显示为「待分配」。
 
 ## 到期与还款
 
@@ -154,3 +156,47 @@ curl -X PATCH "$ASSETSTAR_BASE_URL/api/assets" \
 ```json
 {"id":2,"version":1,"principal":10000,"interest":500,"deposit_id":1,"deposit_version":1,"next_date":"2027-01-15"}
 ```
+
+## 完整备份与恢复
+
+用户级完整备份用于在同一账号内完整迁移和回滚业务数据，和可选的 MySQL 全量复制是两套独立功能。认证、令牌、幂等与审计日志、备份队列、汇率与行情缓存不在用户级备份范围内。
+
+### GET /api/backup
+
+允许 Cookie 或 read/write Bearer 令牌。使用只读事务导出当前用户 13 张业务表，不抓行情、不写快照、不修改账本。响应为 ZIP，文件名 `assetstar-backup-YYYYMMDD.zip`，包含：
+
+- `manifest.json`：`format=assetstar-user-backup`、`version=2`（恢复兼容 v1）、`created_at`、`data_sha256`，以及每张表的行数和列序规范化 JSON 的 SHA-256。
+- `data.json`：`{"tables":{"assets":[...], ...}}`，金额按最小单位整数保存，时间与文本按数据库原值保存。
+
+归档体积和解压后数据上限均为 64 MiB。只接受 `manifest.json` 与 `data.json` 两个普通文件；目录、重复文件、未知文件、加密、非 v1、校验和错误、未知字段、缺失列和类型不符都会被拒绝。
+
+### POST /api/backup/restore
+
+请求体为完整备份 ZIP，`Content-Type: application/zip`。允许 Cookie 或 write Bearer。`?dryRun=true` 仅校验并返回备份与当前行数，不写数据库；默认 `false` 正式恢复，必须携带 `Idempotency-Key`。恢复与幂等结果、操作日志在同一事务中提交或回滚。
+
+恢复行为：
+
+- 删除当前用户的 13 张业务数据，再按父表优先顺序写入备份行，其他用户的数据不受影响。
+- 所有行强制写入当前登录用户 ID；资产、账户、退休目标、历史、归属、观测和变更记录的全局自增编号重新分配，避免与现有记录或其他用户冲突。
+- `change_sets.payload` 中的变更、资产、账户、归属、观测、收款和账户影响编号按类型安全方式重写；历史载荷里已被业务删除的归属/观测编号分配不冲突的占位编号。
+- 已启用可选 MySQL 备份时，恢复仍通过正常触发器记录变更事件，不会绕过 `backup_outbox`。
+
+响应示例（正式恢复时 `restored=true`；预览时只返回当前行数，`current` 为恢复前行数）：
+
+```json
+{
+  "ok": true,
+  "dryRun": false,
+  "restored": true,
+  "backup": {
+    "format": "assetstar-user-backup",
+    "version": 1,
+    "createdAt": "2026-12-20T08:00:00Z",
+    "rows": {"assets": 2, "accounts": 2, "change_sets": 2}
+  },
+  "current": {"assets": 3, "accounts": 2},
+  "excluded": ["users", "sessions", "api_tokens"]
+}
+```
+
+错误：`invalid_backup` 为 400，`backup_too_large` 为 413，缺少幂等键为 400，只读令牌恢复为 403，同一幂等键提交不同 ZIP 内容为 409 `idempotency_conflict`。

@@ -17,3 +17,19 @@ test('all-assets export omits the asset filter and accepts an open date range', 
  const u=new URL(buildExportURL({datasets:['assets'],to:'2026-10-05'}),'http://localhost');
  assert.equal(u.searchParams.has('assetIds'),false);assert.equal(u.searchParams.has('from'),false);
 });
+import { buildRestoreURL, completeBackupURL, validBackupFile } from '../src/data-export.ts';
+
+test('extended export datasets are accepted by the URL builder', /* 验证新增设置与历史类别会原样传给接口。 */ ()=>{
+ const u=new URL(buildExportURL({datasets:['income','salary_settings','history','account_daily_balances']}),'http://localhost');
+ assert.equal(u.searchParams.get('datasets'),'income,salary_settings,history,account_daily_balances');
+});
+test('backup and restore URLs and file checks are stable', /* 验证完整备份与恢复地址、文件类型和大小限制。 */ ()=>{
+ assert.equal(completeBackupURL(),'/api/backup');
+ assert.equal(buildRestoreURL(true),'/api/backup/restore?dryRun=true');
+ assert.equal(buildRestoreURL(false),'/api/backup/restore');
+ assert.equal(validBackupFile({name:'assetstar-backup.zip',size:1024}),true);
+ assert.equal(validBackupFile({name:'backup.ZIP',size:1}),true);
+ assert.equal(validBackupFile({name:'backup.csv',size:1024}),false);
+ assert.equal(validBackupFile({name:'backup.zip',size:0}),false);
+ assert.equal(validBackupFile({name:'backup.zip',size:(64<<20)+1}),false);
+});

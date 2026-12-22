@@ -38,7 +38,9 @@ func parseExportOptions(q url.Values) (exportOptions, error) {
 	seen := map[string]bool{}
 	for _, name := range strings.Split(q.Get("datasets"), ",") {
 		switch name {
-		case "assets", "accounts", "prices", "returns", "snapshots", "rates":
+		case "assets", "accounts", "prices", "returns", "snapshots", "rates",
+			"account_list", "income", "retirement", "freedom", "salary_settings",
+			"salary_days", "history", "account_daily_balances":
 		default:
 			return o, fmt.Errorf("请选择有效的导出数据")
 		}
@@ -134,6 +136,15 @@ func exportCell(v any, minor bool) string {
 	return s
 }
 
+// exportMinorColumn 判断导出列是否为以最小货币单位存储的金额列。
+func exportMinorColumn(column string) bool {
+	switch column {
+	case "amount", "monthly_salary", "monthly_savings", "annual_bonus", "total_cny":
+		return true
+	}
+	return false
+}
+
 // writeExportQuery 读取固定查询并写入 CSV，按列名处理金额并限制导出大小。
 func writeExportQuery(ctx context.Context, tx *sql.Tx, cw *csv.Writer, buf *bytes.Buffer, q exportQuery) (int, error) {
 	rows, e := tx.QueryContext(ctx, q.sql, q.args...)
@@ -157,7 +168,7 @@ func writeExportQuery(ctx context.Context, tx *sql.Tx, cw *csv.Writer, buf *byte
 			return count, e
 		}
 		for i, v := range values {
-			record[i] = exportCell(v, cols[i] == "amount")
+			record[i] = exportCell(v, exportMinorColumn(cols[i]))
 		}
 		if e = cw.Write(record); e != nil {
 			return count, e
@@ -234,8 +245,32 @@ func exportCSV(ctx context.Context, tx *sql.Tx, userID int64, assets []service.A
 				queries = append(queries, exportQuery{`SELECT currency,cny_rate,rate_date,source,fetched_at FROM exchange_rate_history WHERE currency=?`, []any{a.Currency}})
 			}
 		}
+	case "account_list":
+		headers = []string{"账户编号", "账户名称", "账户类型", "机构", "版本", "归档时间", "创建时间"}
+		queries = append(queries, exportQuery{`SELECT id,name,kind,institution,version,archived_at,created_at FROM accounts WHERE user_id=? ORDER BY id`, []any{userID}})
+	case "income":
+		headers = []string{"月薪(原币种主单位)", "月储蓄(原币种主单位)", "年终奖(原币种主单位)", "薪酬设置(JSON)", "版本", "更新时间"}
+		queries = append(queries, exportQuery{`SELECT monthly_salary,monthly_savings,annual_bonus,compensation,version,updated_at FROM income_settings WHERE user_id=?`, []any{userID}})
+	case "retirement":
+		headers = []string{"目标编号", "目标名称", "类别", "金额(原币种主单位)", "币种", "版本", "创建时间"}
+		queries = append(queries, exportQuery{`SELECT id,name,category,amount,currency,version,created_at FROM retirement_goal_items WHERE user_id=? ORDER BY id`, []any{userID}})
+	case "freedom":
+		headers = []string{"财务自由设置(JSON)", "版本", "更新时间"}
+		queries = append(queries, exportQuery{`SELECT settings,version,updated_at FROM freedom_settings WHERE user_id=?`, []any{userID}})
+	case "salary_settings":
+		headers = []string{"薪资设置(JSON)", "版本", "更新时间"}
+		queries = append(queries, exportQuery{`SELECT settings,version,updated_at FROM salary_settings WHERE user_id=?`, []any{userID}})
+	case "salary_days":
+		headers = []string{"日期", "出勤状态", "事假开始分钟", "事假结束分钟", "版本", "更新时间"}
+		queries = append(queries, exportQuery{`SELECT date,day_status,leave_start_minutes,leave_end_minutes,version,updated_at FROM salary_day_records WHERE user_id=?`, []any{userID}})
+	case "history":
+		headers = []string{"日期", "净资产(人民币主单位)", "触发方式", "汇率日期", "创建时间", "更新时间"}
+		queries = append(queries, exportQuery{`SELECT snapshot_date,total_cny,trigger,rate_date,created_at,updated_at FROM asset_history WHERE user_id=?`, []any{userID}})
+	case "account_daily_balances":
+		headers = []string{"日期", "账户编号", "账户名称", "币种", "净额(原币种主单位)", "折合人民币(主单位)", "汇率日期"}
+		queries = append(queries, exportQuery{`SELECT b.snapshot_date,b.account_id,COALESCE(a.name,CASE WHEN b.account_id=0 THEN '待分配' ELSE '' END),b.currency,b.amount,b.total_cny,b.rate_date FROM account_daily_balances b LEFT JOIN accounts a ON a.user_id=b.user_id AND a.id=b.account_id WHERE b.user_id=?`, []any{userID}})
 	}
-	dateColumn := map[string]string{"prices": "price_date", "returns": "calculation_date", "snapshots": "s.snapshot_date", "rates": "rate_date"}[name]
+	dateColumn := map[string]string{"prices": "price_date", "returns": "calculation_date", "snapshots": "s.snapshot_date", "rates": "rate_date", "salary_days": "date", "history": "snapshot_date", "account_daily_balances": "b.snapshot_date"}[name]
 	var buf bytes.Buffer
 	buf.WriteString("\ufeff")
 	cw := csv.NewWriter(&buf)
@@ -254,11 +289,13 @@ func exportCSV(ctx context.Context, tx *sql.Tx, userID int64, assets []service.A
 				q.args = append(q.args, o.to)
 			}
 			q.sql += " ORDER BY " + dateColumn
-			if name == "returns" {
+			switch name {
+			case "returns":
 				q.sql += ",lookback_days"
-			}
-			if name == "snapshots" {
+			case "snapshots":
 				q.sql += ",s.asset_id"
+			case "account_daily_balances":
+				q.sql += ",b.account_id,b.currency"
 			}
 		}
 		n, e := writeExportQuery(ctx, tx, cw, &buf, q)
@@ -357,7 +394,7 @@ func (a *app) exportData(w http.ResponseWriter, r *http.Request) {
 		}
 		readme, err := zw.Create("导出说明.txt")
 		if err == nil {
-			_, err = readme.Write([]byte("资产星图数据导出\n" + strings.Join(summary, "\n") + "\n\n金额为原币种主单位，年化和区间收益为百分数。\n历史筛选日期包含两端，不影响当前资产清单。\n行情仅包含所选资产已缓存的实际数据日期，不自动补齐未获取数据。\n收益计算价格可能为复权价格或基金累计净值。\n货币基金万份收益和公布七日年化单独记录。\n文本公式前缀已加单引号；导入表格时将证券代码列设为文本以保留前导零。\n"))
+			_, err = readme.Write([]byte("资产星图数据导出\n" + strings.Join(summary, "\n") + "\n\n金额为原币种主单位，年化和区间收益为百分数；负债按正数记录并以负值计入净资产。\n历史筛选日期包含两端，不影响当前资产与负债清单。\n行情仅包含所选资产已缓存的实际数据日期，不自动补齐未获取数据。\n收益计算价格可能为复权价格或基金累计净值。\n货币基金万份收益和公布七日年化单独记录。\n文本公式前缀已加单引号；导入表格时将证券代码列设为文本以保留前导零。\n"))
 		}
 		if err != nil {
 			fail(w, 500, "无法生成导出说明")

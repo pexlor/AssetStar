@@ -38,6 +38,47 @@ var backupTables = []backupTable{
 	{"account_daily_balances", fields("user_id,snapshot_date,account_id,currency,amount,total_cny,rate_date"), fields("user_id,snapshot_date,account_id,currency")},
 }
 
+// userBackupTableNames 按用户级完整备份的白名单顺序列出业务表，排除认证、审计和公共缓存。
+var userBackupTableNames = []string{
+	"assets",
+	"income_settings",
+	"freedom_settings",
+	"salary_settings",
+	"salary_day_records",
+	"retirement_goal_items",
+	"asset_history",
+	"asset_daily_snapshots",
+	"accounts",
+	"asset_account_links",
+	"asset_observations",
+	"change_sets",
+	"account_daily_balances",
+}
+
+// UserBackupTable 描述用户级完整备份所包含的单张业务表及其规范列与主键顺序。
+type UserBackupTable struct {
+	Name    string
+	Columns []string
+	Keys    []string
+}
+
+// UserBackupTables 返回用户级备份与恢复使用的业务表定义，认证、审计和公共缓存表不在其中。
+func UserBackupTables() []UserBackupTable {
+	result := make([]UserBackupTable, 0, len(userBackupTableNames))
+	for _, name := range userBackupTableNames {
+		table, ok := findBackupTable(name)
+		if !ok {
+			continue
+		}
+		result = append(result, UserBackupTable{
+			Name:    table.name,
+			Columns: append([]string(nil), table.columns...),
+			Keys:    append([]string(nil), table.keys...),
+		})
+	}
+	return result
+}
+
 func fields(s string) []string   { return strings.Split(s, ",") }
 func quoteIdent(s string) string { return "`" + strings.ReplaceAll(s, "`", "``") + "`" }
 

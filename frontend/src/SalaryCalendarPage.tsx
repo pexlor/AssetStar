@@ -92,7 +92,7 @@ type SalarySettingsDrawerProps = {
   onConflict: () => void;
 };
 
-// SalaryCalendarPage 承载薪资日历页面的实时收入、月历和配置交互。
+// SalaryCalendarPage 承载薪资日历页面的实时收入、月历日期编辑和配置交互。
 export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: SalaryCalendarPageProps) {
   const [month, setMonth] = useState(/* 首次进入展示上海当前月。 */ () => shanghaiClock(new Date()).month);
   const [calendar, setCalendar] = useState<SalaryCalendar | null>(null);
@@ -528,7 +528,6 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
         <span><i className="salary-dot salary-tone-adjusted" />补班</span>
         <span><i className="salary-dot salary-tone-holiday" />节假日</span>
       </div>
-      <p className="salary-calendar-tip">法定节假日自动标记为带薪假期；点击任意日期，可手动修正加班、休息或请假安排。</p>
       {calendar.month_payout && settings.monthly_salary>0 && <p className="salary-card-note">本月预计应发 {formatSalaryMoney(calendar.month_payout.total)} · {payoutAdjustment(calendar.month_payout)}</p>}
       {events.length>0 && <div className="schedule-list"><h3>本月发放与归属安排</h3>
         {events.map(/* 同日安排单独列出，不参与计薪。 */ (event,i)=><div key={i}><time>{event.date}</time><span>{event.detail}</span><b>{event.label}</b></div>)}

@@ -173,7 +173,7 @@ function readNavigationPage() {
   return navigationPages.find(/* 按当前地址匹配导航页面。 */ page => page.hash === window.location.hash) ?? navigationPages[0];
 }
 
-// Dashboard 承载登录态、账本和行情界面，将行情异常和操作成功提示分开展示。
+// Dashboard 承载登录态、账本和行情界面，行情区仅在无证券、加载中或估值异常时显示状态。
 export default function Dashboard() {
   const [activePage, setActivePage] = useState(readNavigationPage);
   const activeNav = activePage.hash;
@@ -647,7 +647,7 @@ export default function Dashboard() {
                 </div>
                 <div className="change-row">
                   <span className="change-pill">{assetCount} 项资产 · {liabilityCount} 项负债</span>
-                  <span>{!symbols.length ? "按账本估值汇总" : missingQuotes === null ? "正在读取证券价格…" : missingQuotes ? "沿用最近估值" : "证券价格每 3 秒刷新"}</span>
+                  {!symbols.length ? <span>按账本估值汇总</span> : missingQuotes === null ? <span>正在读取证券价格…</span> : missingQuotes ? <span>沿用最近估值</span> : null}
                   {overviewError && activeNav === "#overview" && <MarketError label="查看行情与汇率异常" message={overviewError} />}
                 </div>
               </div>

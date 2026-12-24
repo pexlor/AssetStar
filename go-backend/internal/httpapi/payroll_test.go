@@ -98,6 +98,7 @@ func TestPayHistoryAndReceipts(t *testing.T) {
 	call("POST", endpoint, `{"version":3,"month":"2024-01","key":"bonus:2023:1","expected":1349865,"actual":1300000,"received":"2024-01-15","asset":{"id":3,"version":1,"link_id":0,"observation_id":0}}`, "bonus-foreign", 400)
 	call("POST", endpoint, `{"version":3,"month":"2024-01","key":"bonus:2023:1","expected":1349865,"actual":1300000,"received":"2024-01-15"}`, "bonus-first", 200)
 	call("PATCH", "/api/income", `{"version":3,"bonuses":[]}`, "locked-bonus", 409)
+	call("PATCH", "/api/income", `{"version":3,"bonusYear":{"year":2023,"enabled":false}}`, "locked-bonus", 409)
 	unpaid := call("POST", endpoint, `{"version":3,"month":"2024-03","key":"bonus:2023:2","expected":2700135,"unpaid":true}`, "unpaid", 200)
 	if lookup("bonus:2023:2") != nil {
 		t.Fatal("未发放奖金被计入")

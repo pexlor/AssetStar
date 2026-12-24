@@ -11,9 +11,10 @@ export type OptionGrant = { name: string; currency: string; quantity: number; st
 // Cashflow 表示指定日期到账的收入，金额以最小货币单位记录。
 export type Cashflow = { gross?: number; key?: string; date: string; amount: number; currency: string; kind?: string; name?: string; work_ratio?: number; earning_year?: number };
 // IncomeSettings 对应后端收入响应，金额使用最小货币单位并包含预测现金流。
-export type IncomeSettings = { base_salary:number; rates?:PayRate[]; bonuses?:YearBonus[]; version: number; monthly_salary: number; monthly_savings: number; annual_bonus: number; updated_at: string | null; bonus_settings: BonusSettings | null; options: OptionGrant[]; cashflows: Cashflow[]; forecast_as_of: string };
+export type IncomeSettings = { excludedYears?:number[]; base_salary:number; rates?:PayRate[]; bonuses?:YearBonus[]; version: number; monthly_salary: number; monthly_savings: number; annual_bonus: number; updated_at: string | null; bonus_settings: BonusSettings | null; options: OptionGrant[]; cashflows: Cashflow[]; forecast_as_of: string };
 // IncomeInput 按版本局部更新，金额以元提交，未编辑的部分由服务端保留。
 export type IncomeInput = { version: number } & (
+  | { bonusYear:{year:number;enabled:boolean} }
   | { monthlySavings: number }
   | { rates:PayRate[]; baseSalary:number }
   | { annualBonus: number; bonusSettings?: BonusSettings }
@@ -40,19 +41,17 @@ export function generateBatches(quantity: number, firstDate: string, periods: nu
   });
 }
 
-// nextBonus 按所属年度计算下一笔分期，月薪按分读取，固定金额按元输入。
-export function nextBonus(bonus: number, settings: BonusSettings, today: string, base=0, rates:PayRate[]=[]) {
-  const start = Date.parse(settings.workStartDate+'T00:00:00Z');
-  if (!Number.isFinite(start) || settings.mode==='off') return null;
-  const parts = settings.parts?.length ? settings.parts : [{...settings,share:10000}];
-  const first = Math.max(Number(today.slice(0,4))-1, new Date(start).getUTCFullYear());
-  let next: { date:string; ratio:number; amount:number; earningYear:number } | null = null;
-  for (let year=first; year<=first+2; year++) {
+// bonusPayments 计算一个所属年的预计分期，日期可能跨至次年。
+export function bonusPayments(year:number, bonus:number, settings:BonusSettings, base=0, rates:PayRate[]=[]) {
+    const start=Date.parse(settings.workStartDate+'T00:00:00Z');
+    if (!Number.isFinite(start) || settings.mode==='off' || year<new Date(start).getUTCFullYear()) return [];
+    const parts = settings.parts?.length ? settings.parts : [{...settings,share:10000}];
+    const payments=[];
     const a=Date.UTC(year,0,1), z=Date.UTC(year+1,0,1);
     const ratio=settings.fullYear ? 1 : (z-Math.max(a,start))/(z-a);
     const salary=rates.filter(r=>r.month<=year+'-12').at(-1)?.salary ?? base;
     const gross=settings.mode==='months' ? Math.round(salary*(settings.months ?? 0)) : Math.round(bonus*100);
-    const net=Math.round(Math.round(gross*ratio)*.9);
+    const net=Math.round((settings.mode ? Math.round(gross*ratio) : gross*ratio)*.9);
     let share=0, prior=0;
     for (const p of parts) {
       share+=p.share;
@@ -62,9 +61,20 @@ export function nextBonus(bonus: number, settings: BonusSettings, today: string,
       const y=year+p.yearOffset;
       const last=new Date(Date.UTC(y,p.payMonth,0)).getUTCDate();
       const date=new Date(Date.UTC(y,p.payMonth-1,Math.min(last,p.payDay))).toISOString().slice(0,10);
-      if (amount>0 && date>today && date>=settings.workStartDate && (!next || date<next.date)) {
-        next={date,ratio,amount,earningYear:year};
-      }
+      if (!settings.mode || date>=settings.workStartDate) payments.push({date,ratio,amount,earningYear:year});
+    }
+    return payments;
+}
+
+// nextBonus 跳过已停发年度，从相邻所属年查找最近一次实际发放。
+export function nextBonus(bonus:number, settings:BonusSettings, today:string, base=0, rates:PayRate[]=[], excluded:number[]=[]) {
+  const first=Math.max(Number(today.slice(0,4))-1, Number(settings.workStartDate.slice(0,4)));
+  const skipped=new Set(excluded);
+  let next: ReturnType<typeof bonusPayments>[number] | null=null;
+  for(let year=first;year<=first+2+skipped.size;year++){
+    if(skipped.has(year)) continue;
+    for(const p of bonusPayments(year,bonus,settings,base,rates)){
+      if(p.amount>0 && p.date>today && (!next || p.date<next.date)) next=p;
     }
   }
   return next;

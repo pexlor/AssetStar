@@ -18,6 +18,7 @@ func NewLedger(db *sql.DB) *Ledger { return &Ledger{db: db} }
 
 // Income 表示收入设置及据此生成的未来现金流和预测基准日期。
 type Income struct {
+	ExcludedYears []int `json:"excludedYears,omitempty"` // 按奖金所属年停发，独立于统一规则。
 	// BaseSalary 是第一条调薪记录之前的原始工资。
 	BaseSalary     int64          `json:"base_salary"`
 	Rates          []PayRate      `json:"rates,omitempty"`

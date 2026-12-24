@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 )
@@ -38,6 +39,7 @@ func ReadIncome(q Queryer, userID int64) (Income, error) {
 		return i, err
 	}
 	i.BonusSettings = c.BonusSettings
+	i.ExcludedYears = c.ExcludedYears
 	i.Options = c.Options
 	i.BaseSalary = i.MonthlySalary
 	i.Rates, i.Bonuses = c.Rates, c.Bonuses
@@ -59,8 +61,42 @@ func ReadIncome(q Queryer, userID int64) (Income, error) {
 	return i, nil
 }
 
+// BonusYearSwitch 单独切换一个所属年的全部分期，必须明确指定开关值。
+type BonusYearSwitch struct {
+	Year    int
+	Enabled *bool
+}
+
+// switchBonusYear 保留其他年度设置，拒绝变更已有到账或未发放记录的年度。
+func switchBonusYear(tx *sql.Tx, userID int64, before Income, change BonusYearSwitch) (Income, error) {
+	year := change.Year
+	b := before.BonusSettings
+	if change.Enabled == nil || year < 1900 || year > 2200 || b == nil || b.Mode == "off" || (b.Mode != "months" && before.AnnualBonus <= 0) || fmt.Sprintf("%04d-12-31", year) < b.WorkStartDate {
+		return before, invalid("请检查年终奖规则及所属年度")
+	}
+	receipts, err := ReadReceipts(tx, userID)
+	if err != nil {
+		return before, err
+	}
+	for _, r := range receipts {
+		if r.Slip.Kind == "bonus" && r.Slip.EarningYear == year {
+			return before, accountConflict("该年度已有到账或未发放记录，无法切换")
+		}
+	}
+	after := before
+	after.ExcludedYears = slices.DeleteFunc(slices.Clone(before.ExcludedYears), func(y int) bool { return y == year })
+	if !*change.Enabled {
+		after.ExcludedYears = append(after.ExcludedYears, year)
+		slices.Sort(after.ExcludedYears)
+	}
+	// 切换过的旧年度恢复统一规则，避免旧例外与开关同时生效。
+	after.Bonuses = slices.DeleteFunc(slices.Clone(before.Bonuses), func(p YearBonus) bool { return p.Year == year })
+	return storeIncome(tx, userID, after)
+}
+
 // IncomePatch 承载收入计划部分更新字段和版本，指针表示字段是否由请求提供。
 type IncomePatch struct {
+	BonusYear                                  *BonusYearSwitch
 	Rates                                      *[]PayRate
 	Bonuses                                    *[]YearBonus
 	BaseSalary                                 *int64
@@ -82,6 +118,12 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 	}
 	if x.BonusSettings != nil && !x.BonusSettings.CustomStart && settings.StartDate != nil {
 		x.BonusSettings.WorkStartDate = *settings.StartDate
+	}
+	if x.BonusYear != nil {
+		if x.Rates != nil || x.Bonuses != nil || x.BaseSalary != nil || x.MonthlySalary != nil || x.MonthlySavings != nil || x.AnnualBonus != nil || x.BonusSettings != nil || x.Options != nil {
+			return before, invalid("请单独提交年度开关")
+		}
+		return switchBonusYear(tx, userID, before, *x.BonusYear)
 	}
 	if x.Rates == nil && x.Bonuses == nil && x.BaseSalary == nil && x.MonthlySalary == nil && x.MonthlySavings == nil && x.AnnualBonus == nil && x.BonusSettings == nil && x.Options == nil {
 		return after, invalid("至少提供一个收入字段")
@@ -222,7 +264,7 @@ func storeIncome(tx *sql.Tx, userID int64, after Income) (Income, error) {
 	if err := validatePayPlan(after); err != nil {
 		return after, err
 	}
-	raw, err := json.Marshal(compensationSettings{BonusSettings: after.BonusSettings, Options: after.Options, Rates: after.Rates, Bonuses: after.Bonuses})
+	raw, err := json.Marshal(compensationSettings{ExcludedYears: after.ExcludedYears, BonusSettings: after.BonusSettings, Options: after.Options, Rates: after.Rates, Bonuses: after.Bonuses})
 	if err != nil {
 		return after, err
 	}

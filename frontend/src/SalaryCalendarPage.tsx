@@ -369,7 +369,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
           <p>{payrollEnabled ? "已启用税后估算" : "未启用税后估算"}</p>
         </div><button disabled={plan} onClick={/* 仅打开扣除规则。 */ ()=>setSettingsOpen("税后估算")}>编辑税后估算</button></section>
       </div>
-      <IncomePlanner income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
+      <IncomePlanner receipts={calendar.receipts} income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
     </article>}
 
     {tab==="#savings" && <article className="salary-card">

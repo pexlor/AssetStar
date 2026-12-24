@@ -121,3 +121,44 @@ func TestCompanyBonus(t *testing.T) {
 		t.Fatal(status, v)
 	}
 }
+
+// TestBonusYearSwitch 验证跨年分期整年停发、修改规则后保持停发及恢复最新规则。
+func TestBonusYearSwitch(t *testing.T) {
+	_, h, c := apiFixture(t)
+	// patch 提交设置并检查接口返回状态。
+	patch := func(body, key string, want int) {
+		t.Helper()
+		status, res := requestAPI(t, h, c, "", "PATCH", "/api/income", body, key)
+		if status != want {
+			t.Fatalf("%s: %d %v", key, status, res["error"])
+		}
+	}
+	rule := `{"version":%d,"annualBonus":%d,"bonusSettings":{"mode":"fixed","workStartDate":"2020-01-01","parts":[{"yearOffset":0,"payMonth":12,"payDay":20,"share":6000},{"yearOffset":1,"payMonth":2,"payDay":15,"share":4000}]}}`
+	patch(fmt.Sprintf(rule, 0, 10000), "setup", 200)
+	patch(`{"version":1,"bonusYear":{"year":2025}}`, "missing", 400)
+	patch(`{"version":1,"bonusYear":{"year":2019,"enabled":false}}`, "early", 400)
+	patch(`{"version":1,"bonusYear":{"year":2025,"enabled":false}}`, "disable", 200)
+	patch(fmt.Sprintf(rule, 2, 20000), "change", 200)
+	// amount 重新读取发放年的工资单，核对指定期次。
+	amount := func(year int, key string) float64 {
+		t.Helper()
+		status, res := requestAPI(t, h, c, "", "GET", fmt.Sprintf("/api/salary-calendar?month=%d-01", year), "", "")
+		if status != 200 {
+			t.Fatal(status)
+		}
+		for _, item := range res["slips"].([]any) {
+			slip := item.(map[string]any)
+			if slip["key"] == key {
+				return slip["amount"].(float64)
+			}
+		}
+		return 0
+	}
+	if amount(2025, "bonus:2025:1") != 0 || amount(2026, "bonus:2025:2") != 0 || amount(2026, "bonus:2026:1") != 1080000 {
+		t.Fatal("停发范围错误")
+	}
+	patch(`{"version":3,"bonusYear":{"year":2025,"enabled":true}}`, "enable", 200)
+	if amount(2025, "bonus:2025:1") != 1080000 || amount(2026, "bonus:2025:2") != 720000 {
+		t.Fatal("恢复后未沿用新规则")
+	}
+}

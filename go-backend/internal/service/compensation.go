@@ -68,6 +68,7 @@ type Cashflow struct {
 
 // compensationSettings 封装以 JSON 形式持久化的奖金和期权计划。
 type compensationSettings struct {
+	ExcludedYears []int          `json:"excludedYears,omitempty"` // 按奖金所属年停发，独立于统一规则。
 	Rates         []PayRate      `json:"rates,omitempty"`
 	Bonuses       []YearBonus    `json:"bonuses,omitempty"`
 	BonusSettings *BonusSettings `json:"bonusSettings"`

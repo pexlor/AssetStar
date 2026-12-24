@@ -1,7 +1,8 @@
 // 收入计划编辑界面：维护工资、年终奖、期权授予、归属与变现安排。
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { generateBatches, nextBonus, type BonusSettings, type IncomeSettings, type IncomeInput, type OptionGrant, type OptionBatch } from './income';
+import type { Receipt } from './salary';
+import { bonusPayments, generateBatches, nextBonus, type BonusSettings, type IncomeSettings, type IncomeInput, type OptionGrant, type OptionBatch } from './income';
 
 // amountText 将主货币单位金额格式化为指定币种的中文金额文本。
 const amountText = (n: number, currency = 'CNY') => new Intl.NumberFormat('zh-CN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n);
@@ -56,6 +57,7 @@ function GrantEditor({ grant, onChange }: /* 定义单份授予编辑器的数�
 
 // PlannerProps 包含已保存的收入、提交状态与局部更新回调。
 type PlannerProps = {
+  receipts?: Record<string,Receipt>;
   savingsOnly?: boolean;
   startDate: string;
   income: IncomeSettings;
@@ -94,7 +96,7 @@ function IncomeEditor({ startDate, income, saving, onSave, editor, onClose }: Pl
   const schedule = parts.map(/* 提交时以万分比存储。 */ ({percent,...p})=>({...p,share:Math.round(Number(percent)*100)}));
   const total = schedule.reduce(/* 合计比例。 */ (sum,p)=>sum+p.share,0);
   const preview = editor==='bonus' && total===10000 ? nextBonus(Number(bonus),
-    {...settings,mode,months:Number(months),parts:schedule}, income.forecast_as_of,income.base_salary,income.rates) : null;
+    {...settings,mode,months:Number(months),parts:schedule}, income.forecast_as_of,income.base_salary,income.rates,income.excludedYears) : null;
   const { version } = income;
 
   useEffect(/* 使用原生对话框限制焦点，并在关闭时将焦点交还给入口。 */ () => {
@@ -229,6 +231,54 @@ function bonusMonthDays(month: number) {
   return new Date(Date.UTC(2000, month, 0)).getUTCDate();
 }
 
+// BonusYears 按所属年展示分期与预计到手总额，已确认的年度只读。
+function BonusYears({income,receipts={},saving,onSave}:PlannerProps) {
+  const rule=income.bonus_settings!;
+  const first=Math.max(1900, Number(rule.workStartDate.slice(0,4)));
+  const current=Number(income.forecast_as_of.slice(0,4));
+  const [offset,move]=useState(0);
+  const [error,setError]=useState('');
+  const anchor=Math.max(first,current-1);
+  const from=Math.max(first,anchor+offset);
+  const until=Math.min(anchor+offset+5,2200);
+  const disabledYears=income.excludedYears ?? [];
+  // toggle 提交单个年度，失败时继续显示服务端原值。
+  async function toggle(year:number,enabled:boolean){
+    setError('');
+    try { await onSave({version:income.version,bonusYear:{year,enabled}}); }
+    catch(err){setError(err instanceof Error?err.message:'保存失败，请重试');}
+  }
+  return <details className="bonus-years">
+    <summary>年度发放管理{disabledYears.length>0 && <span> · 停发 {disabledYears.join('、')} 年</span>}</summary>
+    <p>按奖金所属年切换，包含次年发放的分期。重新开启后沿用统一规则。</p>
+    <div className="income-row">
+      <button type="button" disabled={from<=first || saving} onClick={()=>move(offset-6)}>更早</button>
+      <strong>{from} – {until} 年</strong>
+      <button type="button" disabled={until>=2200 || saving} onClick={()=>move(offset+6)}>更晚</button>
+    </div>
+    {Array.from({length:until-from+1},(_,index)=>{
+      const year=from+index;
+      const old=income.bonuses?.find(p=>p.year===year);
+      const enabled=!disabledYears.includes(year) && old?.mode!=='none';
+      const confirmed=Object.values(receipts).filter(r=>r.slip.kind==='bonus' && r.slip.earning_year===year);
+      const parts=bonusPayments(year,income.annual_bonus/100,rule,income.base_salary,income.rates);
+      const dates=old?.parts?.length?old.parts:parts;
+      const net=parts.reduce((sum,p)=>sum+p.amount,0);
+      const state=confirmed.length<dates.length?'部分已确认':confirmed.every(r=>r.unpaid)?'未发放':confirmed.every(r=>!r.unpaid)?'已到账':'已确认';
+      return <div className="income-row bonus-year" key={year}>
+        <div><strong>{year} 年度</strong>
+          <p>{dates.map(p=>p.date).join('、') || '无可发放分期'}</p>
+        </div>
+        <div className="bonus-year-net">{!enabled?'停发':old?'原安排':net>0?'预计 '+amountText(net/100):'暂无金额'}</div>
+        {confirmed.length ? <span title="已有到账或未发放记录，年度已锁定">{state}</span> :
+          <button type="button" role="switch" aria-label={year+' 年度年终奖'} aria-checked={enabled}
+            disabled={saving} onClick={()=>void toggle(year,!enabled)}><i/>{enabled?'开':'关'}</button>}
+      </div>;
+    })}
+    {error && <p role="alert">{error}</p>}
+  </details>;
+}
+
 // IncomePlanner 管理年终奖、期权与储蓄目标，按需打开一个编辑框。
 export function IncomePlanner(props: PlannerProps) {
   const { income } = props;
@@ -254,6 +304,7 @@ export function IncomePlanner(props: PlannerProps) {
         </div>
         <button type="button" disabled={props.saving} onClick={/* 编辑奖金规则。 */ () => setEditor('bonus')}>{enabled ? '修改年终奖' : '设置年终奖'}</button>
       </div>
+      {enabled && rule && <BonusYears {...props}/>}
     </section>
     <section>
       <div className="income-row">

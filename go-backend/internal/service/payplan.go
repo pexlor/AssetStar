@@ -166,9 +166,15 @@ func (i Income) yearlyBonus(year int) YearBonus {
 func bonusEvents(i Income, from, to time.Time) []Cashflow {
 	start, end := from.Format("2006-01-02"), to.Format("2006-01-02")
 	events := []Cashflow{}
-	plans := append([]YearBonus(nil), i.Bonuses...)
+	plans := []YearBonus{}
 	skip := map[int]bool{}
-	for _, b := range plans {
+	for _, year := range i.ExcludedYears {
+		skip[year] = true
+	}
+	for _, b := range i.Bonuses {
+		if !skip[b.Year] {
+			plans = append(plans, b)
+		}
 		skip[b.Year] = true
 	}
 	for y := from.Year() - 1; y <= to.Year(); y++ {

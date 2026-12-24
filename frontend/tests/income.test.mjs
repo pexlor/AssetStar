@@ -31,3 +31,12 @@ test('跨年分期按所属年末月薪计算，次年调薪不改变尾款', ()
  assert.equal(nextBonus(0,settings,'2025-02-15',1000000,rates).amount,3240000);
  assert.equal(nextBonus(0,{...settings,mode:'off'},'2025-02-15',1000000,rates),null);
 });
+
+test('连续停发按所属年跳过所有跨年分期，恢复后沿用原规则',()=>{
+ const rule={mode:'fixed',workStartDate:'2024-01-01',parts:[
+  {yearOffset:0,payMonth:12,payDay:20,share:6000},{yearOffset:1,payMonth:2,payDay:15,share:4000}]};
+ const next=nextBonus(10000,rule,'2025-01-01',0,[],[2024,2025,2026]);
+ assert.equal(next.date,'2027-12-20');
+ assert.equal(next.amount,540000);
+ assert.equal(nextBonus(10000,rule,'2025-01-01',0,[],[2025]).date,'2025-02-15');
+});

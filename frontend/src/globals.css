@@ -383,13 +383,8 @@ footer b { color: #5b6961; }
 /* 月收入摘要与单项编辑器 */
 .income-summary { font: 14px system-ui, "Microsoft YaHei", sans-serif; overflow-wrap: anywhere; color: var(--ink); }
 .income-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.income-page .income-row > button { min-width: 8.5em; }
-.income-page .income-summary section { padding: 17px 0; }
-.income-page .income-summary:last-child > section:last-of-type { border-bottom: 0; padding-bottom: 0; }
-.income-page .income-row > div { min-width: 0; }
 .income-summary h2, .income-summary h3 { margin: 0; }
 .income-summary h3 { font-size: 17px; }
-.income-summary section { padding: 22px 0; border-bottom: 1px solid var(--line); }
 .income-summary p { color: var(--muted); line-height: 1.65; margin: 6px 0 0; font-size: 13px; }
 .income-summary > p { margin-top: 20px; font-size: 12px; }
 .income-summary button { flex: none; font: inherit; font-size: 13px; font-weight: 600; min-height: 38px; padding: 8px 14px; cursor: pointer; background: white; color: var(--green); border: 1px solid var(--line); border-radius: 10px; }
@@ -494,14 +489,12 @@ body:has(.income-planner[open]) { overflow: hidden; }
 
 /* 独立页面共享卡片间距；收入页单独承载收入编辑器。 */
 .content > .forecast-card, .content > .assets-section, .content > div > .history-section { margin-top: 0; }
-.income-page { background: var(--paper); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 34px 36px; }
 .forecast-copy > .retirement-form, .forecast-copy > .control-block, .forecast-copy > .sync-row { grid-column: 1 / -1; }
 @media (min-width: 641px) and (max-width: 1000px) {
   .topbar { height: auto; min-height: 72px; flex-wrap: wrap; gap: 0; }
   .topbar > .brand, .topbar > .header-actions { min-height: 72px; }
   .topbar nav { order: 3; width: 100%; height: 46px; overflow-x: auto; }
 }
-@media (max-width: 640px) { .income-page { padding: 25px 21px; border-radius: 18px; } }
 
 /* 薪资日历页面：实时收入、统计卡片、发薪计划、税后拆解、月历和设置抽屉。 */
 .salary-page { display: grid; gap: 20px; }
@@ -693,8 +686,20 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .income-tabs a[aria-current] { background:white; color:var(--green); box-shadow:0 2px 6px #33397714; }
 .salary-page { font-family:system-ui,"Microsoft YaHei",sans-serif; grid-template-columns:minmax(0,1fr); }
 .salary-page .income-summary > .income-primary { margin-top:18px; }
+.income-settings { display: grid; gap: 20px; container-type: inline-size; }
+.income-rules, .income-extras { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.income-rules { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.income-rules > .income-row { flex-direction: column; align-items: flex-start; gap: 20px; }
+.income-settings .income-row > div { min-width: 0; }
+.income-settings .salary-card h3 { margin: 0; font-size: 18px; }
+.income-extras .income-row:first-child { align-items: flex-start; }
+.income-extras .bonus-years { container-type: inline-size; }
+@container (max-width: 760px) {
+  .income-rules, .income-extras { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .income-rules > .income-row { flex-direction: row; align-items: center; }
+  .income-settings .income-row { flex-wrap: wrap; }
+}
 .salary-page .income-metrics dd { font-size:clamp(17px,2vw,23px); }
-.salary-page .income-summary > section { padding:18px 0; }
 .salary-page .salary-stat-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .schedule-list { overflow-wrap:anywhere; font-size:14px; }
 .salary-calendar-card .schedule-list { margin-top:24px; }
@@ -833,7 +838,7 @@ body:has(.income-planner[open]) { overflow: hidden; }
 .bonus-years .bonus-year button[aria-checked=true] { background: var(--green); color: white; border-color: var(--green); flex-direction: row-reverse; }
 .bonus-years button:disabled { opacity: .5; cursor: default; }
 .bonus-years [role=alert] { color: #b42318; }
-@media(max-width: 540px) {
+@container (max-width: 480px) {
   .bonus-years .bonus-year { grid-template-columns: 1fr auto; gap: 5px 10px; }
   .bonus-year-net { grid-column: 1; font-size: 13px; }
   .bonus-year > :last-child { grid-column: 2; grid-row: 1 / 3; }

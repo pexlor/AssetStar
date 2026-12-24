@@ -279,7 +279,7 @@ function BonusYears({income,receipts={},saving,onSave}:PlannerProps) {
   </details>;
 }
 
-// IncomePlanner 展示奖金与期权设置或储蓄计划工具栏，按需打开一个编辑框。
+// IncomePlanner 展示奖金与期权设置卡片或储蓄计划工具栏，按需打开一个编辑框。
 export function IncomePlanner(props: PlannerProps) {
   const { income } = props;
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -288,9 +288,9 @@ export function IncomePlanner(props: PlannerProps) {
   const enabled = rule?.mode==='months' || (rule?.mode!=='off' && bonus>0);
   const next = income.cashflows.find(/* 从服务端结果读取下一次实际有金额的奖金。 */ e => e.kind === 'bonus');
 
-  return <div className="income-summary">
+  return <div className={props.savingsOnly ? "income-summary" : "income-summary income-extras"}>
     {!props.savingsOnly ? <>
-    <section>
+    <section className="salary-card">
       <div className="income-row">
         <div>
           <h3>年终奖</h3>
@@ -305,7 +305,7 @@ export function IncomePlanner(props: PlannerProps) {
       </div>
       {enabled && rule && <BonusYears {...props}/>}
     </section>
-    <section>
+    <section className="salary-card">
       <div className="income-row">
         <div><h3>期权授予</h3>{!income.options.length && <p>暂无授予</p>}</div>
         <button type="button" disabled={props.saving} onClick={/* 新增授予。 */ () => setEditor(income.options.length)}>添加期权授予</button>

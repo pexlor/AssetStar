@@ -69,7 +69,7 @@ function Editor({
 }
 type PlanProps = { calendar: SalaryCalendar; save: (input: IncomeInput) => Promise<void>; disabled: boolean };
 
-// PaySettings 管理基础月薪与调薪历史。
+// PaySettings 通过调薪历史卡片管理基础月薪和历次调整。
 export function PaySettings({ calendar, disabled, save }: PlanProps) {
   const { income, summary } = calendar;
   const [editor, open] = useState("");
@@ -78,7 +78,7 @@ export function PaySettings({ calendar, disabled, save }: PlanProps) {
   const close = () => open("");
   return (
     <>
-      <section className="income-row">
+      <section className="salary-card income-row">
         <div>
           <h3>调薪历史</h3>
           <p>

@@ -75,7 +75,7 @@ footer b { color: #405173; }
 .card-kicker { letter-spacing: .04em; }
 
 /* 资产和薪酬概览共用深蓝底色，背景图不参与图表或交互。 */
-.allocation-card, .forecast-card, .history-section, .assets-section, .salary-card, .income-page {
+.allocation-card, .forecast-card, .history-section, .assets-section, .salary-card {
   border-color: var(--line); border-radius: 18px;
 }
 .total-card, .salary-hero, .salary-hero.is-net, .ab-hero {

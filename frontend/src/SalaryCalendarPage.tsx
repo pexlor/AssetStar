@@ -92,7 +92,7 @@ type SalarySettingsDrawerProps = {
   onConflict: () => void;
 };
 
-// SalaryCalendarPage 承载薪资日历页面的实时收入、月历日期编辑、储蓄指标和配置交互。
+// SalaryCalendarPage 承载薪资日历页面的实时收入、月历日期编辑、储蓄指标和分组设置卡片。
 export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: SalaryCalendarPageProps) {
   const [month, setMonth] = useState(/* 首次进入展示上海当前月。 */ () => shanghaiClock(new Date()).month);
   const [calendar, setCalendar] = useState<SalaryCalendar | null>(null);
@@ -350,8 +350,8 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
       {settings.bonus_start && <p>入职日期 · 年终奖 {settings.bonus_start} / 薪资日历 {settings.start_date}</p>}
       <button className="income-primary" disabled={plan} onClick={openBasic}>核对并选择</button>
     </article> : <>
-    {tab==="#income-settings" && <article className="income-page" id="income-settings">
-      <div className="income-summary">
+    {tab==="#income-settings" && <article className="income-settings" id="income-settings">
+      <section className="salary-card income-summary">
         <div className="income-row">
           <h2>基本薪资</h2>
           <button className="income-primary" disabled={plan} onClick={openBasic}>{configured?"修改基本薪资":"设置基本薪资"}</button>
@@ -361,11 +361,13 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
           <div><dt>入职日期</dt><dd>{settings.start_date || "未设置"}</dd></div>
           <div><dt>发薪日 · 发上月工资</dt><dd>每月 {settings.payday} 日</dd></div>
         </dl>
+      </section>
+      <div className="income-summary income-rules">
         <PaySettings calendar={calendar} disabled={plan} save={savePlan}/>
-        <section className="income-row"><div><h3>工作安排</h3>
+        <section className="salary-card income-row"><div><h3>工作安排</h3>
           <p>{salaryTimeValue(settings.work_start_minutes)} – {salaryTimeValue(settings.work_end_minutes)} · 每周 {settings.workdays.length} 天 <span style={{whiteSpace:"nowrap"}}>· 加班 {settings.overtime_multiplier} 倍</span></p>
         </div><button disabled={plan} onClick={/* 仅打开工作规则。 */ ()=>setSettingsOpen("工作安排")}>编辑工作安排</button></section>
-        <section className="income-row"><div><h3>五险一金与个税</h3>
+        <section className="salary-card income-row"><div><h3>五险一金与个税</h3>
           <p>{payrollEnabled ? "已启用税后估算" : "未启用税后估算"}</p>
         </div><button disabled={plan} onClick={/* 仅打开扣除规则。 */ ()=>setSettingsOpen("税后估算")}>编辑税后估算</button></section>
       </div>

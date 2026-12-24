@@ -279,11 +279,10 @@ function BonusYears({income,receipts={},saving,onSave}:PlannerProps) {
   </details>;
 }
 
-// IncomePlanner 管理年终奖、期权与储蓄目标，按需打开一个编辑框。
+// IncomePlanner 展示奖金与期权设置或储蓄计划工具栏，按需打开一个编辑框。
 export function IncomePlanner(props: PlannerProps) {
   const { income } = props;
   const [editor, setEditor] = useState<Editor | null>(null);
-  const savings = income.monthly_savings / 100;
   const bonus = income.annual_bonus / 100;
   const rule = income.bonus_settings;
   const enabled = rule?.mode==='months' || (rule?.mode!=='off' && bonus>0);
@@ -316,10 +315,10 @@ export function IncomePlanner(props: PlannerProps) {
         <button type="button" disabled={props.saving} aria-label={'编辑期权 ' + item.name} onClick={/* 编辑指定授予。 */ () => setEditor(i)}>编辑</button>
       </div>)}
     </section>
-    </> : <section className="income-row">
-      <div><h3>储蓄目标</h3><p>{savings ? '每月计划储蓄 ' + amountText(savings) : '暂未设置每月目标'}</p></div>
-      <button type="button" disabled={props.saving} onClick={/* 仅更新目标。 */ () => setEditor('savings')}>设置储蓄目标</button>
-    </section>}
+    </> : <header className="income-row">
+      <h2>储蓄计划</h2>
+      <button className="income-primary" type="button" disabled={props.saving} onClick={/* 仅更新目标。 */ () => setEditor('savings')}>设置储蓄目标</button>
+    </header>}
     {editor !== null && <IncomeEditor {...props} editor={editor} onClose={/* 关闭时销毁草稿。 */ () => setEditor(null)} />}
   </div>;
 }

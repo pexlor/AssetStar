@@ -92,7 +92,7 @@ type SalarySettingsDrawerProps = {
   onConflict: () => void;
 };
 
-// SalaryCalendarPage 承载薪资日历页面的实时收入、月历日期编辑和配置交互。
+// SalaryCalendarPage 承载薪资日历页面的实时收入、月历日期编辑、储蓄指标和配置交互。
 export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: SalaryCalendarPageProps) {
   const [month, setMonth] = useState(/* 首次进入展示上海当前月。 */ () => shanghaiClock(new Date()).month);
   const [calendar, setCalendar] = useState<SalaryCalendar | null>(null);
@@ -372,15 +372,16 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
       <IncomePlanner receipts={calendar.receipts} income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
     </article>}
 
-    {tab==="#savings" && <article className="salary-card">
-      <h2>储蓄计划</h2>
+    {tab==="#savings" && <>
       <IncomePlanner savingsOnly income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
-      {net!=null && net>0 ? <dl className="salary-fact-list">
-        <div><dt>本月预计到手</dt><dd>{formatSalaryMoney(net)}</dd></div>
-        <div><dt>计划可支配</dt><dd>{formatSalaryMoney(net-income.monthly_savings)}</dd></div>
-        <div><dt>目标储蓄率</dt><dd>{(income.monthly_savings/net*100).toFixed(1)}%</dd></div>
-      </dl> : <p>暂无本月税后收入估算。</p>}
-    </article>}
+      <div className="salary-stat-grid">
+        <article className="salary-stat-card"><span>每月计划储蓄</span><strong>{income.monthly_savings ? formatSalaryMoney(income.monthly_savings) : "未设置"}</strong></article>
+        <article className="salary-stat-card"><span>本月预计到手</span><strong>{net != null && net > 0 ? formatSalaryMoney(net) : "—"}</strong></article>
+        <article className="salary-stat-card"><span>计划可支配</span><strong>{net != null && net > 0 ? formatSalaryMoney(net - income.monthly_savings) : "—"}</strong></article>
+        <article className="salary-stat-card"><span>目标储蓄率</span><strong>{net != null && net > 0 ? (income.monthly_savings / net * 100).toFixed(1) + "%" : "—"}</strong></article>
+      </div>
+      {(net == null || net <= 0) && <p className="salary-card-note">暂无本月税后收入估算。</p>}
+    </>}
     {tab==="#payslips" && <PaySlips calendar={calendar} disabled={plan} onBook={onBook} onUnauthorized={onUnauthorized} selectMonth={setMonth} refresh={()=>{setReloadToken(n=>n+1);setToast("工资单已更新")}}/>}
     {tab==="#income" && !configured && <article className="salary-card income-summary">
       <h2>先设置税前月薪</h2><p>设置后可查看实时收入和发薪计划。</p>

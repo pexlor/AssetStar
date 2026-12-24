@@ -102,3 +102,40 @@ func TestRetirementCompoundsOnlyExistingAssets(t *testing.T) {
 		})
 	}
 }
+
+// TestRecurringBonus 验证跨年分期按所属年末月薪计算，独立查询保留原期次。
+func TestRecurringBonus(t *testing.T) {
+	b := &BonusSettings{Mode: "months", Months: 2.5, WorkStartDate: "2024-07-01", FullYear: true, Parts: []BonusDate{{12, 20, 0, 6000}, {2, 29, 1, 4000}}}
+	i := Income{BaseSalary: 1000000, Rates: []PayRate{{"2025-01", 2000000}}, BonusSettings: b}
+	if err := ValidateCompensation(b, nil); err != nil {
+		t.Fatal(err)
+	}
+	events := CompensationEvents(i, day("2024-01-01"), day("2025-12-31"))
+	if len(events) != 3 || events[0].Amount != 1350000 || events[1].Date != "2025-02-28" || events[1].Amount != 900000 || events[2].Amount != 2700000 {
+		t.Fatal(events)
+	}
+	b.FullYear = false
+	events = CompensationEvents(i, day("2025-01-01"), day("2025-02-28"))
+	if len(events) != 1 || events[0].Key != "bonus:2024:2" || events[0].Amount != 452459 {
+		t.Fatal(events)
+	}
+	b.Parts[1].Share = 3000
+	if ValidateCompensation(b, nil) == nil {
+		t.Fatal("比例错误")
+	}
+	b.Parts = []BonusDate{{2, 28, 1, 5000}, {2, 29, 1, 5000}}
+	if ValidateCompensation(b, nil) == nil {
+		t.Fatal("平年发放日重叠")
+	}
+}
+
+// TestLockedBonus 验证更换规则时只保留已有确认的年度，不新增重复分期。
+func TestLockedBonus(t *testing.T) {
+	i := Income{AnnualBonus: 100000, BonusSettings: &BonusSettings{WorkStartDate: "2020-01-01", PayMonth: 1, PayDay: 15, YearOffset: 1}, Bonuses: []YearBonus{{Year: 2026, Mode: "none"}}}
+	i.Bonuses = lockedBonuses(i, map[string]Receipt{"bonus:2025:1": {Slip: PaySlip{Cashflow: Cashflow{Kind: "bonus", EarningYear: 2025}}}})
+	i.BonusSettings = &BonusSettings{Mode: "fixed", WorkStartDate: "2020-01-01", Parts: []BonusDate{{2, 1, 1, 5000}, {3, 1, 1, 5000}}}
+	events := CompensationEvents(i, day("2026-01-01"), day("2027-12-31"))
+	if len(events) != 3 || events[0].Date != "2026-01-15" || events[1].Amount != 45000 {
+		t.Fatal(events)
+	}
+}

@@ -98,3 +98,26 @@ func TestRetirementIgnoresMissingCurrencyAfterTargetDate(t *testing.T) {
 		t.Fatalf("later currency blocked date: %v", v)
 	}
 }
+
+// TestCompanyBonus 验证保存统一规则后重新读取、旧计划替换及停发。
+func TestCompanyBonus(t *testing.T) {
+	_, h, c := apiFixture(t)
+	status, _ := requestAPI(t, h, c, "", "PATCH", "/api/income", `{"version":0,"monthlySalary":20000,"bonuses":[{"year":2025,"mode":"none"}]}`, "initial")
+	if status != 200 {
+		t.Fatal(status)
+	}
+	payload := `{"version":1,"annualBonus":0,"bonusSettings":{"mode":"months","months":3,"workStartDate":"2020-01-01","parts":[{"yearOffset":0,"payMonth":12,"payDay":20,"share":6000},{"yearOffset":1,"payMonth":2,"payDay":15,"share":4000}]}}`
+	status, v := requestAPI(t, h, c, "", "PATCH", "/api/income", payload, "rule")
+	if status != 200 {
+		t.Fatal(status, v)
+	}
+	status, v = requestAPI(t, h, c, "", "GET", "/api/income", "", "")
+	i := v["income"].(map[string]any)
+	if status != 200 || i["bonuses"] != nil || len(i["cashflows"].([]any)) != 200 {
+		t.Fatal(status, i["bonuses"])
+	}
+	status, v = requestAPI(t, h, c, "", "PATCH", "/api/income", `{"version":2,"annualBonus":0,"bonusSettings":{"mode":"off"}}`, "off")
+	if status != 200 || len(v["income"].(map[string]any)["cashflows"].([]any)) != 0 {
+		t.Fatal(status, v)
+	}
+}

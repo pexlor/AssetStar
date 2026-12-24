@@ -21,3 +21,13 @@ test('bonus preview uses prior earning year and handles recurring leap-day payme
  assert.equal(result.earningYear,2024);
  assert.equal(result.amount,1656000);
 });
+
+test('跨年分期按所属年末月薪计算，次年调薪不改变尾款', () => {
+ const settings={mode:'months',months:3,workStartDate:'2024-06-01',fullYear:true,
+   parts:[{yearOffset:0,payMonth:12,payDay:20,share:6000},{yearOffset:1,payMonth:2,payDay:15,share:4000}]};
+ const rates=[{month:'2025-01',salary:2000000}];
+ const result=nextBonus(0,settings,'2025-01-01',1000000,rates);
+ assert.deepEqual(result,{date:'2025-02-15',amount:1080000,earningYear:2024,ratio:1});
+ assert.equal(nextBonus(0,settings,'2025-02-15',1000000,rates).amount,3240000);
+ assert.equal(nextBonus(0,{...settings,mode:'off'},'2025-02-15',1000000,rates),null);
+});

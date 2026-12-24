@@ -21,6 +21,7 @@ type BonusPart struct {
 
 // YearBonus 以奖金所属年覆盖常规规则。固定金额单位为分，倍数使用该年末月薪。
 type YearBonus struct {
+	ratio  float64     // 仅用于当次预测的在职比例。
 	Year   int         `json:"year"`
 	Mode   string      `json:"mode"`
 	Amount int64       `json:"amount"`
@@ -66,6 +67,15 @@ func validatePayPlan(i Income) error {
 			return invalid("调薪月份须按顺序排列且不能重复，金额须为非负数")
 		}
 	}
+	if b := i.BonusSettings; b != nil && b.Mode == "months" {
+		maxSalary := i.BaseSalary
+		for _, r := range i.Rates {
+			maxSalary = max(maxSalary, r.Salary)
+		}
+		if float64(maxSalary)*b.Months > 1<<53-1 {
+			return invalid("年终奖金额超出范围")
+		}
+	}
 	seen := map[int]bool{}
 	for _, b := range i.Bonuses {
 		if b.Year < 1900 || b.Year > 2200 || seen[b.Year] {
@@ -104,17 +114,78 @@ func (b YearBonus) gross(i Income) int64 {
 	return b.Amount
 }
 
-// bonusEvents 对每期使用累计舍入，确保分期相加严格等于全年预计到手金额。
-func bonusEvents(i Income, start, end string) ([]Cashflow, map[int]bool) {
-	var events []Cashflow
+// dates 将旧单次发放转换为全额一期。
+func (b BonusSettings) dates() []BonusDate {
+	if len(b.Parts) > 0 {
+		return b.Parts
+	}
+	return []BonusDate{{b.PayMonth, b.PayDay, b.YearOffset, 10000}}
+}
+
+// date 将所属年转换为发放日期，平年二月取月末。
+func (p BonusDate) date(year int) string {
+	y := year + p.YearOffset
+	last := time.Date(y, time.Month(p.PayMonth)+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	return fmt.Sprintf("%04d-%02d-%02d", y, p.PayMonth, min(last, p.PayDay))
+}
+
+// yearlyBonus 按所属年末月薪或固定金额计算全年奖金，起算日之前不生成分期。
+func (i Income) yearlyBonus(year int) YearBonus {
+	plan := YearBonus{Year: year, Mode: "none"}
+	b := i.BonusSettings
+	if b == nil || b.Mode == "off" {
+		return plan
+	}
+	work, err := time.Parse("2006-01-02", b.WorkStartDate)
+	if err != nil || work.Year() > year {
+		return plan
+	}
+	gross := i.AnnualBonus
+	if b.Mode == "months" {
+		gross = (YearBonus{Year: year, Mode: "months", Months: b.Months}).gross(i)
+	}
+	ratio := 1.0
+	if !b.FullYear && work.Year() == year {
+		start := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
+		end := start.AddDate(1, 0, 0)
+		ratio = end.Sub(work).Hours() / end.Sub(start).Hours()
+	}
+	plan.Amount = int64(math.Round(float64(gross) * ratio))
+	if plan.Amount <= 0 {
+		return plan
+	}
+	plan.Mode = "fixed"
+	plan.ratio = ratio
+	for _, p := range b.dates() {
+		plan.Parts = append(plan.Parts, BonusPart{p.date(year), p.Share})
+	}
+	return plan
+}
+
+// bonusEvents 合并存量年度记录与统一规则，先累计舍入再过滤日期，跨年查询也保留期次。
+func bonusEvents(i Income, from, to time.Time) []Cashflow {
+	start, end := from.Format("2006-01-02"), to.Format("2006-01-02")
+	events := []Cashflow{}
+	plans := append([]YearBonus(nil), i.Bonuses...)
 	skip := map[int]bool{}
-	for _, b := range i.Bonuses {
+	for _, b := range plans {
 		skip[b.Year] = true
+	}
+	for y := from.Year() - 1; y <= to.Year(); y++ {
+		if !skip[y] {
+			plans = append(plans, i.yearlyBonus(y))
+		}
+	}
+	for _, b := range plans {
 		if b.Mode == "none" {
 			continue
 		}
 		gross := b.gross(i)
 		total := int64(math.Round(float64(gross) * 0.9))
+		// 旧单次规则在折算和扣税后只舍入一次，保留原预计金额。
+		if b.ratio > 0 && i.BonusSettings.Mode == "" {
+			total = int64(math.Round(float64(i.AnnualBonus) * b.ratio * 0.9))
+		}
 		var prior, priorGross, share int64
 		for n, p := range b.Parts {
 			share += int64(p.Share)
@@ -124,13 +195,17 @@ func bonusEvents(i Income, start, end string) ([]Cashflow, map[int]bool) {
 			grossToDate := gross/10000*share + (gross%10000*share+5000)/10000
 			grossPart := grossToDate - priorGross
 			priorGross = grossToDate
-			if p.Date <= start || p.Date > end {
+			if p.Date <= start || p.Date > end || amount <= 0 || (b.ratio > 0 && i.BonusSettings.Mode != "" && p.Date < i.BonusSettings.WorkStartDate) {
 				continue
 			}
-			events = append(events, Cashflow{Key: fmt.Sprintf("bonus:%d:%d", b.Year, n+1), Date: p.Date, Gross: grossPart, Amount: amount, Currency: "CNY", Kind: "bonus", Name: fmt.Sprintf("%d 年终奖 · 第 %d/%d 期", b.Year, n+1, len(b.Parts)), EarningYear: b.Year})
+			name := "年终奖"
+			if len(b.Parts) > 1 {
+				name = fmt.Sprintf("%d 年终奖 · 第 %d/%d 期", b.Year, n+1, len(b.Parts))
+			}
+			events = append(events, Cashflow{Key: fmt.Sprintf("bonus:%d:%d", b.Year, n+1), Date: p.Date, Gross: grossPart, Amount: amount, Currency: "CNY", Kind: "bonus", Name: name, WorkRatio: b.ratio, EarningYear: b.Year})
 		}
 	}
-	return events, skip
+	return events
 }
 
 // monthlyRate 返回工资单所属月份的月薪，适用于日薪、累计收入和发薪计算。

@@ -3,7 +3,6 @@
 package service
 
 import (
-	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -12,8 +11,20 @@ import (
 
 var planningZone = time.FixedZone("Asia/Shanghai", 8*60*60)
 
-// BonusSettings 描述入职日期、奖金领取月日和奖金所属年度偏移。
+// BonusDate 描述每年重复的发放时间和万分比，偏移 1 表示次年。
+type BonusDate struct {
+	PayMonth   int `json:"payMonth"`
+	PayDay     int `json:"payDay"`
+	YearOffset int `json:"yearOffset"`
+	Share      int `json:"share"`
+}
+
+// BonusSettings 保存公司统一的年终奖规则，旧版单次发放仍读取原月日。
 type BonusSettings struct {
+	Mode     string      `json:"mode,omitempty"`
+	Months   float64     `json:"months,omitempty"`
+	FullYear bool        `json:"fullYear,omitempty"` // 入职当年也发全额。
+	Parts    []BonusDate `json:"parts,omitempty"`
 	// CustomStart 为真时奖金独立起算，否则跟随入职日期。
 	CustomStart   bool   `json:"customStart,omitempty"`
 	WorkStartDate string `json:"workStartDate"`
@@ -76,10 +87,21 @@ func finiteRange(n, min, max float64) bool {
 
 // ValidateCompensation 校验奖金领取规则、期权价格和税率，以及归属数量和变现日期。
 func ValidateCompensation(b *BonusSettings, grants []OptionGrant) error {
-	if b != nil {
-		// A recurring February 29 payment falls on February 28 in non-leap years.
-		if !validDate(b.WorkStartDate) || b.PayMonth < 1 || b.PayMonth > 12 || b.PayDay < 1 || b.PayDay > time.Date(2000, time.Month(b.PayMonth)+1, 0, 0, 0, 0, 0, time.UTC).Day() || b.YearOffset < 0 || b.YearOffset > 1 {
-			return invalid("年终奖入职日期、领取月日或所属年度无效")
+	if b != nil && b.Mode != "off" {
+		if !validDate(b.WorkStartDate) || (b.Mode != "" && b.Mode != "fixed" && b.Mode != "months") || (b.Mode == "months" && !finiteRange(b.Months, 0.01, 120)) || len(b.Parts) > 36 || (b.Mode != "" && len(b.Parts) == 0) {
+			return invalid("请检查年终奖起算日、计算方式、月薪倍数及分期数")
+		}
+		sum, prev := 0, ""
+		for _, p := range b.dates() {
+			date := p.date(2001)
+			if p.YearOffset < 0 || p.YearOffset > 1 || p.PayMonth < 1 || p.PayMonth > 12 || p.PayDay < 1 || p.PayDay > time.Date(2000, time.Month(p.PayMonth)+1, 0, 0, 0, 0, 0, time.UTC).Day() || date <= prev || p.Share < 1 || p.Share > 10000 {
+				return invalid("请按时间顺序设置有效的发放日期和比例，平年日期不能重复")
+			}
+			sum += p.Share
+			prev = date
+		}
+		if sum != 10000 {
+			return invalid("分期比例合计必须为 100%")
 		}
 	}
 	if len(grants) > 100 {
@@ -117,39 +139,8 @@ func ValidateCompensation(b *BonusSettings, grants []OptionGrant) error {
 // CompensationEvents 生成预测起点之后、截止日期以内的奖金和期权净收入，金额使用最小货币单位。
 // 起点当日及此前已到账的收入由当前资产余额体现，避免重复计入。
 func CompensationEvents(i Income, start, end time.Time) []Cashflow {
-	events := []Cashflow{}
+	events := bonusEvents(i, start, end)
 	startKey, endKey := start.Format("2006-01-02"), end.Format("2006-01-02")
-	custom, skip := bonusEvents(i, startKey, endKey)
-	events = append(events, custom...)
-	if i.AnnualBonus > 0 {
-		if b := i.BonusSettings; b != nil {
-			work, _ := time.Parse("2006-01-02", b.WorkStartDate)
-			for year := start.Year(); year <= end.Year(); year++ {
-				last := time.Date(year, time.Month(b.PayMonth)+1, 0, 0, 0, 0, 0, time.UTC).Day()
-				pay := time.Date(year, time.Month(b.PayMonth), min(b.PayDay, last), 0, 0, 0, 0, time.UTC)
-				key := pay.Format("2006-01-02")
-				if key <= startKey || key > endKey {
-					continue
-				}
-				earningYear := year - b.YearOffset
-				if skip[earningYear] {
-					continue
-				}
-				a := time.Date(earningYear, 1, 1, 0, 0, 0, 0, time.UTC)
-				z := a.AddDate(1, 0, 0)
-				from := a
-				if work.After(from) {
-					from = work
-				}
-				ratio := math.Max(0, z.Sub(from).Hours()/z.Sub(a).Hours())
-				amount := int64(math.Round(float64(i.AnnualBonus) * ratio * 0.9))
-				if amount > 0 {
-					events = append(events, Cashflow{Key: fmt.Sprintf("bonus:%d:1", earningYear), Date: key, Gross: int64(math.Round(float64(i.AnnualBonus) * ratio)), Amount: amount, Currency: "CNY", Kind: "bonus", Name: "年终奖", WorkRatio: ratio, EarningYear: earningYear})
-				}
-			}
-
-		}
-	}
 	for _, g := range i.Options {
 		for _, b := range g.Batches {
 			if b.CashMode == "hold" {

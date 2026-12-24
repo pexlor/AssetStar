@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { formatSalaryMoney as money, type SalaryCalendar, type PaySlip } from "./salary";
-import type { IncomeInput, YearBonus } from "./income";
+import type { IncomeInput } from "./income";
 import { changeItem, minorInput, type Book } from "./accounts";
 import { mutationHeaders } from "./mutations";
 
@@ -69,11 +69,10 @@ function Editor({
 }
 type PlanProps = { calendar: SalaryCalendar; save: (input: IncomeInput) => Promise<void>; disabled: boolean };
 
-// PaySettings 保留已有月薪作为首段工资，按所属年单独管理奖金。
+// PaySettings 管理基础月薪与调薪历史。
 export function PaySettings({ calendar, disabled, save }: PlanProps) {
   const { income, summary } = calendar;
-  const [editor, open] = useState(""),
-    [year, setYear] = useState(Number(summary.date.slice(0, 4)));
+  const [editor, open] = useState("");
   const [base, setBase] = useState(""),
     [rows, update] = useState<{ month: string; value: string }[]>([]);
   const close = () => open("");
@@ -97,26 +96,6 @@ export function PaySettings({ calendar, disabled, save }: PlanProps) {
           }}
         >
           管理调薪
-        </button>
-      </section>
-      <section className="income-row">
-        <div>
-          <h3>年终奖年度计划</h3>
-          {!income.bonuses?.length && <p>未单独设置</p>}
-          {income.bonuses?.map((b) => (
-            <p key={b.year}>
-              {b.year} 年 ·{" "}
-              {b.mode === "none"
-                ? "不发放"
-                : (b.mode === "months" ? b.months + " 个月月薪" : money(b.amount)) +
-                  " · " +
-                  b.parts.length +
-                  " 期"}
-            </p>
-          ))}
-        </div>
-        <button disabled={disabled} onClick={() => open("bonus")}>
-          按年设置
         </button>
       </section>
       {editor === "rate" && (
@@ -180,182 +159,7 @@ export function PaySettings({ calendar, disabled, save }: PlanProps) {
           </button>
         </Editor>
       )}
-      {editor === "bonus" && <BonusEditor key={year} {...{ calendar, year, setYear, close, save }} />}
     </>
-  );
-}
-
-// BonusEditor 以当年十二月月薪为基准，按累计比例分摊预计净额。
-function BonusEditor({
-  calendar,
-  year,
-  setYear,
-  close,
-  save,
-}: Omit<PlanProps, "disabled"> & { year: number; setYear: (y: number) => void; close: () => void }) {
-  const { income, receipts } = calendar;
-  const list = income.bonuses ?? [],
-    old = list.find((b) => b.year === year);
-  const [mode, choose] = useState<YearBonus["mode"] | "default">(old?.mode ?? "default");
-  const [months, setMonths] = useState(String(old?.months || 1)),
-    [value, setValue] = useState(old?.amount ? String(old.amount / 100) : "");
-  const [parts, setParts] = useState(
-    old?.parts?.length
-      ? old.parts.map((p) => ({ date: p.date, ratio: String(p.share / 100) }))
-      : [{ date: year + 1 + "-01-15", ratio: "100" }],
-  );
-  const base = income.rates?.filter((r) => r.month <= year + "-12").at(-1)?.salary ?? income.base_salary;
-  const gross = mode === "months" ? Math.round(base * Number(months)) : Math.round(Number(value) * 100);
-  const net = Math.round(gross * 0.9);
-  const locked = Object.keys(receipts).some((k) => k.startsWith("bonus:" + year + ":"));
-  const enabled = mode === "months" || mode === "fixed";
-  // split 在增删分期时重新均分，尾差归最后一期。
-  function split(next: typeof parts) {
-    const unit = Math.floor(10000 / next.length);
-    setParts(
-      next.map((p, n) => ({ ...p, ratio: String((n === next.length - 1 ? 10000 - unit * n : unit) / 100) })),
-    );
-  }
-  let total = 0;
-  return (
-    <Editor
-      title="年终奖年度计划"
-      close={close}
-      label={locked ? "完成" : "保存该年度"}
-      submit={async () => {
-        if (locked) return;
-        const bonuses = list.filter((b) => b.year !== year);
-        if (mode !== "default")
-          bonuses.push({
-            year,
-            mode,
-            months: mode === "months" ? Number(months) : 0,
-            amount: mode === "fixed" ? minorInput(value) : 0,
-            parts: enabled ? parts.map((p) => ({ date: p.date, share: minorInput(p.ratio) })) : [],
-          });
-        await save({ version: income.version, bonuses: bonuses.sort((a, b) => a.year - b.year) });
-      }}
-    >
-      <label>
-        奖金所属年度
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
-          {Array.from({ length: 301 }, (_, i) => 1900 + i).map((y) => (
-            <option key={y} value={y}>
-              {y} 年{list.some((b) => b.year === y) ? " · 已设置" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!locked && <p>可按年停发、按月薪倍数计算或分期发放。</p>}
-      {locked && <p>该年度已有到账或未发放记录，已锁定分期计划。</p>}
-      <label>
-        发放方式
-        <select disabled={locked} value={mode} onChange={(e) => choose(e.target.value as typeof mode)}>
-          <option value="default">沿用常规年终奖</option>
-          <option value="none">不发放</option>
-          <option value="months">按月薪倍数</option>
-          <option value="fixed">固定金额</option>
-        </select>
-      </label>
-      {mode === "default" && (
-        <p>
-          {income.annual_bonus
-            ? "常规全年税前 " + money(income.annual_bonus) + "，按在职天数折算。"
-            : "未设置常规奖金，本年度默认不发放。"}
-        </p>
-      )}
-      {enabled && (
-        <>
-          {mode === "months" ? (
-            <label>
-              月薪倍数 · 12 月基本月薪 {money(base)}
-              <input
-                disabled={locked}
-                required
-                type="number"
-                min=".01"
-                max="120"
-                step=".01"
-                value={months}
-                onChange={(e) => setMonths(e.target.value)}
-              />
-            </label>
-          ) : (
-            <label>
-              税前总额（元）
-              <input
-                disabled={locked}
-                required
-                type="number"
-                min=".01"
-                step=".01"
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-              />
-            </label>
-          )}
-          <p>
-            税前 {money(gross)} · 预计到手 {money(net)}（90%）
-            <br />
-            单独设置的年度不再按入职天数折算。增删分期会重新均分比例。
-          </p>
-          {parts.map((p, n) => {
-            const prior = Math.round((net * total) / 10000);
-            total += Math.round(Number(p.ratio) * 100);
-            return (
-              <div key={n}>
-                <div className="pay-fields">
-                  <label>
-                    第 {n + 1} 期发放日
-                    <input
-                      disabled={locked}
-                      required
-                      type="date"
-                      min={year + "-01-01"}
-                      value={p.date}
-                      onChange={(e) =>
-                        setParts(parts.map((x) => (x === p ? { ...x, date: e.target.value } : x)))
-                      }
-                    />
-                  </label>
-                  <label>
-                    占比（%）
-                    <input
-                      disabled={locked}
-                      required
-                      type="number"
-                      min=".01"
-                      max="100"
-                      step=".01"
-                      value={p.ratio}
-                      onChange={(e) =>
-                        setParts(parts.map((x) => (x === p ? { ...x, ratio: e.target.value } : x)))
-                      }
-                    />
-                  </label>
-                  {parts.length > 1 && (
-                    <button disabled={locked} type="button" onClick={() => split(parts.filter((x) => x !== p))}>
-                      移除
-                    </button>
-                  )}
-                </div>
-                <small>预计到手 {money(Math.round((net * total) / 10000) - prior)}</small>
-              </div>
-            );
-          })}
-          <div className="income-row">
-            <span>合计 {total / 100}%</span>
-            <button
-              disabled={locked || parts.length >= 36}
-              type="button"
-              onClick={() => split([...parts, { date: "", ratio: "" }])}
-            >
-              ＋ 添加分期
-            </button>
-          </div>
-        </>
-      )}
-    </Editor>
   );
 }
 

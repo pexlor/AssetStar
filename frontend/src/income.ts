@@ -1,7 +1,9 @@
 // 收入计划数据模型与计算工具：生成期权归属批次并预览下次年终奖。
 
 // BonusSettings 描述入职日期、奖金领取月日和奖金所属年度偏移。
-export type BonusSettings = { customStart?: boolean; workStartDate: string; payMonth: number; payDay: number; yearOffset: number };
+export type BonusDate = { payMonth:number; payDay:number; yearOffset:number; share:number };
+// 旧记录无 mode，按固定金额和原领取日期读取。
+export type BonusSettings = { mode?: 'fixed'|'months'|'off'; months?:number; fullYear?:boolean; parts?:BonusDate[]; customStart?: boolean; workStartDate: string; payMonth: number; payDay: number; yearOffset: number };
 // OptionBatch 描述一批期权的归属日期、数量和变现方式。
 export type OptionBatch = { id?: string; vestDate: string; quantity: number; cashMode: 'immediate' | 'date' | 'hold'; cashDate: string };
 // OptionGrant 描述一份期权授予的币种、价格、税率与归属批次。
@@ -14,7 +16,6 @@ export type IncomeSettings = { base_salary:number; rates?:PayRate[]; bonuses?:Ye
 export type IncomeInput = { version: number } & (
   | { monthlySavings: number }
   | { rates:PayRate[]; baseSalary:number }
-  | { bonuses:YearBonus[] }
   | { annualBonus: number; bonusSettings?: BonusSettings }
   | { options: OptionGrant[] }
 );
@@ -39,22 +40,34 @@ export function generateBatches(quantity: number, firstDate: string, periods: nu
   });
 }
 
-// nextBonus 根据入职日、领取月日和奖金所属年度，计算下次领取日期与九折税后金额。
-export function nextBonus(bonus: number, settings: BonusSettings, today: string) {
-  const start = new Date(`${settings.workStartDate}T00:00:00Z`);
-  if (!Number.isFinite(start.getTime())) return null;
-  let year = Number(today.slice(0, 4));
-  // dateFor 计算指定年份的奖金领取日，遇到不存在的月末日期时取该月最后一天。
-  const dateFor = (y: number) => {
-    const last = new Date(Date.UTC(y, settings.payMonth, 0)).getUTCDate();
-    return new Date(Date.UTC(y, settings.payMonth - 1, Math.min(last, settings.payDay)));
-  };
-  let pay = dateFor(year);
-  if (pay.toISOString().slice(0, 10) <= today) pay = dateFor(++year);
-  const earningYear = year - settings.yearOffset;
-  const a = Date.UTC(earningYear, 0, 1), z = Date.UTC(earningYear + 1, 0, 1);
-  const ratio = Math.max(0, (z - Math.max(a, start.getTime())) / (z - a));
-  return { date: pay.toISOString().slice(0, 10), ratio, amount: Math.round(bonus * 100 * ratio * .9), earningYear };
+// nextBonus 按所属年度计算下一笔分期，月薪按分读取，固定金额按元输入。
+export function nextBonus(bonus: number, settings: BonusSettings, today: string, base=0, rates:PayRate[]=[]) {
+  const start = Date.parse(settings.workStartDate+'T00:00:00Z');
+  if (!Number.isFinite(start) || settings.mode==='off') return null;
+  const parts = settings.parts?.length ? settings.parts : [{...settings,share:10000}];
+  const first = Math.max(Number(today.slice(0,4))-1, new Date(start).getUTCFullYear());
+  let next: { date:string; ratio:number; amount:number; earningYear:number } | null = null;
+  for (let year=first; year<=first+2; year++) {
+    const a=Date.UTC(year,0,1), z=Date.UTC(year+1,0,1);
+    const ratio=settings.fullYear ? 1 : (z-Math.max(a,start))/(z-a);
+    const salary=rates.filter(r=>r.month<=year+'-12').at(-1)?.salary ?? base;
+    const gross=settings.mode==='months' ? Math.round(salary*(settings.months ?? 0)) : Math.round(bonus*100);
+    const net=Math.round(Math.round(gross*ratio)*.9);
+    let share=0, prior=0;
+    for (const p of parts) {
+      share+=p.share;
+      const cumulative=Math.round(net*share/10000);
+      const amount=cumulative-prior;
+      prior=cumulative;
+      const y=year+p.yearOffset;
+      const last=new Date(Date.UTC(y,p.payMonth,0)).getUTCDate();
+      const date=new Date(Date.UTC(y,p.payMonth-1,Math.min(last,p.payDay))).toISOString().slice(0,10);
+      if (amount>0 && date>today && date>=settings.workStartDate && (!next || date<next.date)) {
+        next={date,ratio,amount,earningYear:year};
+      }
+    }
+  }
+  return next;
 }
 
 // PayRate 按自然月调整税前月薪，单位为分。
@@ -64,6 +77,7 @@ export type YearBonus={year:number;mode:"fixed"|"months"|"none";amount:number;mo
 
 // bonusLabel 按全年计划的发放日期确定期次，已到账的分期仍计入总期数。
 export function bonusLabel(event: Cashflow, plans: YearBonus[] = []) {
+  if (event.name?.includes(" · 第")) return event.name;
   const title = event.earning_year ? `${event.earning_year} 年终奖` : "年终奖";
   const parts = plans?.find(/* 匹配奖金所属年度。 */ plan => plan.year === event.earning_year)?.parts;
   if (!parts || parts.length < 2) return title;

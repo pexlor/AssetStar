@@ -4,26 +4,31 @@
 
 ## 年终奖
 
-`annualBonus` 写入单位为人民币元，`income.annual_bonus` 响应单位为分。该金额表示完整年度税前奖金；金额大于零时必须提供 `bonusSettings`：
+在薪资设置中维护一套每年重复的年终奖规则。固定金额使用 `mode: "fixed"`，`annualBonus` 输入税前元，响应 `annual_bonus` 为分。月薪倍数使用 `mode: "months"`，按奖金所属年 12 月生效的月薪计算。停发用 `mode: "off"`。
+
+以下示例为每年 3 个月月薪，当年 12 月发 60%，次年 2 月发 40%。
 
 ```json
 {
   "version": 0,
   "monthlySalary": 20000,
-  "monthlySavings": 5000,
-  "annualBonus": 100000,
+  "annualBonus": 0,
   "bonusSettings": {
+    "mode": "months",
+    "months": 3,
     "workStartDate": "2026-07-01",
-    "payMonth": 2,
-    "payDay": 28,
-    "yearOffset": 1
+    "fullYear": false,
+    "parts": [
+      {"yearOffset": 0, "payMonth": 12, "payDay": 20, "share": 6000},
+      {"yearOffset": 1, "payMonth": 2, "payDay": 15, "share": 4000}
+    ]
   }
 }
 ```
 
-`yearOffset: 1` 表示领取上一年度奖金，`0` 表示领取当年度奖金。预测假设持续在职，按所属年度入职日（含）至年末的在职天数 / 当年总天数计算工作比例，满年度为 1；再乘完整金额及固定 90%，四舍五入到分。允许设置 2 月 29 日，平年在 2 月 28 日发放。设金额为 0 可停止预测奖金。
+发放时间按先后排列，1 至 36 期，比例合计 10000。平年 2 月 29 日按 28 日处理。默认按起算日（含）至年末的在职天数折算，`fullYear: true` 取消折算。起算日前的分期不发放。全年预计到手按税前的 90% 计算，各期按累计比例取整到分。
 
-奖金预测只使用完整日期设置生成的到账事件，不再按预测起点每满一年生成默认奖金。
+旧单次发放规则及年度安排可直接读取。保存统一规则时，已有到账或未发放记录的所属年沿用原安排，其余年度使用新规则。在到账时填写实际金额不会修改规则。
 
 ## 期权
 

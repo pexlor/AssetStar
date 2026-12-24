@@ -1,7 +1,7 @@
 // 收入计划编辑界面：维护工资、年终奖、期权授予、归属与变现安排。
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { generateBatches, nextBonus, type IncomeSettings, type IncomeInput, type OptionGrant, type OptionBatch } from './income';
+import { generateBatches, nextBonus, type BonusSettings, type IncomeSettings, type IncomeInput, type OptionGrant, type OptionBatch } from './income';
 
 // amountText 将主货币单位金额格式化为指定币种的中文金额文本。
 const amountText = (n: number, currency = 'CNY') => new Intl.NumberFormat('zh-CN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n);
@@ -78,12 +78,23 @@ function IncomeEditor({ startDate, income, saving, onSave, editor, onClose }: Pl
     name: '', currency: 'CNY', quantity: 100, strikePrice: 0, marketPrice: 0, taxRate: 0, batches: [],
   });
   const [bonus, setBonus] = useState(income.annual_bonus ? String(income.annual_bonus / 100) : '');
-  const [settings, setSettings] = useState(income.bonus_settings ?? {
+  const [settings, setSettings] = useState<BonusSettings>(income.bonus_settings?.mode==='off' || !income.bonus_settings ? {
     workStartDate: startDate, customStart: !startDate, payMonth: 2, payDay: 28, yearOffset: 1,
-  });
+  } : income.bonus_settings);
   const title = editor === 'savings' ? '每月储蓄目标' : editor === 'bonus' ? '年终奖' : original ? '编辑期权授予' : '添加期权授予';
-  const preview = Number(bonus) > 0 && settings.workStartDate
-    ? nextBonus(Number(bonus), settings, income.forecast_as_of) : null;
+  const [mode, setMode] = useState(income.bonus_settings?.mode ?? 'fixed');
+  const [months, setMonths] = useState(String(settings.months || 3));
+  const [parts, setParts] = useState((settings.parts?.length ? settings.parts : [settings]).map(
+    /* 百分比保留输入中的小数。 */ p => ({ payMonth:p.payMonth, payDay:p.payDay, yearOffset:p.yearOffset,
+      percent:String('share' in p ? Number(p.share)/100 : 100) })));
+  // changePart 只更新选中的分期。
+  function changePart(index:number, patch:Partial<typeof parts[number]>) {
+    setParts(parts.map((p,i)=>i===index ? {...p,...patch} : p));
+  }
+  const schedule = parts.map(/* 提交时以万分比存储。 */ ({percent,...p})=>({...p,share:Math.round(Number(percent)*100)}));
+  const total = schedule.reduce(/* 合计比例。 */ (sum,p)=>sum+p.share,0);
+  const preview = editor==='bonus' && total===10000 ? nextBonus(Number(bonus),
+    {...settings,mode,months:Number(months),parts:schedule}, income.forecast_as_of,income.base_salary,income.rates) : null;
   const { version } = income;
 
   useEffect(/* 使用原生对话框限制焦点，并在关闭时将焦点交还给入口。 */ () => {
@@ -111,7 +122,12 @@ function IncomeEditor({ startDate, income, saving, onSave, editor, onClose }: Pl
       const data = new FormData(event.currentTarget);
       void save({ version, monthlySavings: Number(data.get('savings')) });
     } else if (editor === 'bonus') {
-      void save({ version, annualBonus: Number(bonus), bonusSettings: Number(bonus) > 0 ? settings : undefined });
+      const off = mode==='off' || (mode==='fixed' && Number(bonus)===0);
+      if (!off && total!==10000) return setError('分期比例合计必须为 100%');
+      const {payMonth,payDay,yearOffset}=schedule[0];
+      void save({ version, annualBonus: !off && mode==='fixed' ? Number(bonus) : 0,
+        bonusSettings:{ ...settings, mode:off?'off':mode, months:mode==='months'?Number(months):0,
+          payMonth,payDay,yearOffset,parts:schedule } });
     } else {
       if (grant.batches.reduce(/* 汇总归属数量。 */ (sum, batch) => sum + batch.quantity, 0) > grant.quantity + 1e-6) {
         setError('归属数量不能超过授予总数量');
@@ -143,31 +159,59 @@ function IncomeEditor({ startDate, income, saving, onSave, editor, onClose }: Pl
             defaultValue={income.monthly_savings / 100 || ''} placeholder="选填，默认 0" /></label>
         </div> : editor === 'bonus' ? <>
           <div className="planner-grid">
-            <label>全年税前年终奖（元）<input required type="number" inputMode="decimal" min="0" step="0.01"
-              value={bonus} placeholder="0.00" onChange={/* 暂时允许清空金额。 */ e => setBonus(e.target.value)} /></label>
+            <label>计算方式<select value={mode} onChange={e=>setMode(e.target.value as typeof mode)}>
+              <option value="fixed">固定金额</option><option value="months">月薪倍数</option><option value="off">停发</option>
+            </select></label>
+            {mode==='months' && <label>所属年 12 月月薪（倍）<input required type="number" value={months} min="0.01" max="120" step="0.01" onChange={e=>setMonths(e.target.value)} /></label>}
+            {mode==='fixed' && <label>全年税前年终奖（元）<input required type="number" inputMode="decimal" min="0" step="0.01"
+              value={bonus} placeholder="0.00" onChange={/* 暂时允许清空金额。 */ e => setBonus(e.target.value)} /></label>}
+            {mode!=='off' && <>
+            <label>入职当年<select value={settings.fullYear?'full':'ratio'} onChange={e=>setSettings({...settings,fullYear:e.target.value==='full'})}>
+              <option value="ratio">按在职天数折算</option><option value="full">发放全额</option>
+            </select></label>
             <label>奖金起算方式<select value={settings.customStart || !startDate ? "custom" : "hire"}
               onChange={/* 默认跟随基本薪资，特殊情况允许独立起算。 */ e => setSettings({ ...settings, customStart: e.target.value === 'custom', workStartDate: startDate })}>
               {startDate && <option value="hire">跟随入职日 · {startDate}</option>}
               <option value="custom">自定义起算日</option>
             </select></label>
-            {(settings.customStart || !startDate) && <label>奖金起算日<input required={Number(bonus) > 0} type="date" value={settings.workStartDate}
+            {(settings.customStart || !startDate) && <label>奖金起算日<input required={mode==="months" || Number(bonus)>0} type="date" value={settings.workStartDate}
               onChange={/* 独立日期仅影响年终奖。 */ e => setSettings({ ...settings, customStart:true, workStartDate:e.target.value })} /></label>}
-            <label>发放月份<select value={settings.payMonth} onChange={/* 切换月份时将日期限定在月末以内。 */ e => {
-              const payMonth = Number(e.target.value);
-              setSettings({ ...settings, payMonth, payDay: Math.min(settings.payDay, bonusMonthDays(payMonth)) });
-            }}>{Array.from({ length: 12 }, /* 列出月份。 */ (_, i) => <option key={i} value={i+1}>{i+1} 月</option>)}</select></label>
-            <label>发放日<select value={settings.payDay}
-              onChange={/* 更新发放日。 */ e => setSettings({ ...settings, payDay: Number(e.target.value) })}>
-              {Array.from({ length: bonusMonthDays(settings.payMonth) }, /* 只列出可用日期。 */ (_, i) => <option key={i} value={i+1}>{i+1} 日</option>)}
-            </select></label>
-            <label>奖金所属年度<select value={settings.yearOffset}
-              onChange={/* 更新所属年度。 */ e => setSettings({ ...settings, yearOffset: Number(e.target.value) })}>
-              <option value={1}>上一年度</option><option value={0}>当年度</option>
-            </select></label>
+            </>}
           </div>
-          {preview && preview.amount > 0 && <p className="bonus-preview">{preview.date} 预计到手 <b>{amountText(preview.amount / 100)}</b>
-            （{preview.earningYear} 年在职比例 {(preview.ratio * 100).toFixed(2)}%）</p>}
-          <p className="planner-help">仅用于未单独设置的年度。按所属年度在职天数折算，预计到手 90%。起算当天计入在职天数，2 月 29 日在平年按 28 日发放。填 0 可停用年终奖。</p>
+          {mode!=='off' && <>
+            {parts.map(/* 各期独立选择当年或次年。 */ (p,i)=><fieldset key={i} className="bonus-part">
+              <legend>{parts.length===1?'每年一次发放':'第 '+(i+1)+' 期'}</legend>
+              <div className="planner-grid">
+                <label>发放年度<select value={p.yearOffset} onChange={e=>changePart(i,{yearOffset:Number(e.target.value)})}>
+                  <option value={0}>当年</option><option value={1}>次年</option>
+                </select></label>
+                <label>发放比例（%）<input type="number" min="0.01" max="100" step="0.01" required readOnly={parts.length===1}
+                  value={p.percent} onChange={e=>changePart(i,{percent:e.target.value})}/></label>
+                <label>月份<select value={p.payMonth} onChange={e=>{
+                  const payMonth=Number(e.target.value);
+                  changePart(i,{payMonth,payDay:Math.min(p.payDay,bonusMonthDays(payMonth))});
+                }}>{Array.from({length:12},(_,n)=><option key={n} value={n+1}>{n+1} 月</option>)}</select></label>
+                <label>日期<select value={p.payDay} onChange={e=>changePart(i,{payDay:Number(e.target.value)})}>
+                  {Array.from({length:bonusMonthDays(p.payMonth)},(_,n)=><option key={n} value={n+1}>{n+1} 日</option>)}
+                </select></label>
+              </div>
+              {parts.length>1 && <button type="button" onClick={()=>{
+                const rows=parts.filter((_,n)=>n!==i);
+                setParts(rows.length===1?[{...rows[0],percent:'100'}]:rows);
+              }}>删除本期</button>}
+            </fieldset>)}
+            <button type="button" disabled={parts.length>=36} onClick={()=>{
+              const last=parts[parts.length-1];
+              const share=Math.floor(Number(last.percent)*50)/100;
+              const payMonth=last.payMonth%12+1;
+              setParts([...parts.slice(0,-1),{...last,percent:String(Math.round((Number(last.percent)-share)*100)/100)},
+                {payMonth,payDay:Math.min(last.payDay,bonusMonthDays(payMonth)),yearOffset:last.payMonth===12?1:last.yearOffset,percent:String(share)}]);
+            }}>＋ 添加分期</button>
+            {preview && <p className="bonus-preview">按新规则，{preview.earningYear} 年度奖金将于 {preview.date} 到账 <b>{amountText(preview.amount/100)}</b>（本期预估）</p>}
+            <p className="planner-help">每年重复，按发放时间先后填写。比例合计 {total/100}%，预计到手为税前的 90%。2 月 29 日在平年按 28 日发放。起算日前的分期不发放。</p>
+            {mode==='months' && !income.base_salary && !income.rates?.length && <p className="planner-help">设置月薪后才能预测奖金金额。</p>}
+          </>}
+          {!!income.bonuses?.length && <p className="planner-help">保存后将替换未确认的旧年度计划。已有到账或未发放记录的年度保留原安排。</p>}
         </> : <GrantEditor grant={grant} onChange={setGrant} />}
       </div>
       <div className="income-actions">
@@ -191,20 +235,24 @@ export function IncomePlanner(props: PlannerProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const savings = income.monthly_savings / 100;
   const bonus = income.annual_bonus / 100;
-  const next = income.cashflows.find(/* 从服务端结果读取下一次实际有金额的奖金。 */ e => e.kind === 'bonus' && !income.bonuses?.some(b=>b.year===e.earning_year));
+  const rule = income.bonus_settings;
+  const enabled = rule?.mode==='months' || (rule?.mode!=='off' && bonus>0);
+  const next = income.cashflows.find(/* 从服务端结果读取下一次实际有金额的奖金。 */ e => e.kind === 'bonus');
 
   return <div className="income-summary">
     {!props.savingsOnly ? <>
     <section>
       <div className="income-row">
         <div>
-          <h3>常规年终奖</h3>
-          {bonus > 0 ? <>
-            <p>全年税前 {amountText(bonus)} · 预计到手 {amountText(bonus * .9)}</p>
-            {next && <p>下次发放 {next.date} · 预计到手 {amountText(next.amount / 100)}</p>}
-          </> : <p>未设置</p>}
+          <h3>年终奖</h3>
+          {enabled && rule ? <>
+            <p>{rule.mode==='months' ? '所属年 12 月月薪 × '+rule.months : '全年税前 '+amountText(bonus)} · {rule.fullYear?'不折算':'按在职天数折算'}</p>
+            {(rule.parts?.length ? rule.parts : [rule]).map((p,i)=><p key={i}>{p.yearOffset?'次年':'当年'} {p.payMonth} 月 {p.payDay} 日发放 {rule.parts?.[i] ? rule.parts[i].share/100+'%' : '全额'}</p>)}
+          </> : <p>{rule?.mode==='off'?'已停发':'未设置'}</p>}
+          {!!income.bonuses?.length && <p>保留原安排的年度 · {income.bonuses.map(b=>b.year).join('、')}</p>}
+          {next && <p>下次发放 {next.date} · 预计到手 {amountText(next.amount / 100)}</p>}
         </div>
-        <button type="button" disabled={props.saving} onClick={/* 编辑奖金规则。 */ () => setEditor('bonus')}>{bonus ? '修改年终奖' : '设置年终奖'}</button>
+        <button type="button" disabled={props.saving} onClick={/* 编辑奖金规则。 */ () => setEditor('bonus')}>{enabled ? '修改年终奖' : '设置年终奖'}</button>
       </div>
     </section>
     <section>

@@ -102,6 +102,9 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 	if x.Rates != nil {
 		after.Rates = *x.Rates
 	}
+	if x.Bonuses != nil && ((before.BonusSettings != nil && before.BonusSettings.Mode != "") || (x.BonusSettings != nil && x.BonusSettings.Mode != "")) {
+		return before, invalid("已使用统一年终奖规则，请刷新页面")
+	}
 	if x.Bonuses != nil {
 		after.Bonuses = *x.Bonuses
 		// 防止旧页面重排已确认的分期，造成重复入账。
@@ -140,6 +143,20 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 	}
 	if x.BonusSettings != nil {
 		after.BonusSettings = x.BonusSettings
+		if x.BonusSettings.Mode != "" {
+			receipts, e := ReadReceipts(tx, userID)
+			if e != nil {
+				return before, e
+			}
+			after.Bonuses = lockedBonuses(before, receipts)
+			if x.BonusSettings.Mode == "off" {
+				// 停发不再将空的奖金起算日同步到薪资日历。
+				after.BonusSettings = &BonusSettings{Mode: "off", CustomStart: true}
+			}
+			if x.BonusSettings.Mode != "fixed" {
+				after.AnnualBonus = 0
+			}
+		}
 	}
 	if x.Options != nil {
 		after.Options = *x.Options
@@ -164,7 +181,7 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 		return after, err
 	}
 	// 兼容旧客户端改薪，同时使已打开的计薪设置版本失效。
-	if x.BonusSettings != nil && x.BonusSettings.CustomStart && settings.StartDate != nil && before.BonusSettings != nil && !before.BonusSettings.CustomStart {
+	if x.BonusSettings != nil && after.BonusSettings.CustomStart && settings.StartDate != nil && before.BonusSettings != nil && !before.BonusSettings.CustomStart {
 		// 旧入职日可能仅存在于奖金规则中，改用独立日期之前先保留它。
 		if _, err = tx.Exec(`INSERT INTO salary_settings(user_id,settings) VALUES(?,json_object('start_date',?))
         ON CONFLICT(user_id) DO UPDATE SET settings=json_set(settings,'$.start_date',?),updated_at=CURRENT_TIMESTAMP`, userID, *settings.StartDate, *settings.StartDate); err != nil {
@@ -177,6 +194,27 @@ func PatchIncome(tx *sql.Tx, userID int64, before Income, x IncomePatch) (Income
 		}
 	}
 	return storeIncome(tx, userID, after)
+}
+
+// lockedBonuses 固化已有确认记录的所属年，保留原期次及未领分期，其他年度改用统一规则。
+func lockedBonuses(before Income, receipts map[string]Receipt) []YearBonus {
+	locked := map[int]bool{}
+	for _, r := range receipts {
+		if r.Slip.Kind == "bonus" {
+			locked[r.Slip.EarningYear] = true
+		}
+	}
+	var plans []YearBonus
+	for _, plan := range before.Bonuses {
+		if locked[plan.Year] {
+			plans = append(plans, plan)
+			delete(locked, plan.Year)
+		}
+	}
+	for year := range locked {
+		plans = append(plans, before.yearlyBonus(year))
+	}
+	return plans
 }
 
 // storeIncome 在当前事务中写入收入，保留其他收入项及其金额精度。

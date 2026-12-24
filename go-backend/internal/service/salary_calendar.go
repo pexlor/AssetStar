@@ -621,7 +621,7 @@ func SaveSalarySettings(tx *sql.Tx, userID int64, input SalarySettingsInput) (Sa
 			b.CustomStart = true
 		} else if data.StartDate != nil {
 			b.WorkStartDate = *data.StartDate
-		} else if income.AnnualBonus > 0 {
+		} else if income.AnnualBonus > 0 || b.Mode == "months" {
 			return SalarySettings{}, invalid("请先为年终奖设置独立起算日，再清除入职日期")
 		} else {
 			b.CustomStart = true

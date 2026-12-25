@@ -92,7 +92,7 @@ type SalarySettingsDrawerProps = {
   onConflict: () => void;
 };
 
-// SalaryCalendarPage 承载薪资日历页面的实时收入、月历日期编辑、储蓄指标和分组设置卡片。
+// SalaryCalendarPage 承载薪资日历页面的实时收入、月历日期编辑、储蓄目标与分组设置卡片。
 export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: SalaryCalendarPageProps) {
   const [month, setMonth] = useState(/* 首次进入展示上海当前月。 */ () => shanghaiClock(new Date()).month);
   const [calendar, setCalendar] = useState<SalaryCalendar | null>(null);
@@ -376,7 +376,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
 
     {tab==="#savings" && <>
       <IncomePlanner savingsOnly income={income} startDate={settings.start_date ?? ""} saving={plan} onSave={savePlan}/>
-      <div className="salary-stat-grid">
+      <div className="salary-stat-grid savings-grid">
         <article className="salary-stat-card"><span>每月计划储蓄</span><strong>{income.monthly_savings ? formatSalaryMoney(income.monthly_savings) : "未设置"}</strong></article>
         <article className="salary-stat-card"><span>本月预计到手</span><strong>{net != null && net > 0 ? formatSalaryMoney(net) : "—"}</strong></article>
         <article className="salary-stat-card"><span>计划可支配</span><strong>{net != null && net > 0 ? formatSalaryMoney(net - income.monthly_savings) : "—"}</strong></article>
@@ -420,7 +420,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
       </article>
 
       <article className="salary-card salary-today-card">
-        <span className="card-kicker">今日计薪口径</span>
+        <h3>今日计薪口径</h3>
         <dl className="salary-fact-list">
           <div><dt>当前方式</dt><dd>{displayNet ? "税后估算" : payrollEnabled ? "税前" : "税前（未启用税后估算）"}</dd></div>
           <div><dt>满勤日薪</dt><dd>{formatSalaryMoney(baseDaily)}</dd></div>

@@ -814,7 +814,7 @@ const HISTORY_CHART_HEIGHT = 240;
 const HISTORY_CHART_PADDING_X = 34;
 const HISTORY_CHART_PADDING_Y = 28;
 
-const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存历史变化和图形坐标的计算结果。 */ function HistorySection({ history: all }: /* 定义历史图表组件接收的快照列表。 */ { history: HistoryEntry[] }) {
+const HistorySection = memo(/* 绘制净资产走势和区间填色，表格按时间倒序展示每日变动。 */ function HistorySection({ history: all }: /* 定义历史图表组件接收的快照列表。 */ { history: HistoryEntry[] }) {
   const [{from,to},setRange] = useState(/* 默认最近七个自然日。 */ () => recentWeek());
   const history=useMemo(/* 包含起止日，图表与明细共用范围。 */ ()=>all.filter(
     /* 空日期表示不限制该端。 */ x=>(!from || x.snapshot_date>=from) && (!to || x.snapshot_date<=to)
@@ -862,7 +862,7 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
 
   return <section className="history-section" id="history">
     <div className="section-heading history-heading">
-      <div><span className="card-kicker">资产历史</span><h2>净资产走过的轨迹</h2></div>
+      <h2>净资产走势</h2>
       <span className="history-count">共 {history.length} 天记录</span>
     </div>
     <div className="history-range">
@@ -882,6 +882,13 @@ const HistorySection = memo(/* 渲染资产历史表格与走势图，并缓存�
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_PADDING_Y} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_PADDING_Y} />
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_HEIGHT / 2} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_HEIGHT / 2} />
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} />
+              <defs>
+                <linearGradient id="history-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop stopColor="var(--green)" stopOpacity=".18" />
+                  <stop offset="1" stopColor="var(--green)" stopOpacity=".01" />
+                </linearGradient>
+              </defs>
+              <path className="history-area" d={`${path} V${HISTORY_CHART_HEIGHT} H${points[0].x} Z`} />
               <path d={path} />
               {point && <line className="history-guide" x1={point.x} x2={point.x} y1={HISTORY_CHART_PADDING_Y} y2={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} />}
             </svg>

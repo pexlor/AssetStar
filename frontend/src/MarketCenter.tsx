@@ -71,7 +71,7 @@ async function readStatus(signal: AbortSignal): Promise<Status> {
   return data;
 }
 
-// MarketCenter 定时读取报价与同步状态，分项错误通过对应行的感叹号查看。
+// MarketCenter 分区展示持仓、汇率和同步状态，点击每行可查看详情。
 export function MarketCenter() {
   const [opened,setOpened]=useState<Record<string,boolean>>({});
   const [data, setData] = useState<Status>();
@@ -136,92 +136,98 @@ export function MarketCenter() {
     }
   }
   return (
-    <section className="history-section market-center" aria-label="行情中心">
-      <div className="section-heading">
-        <h2>持仓{data && <small>{data.securities.length}</small>}
-          {headerError && <MarketError label="查看行情异常" message={headerError} />}
-        </h2>
-        {error && <button className="mc-retry" onClick={/* 重新读取行情状态。 */ () => setRevision(n => n + 1)}>重试</button>}
-        <label>报价刷新 <select value={seconds} onChange={/* 保存刷新间隔。 */ event=>{
-          setSeconds(Number(event.target.value));
-          localStorage.setItem("quoteSeconds",event.target.value);
-        }}>
-          {[1,3,5,10,30,60].map(/* 提供不同刷新频率。 */ n=><option key={n} value={n}>{n} 秒</option>)}
-        </select></label>
-        <button
-          className="primary-button compact"
-          disabled={busy || !data?.securities.length}
-          onClick={refresh}
-        >
-          {busy ? "正在请求…" : "同步行情"}
-        </button>
-      </div>
-      {notice && <p role="status">{notice}</p>}
-      {!data && !error && <p>读取中…</p>}
-      {data && (
-        <>
-          {data.securities.length === 0 ? (
-            <p>暂无证券或基金持仓</p>
-          ) : (
-            <div className="mc-columns mc-head">
-              <span>名称 / 代码</span>
-              <span>最新报价</span>
-              <span>报价日期</span>
-            </div>
-          )}
-          {data.securities.map(/* 仅在实时报价不早于缓存时替换。 */ row=>{
-            const q=quotes[row.category+":"+row.code.trim().toUpperCase()];
-            return q && (!row.quoteDate || q.date>=row.quoteDate)
-              ? {...row,quote:q.price,quoteDate:q.date,currency:q.currency,quoteSource:"实时报价"}
-              : row;
-          }).map(
-            /* 日线与报价日期不一致时，在列表中直接提示。 */ (s) => (
-              <article className="mc-item" key={s.category + ":" + s.code}>
-                <details onToggle={/* 收起时释放图表和行情请求。 */ event=>{
-                    const open=event.currentTarget.open;
-                    setOpened(old=>({...old,[s.category+":"+s.code]:open}));
-                  }}>
-                  <summary className="mc-columns">
-                    <span className="mc-name">
-                      <span className="mc-title">
-                        <strong>{s.name.split(/[｜|]/).pop()?.trim() || s.code}</strong>
-                        {s.error && <MarketError label={`查看 ${s.code} 行情异常`} message={s.error} />}
+    <section className="market-center" aria-label="行情中心">
+      <section className="mc-panel">
+        <div className="section-heading">
+          <h2>持仓{data && <small>{data.securities.length}</small>}
+            {headerError && <MarketError label="查看行情异常" message={headerError} />}
+          </h2>
+          {error && <button className="mc-retry" onClick={/* 重新读取行情状态。 */ () => setRevision(n => n + 1)}>重试</button>}
+          <label>报价刷新 <select value={seconds} onChange={/* 保存刷新间隔。 */ event=>{
+            setSeconds(Number(event.target.value));
+            localStorage.setItem("quoteSeconds",event.target.value);
+          }}>
+            {[1,3,5,10,30,60].map(/* 提供不同刷新频率。 */ n=><option key={n} value={n}>{n} 秒</option>)}
+          </select></label>
+          <button
+            className="primary-button compact"
+            disabled={busy || !data?.securities.length}
+            onClick={refresh}
+          >
+            {busy ? "正在请求…" : "同步行情"}
+          </button>
+        </div>
+        {notice && <p role="status">{notice}</p>}
+        {!data && !error && <p>读取中…</p>}
+        {data && (
+          <>
+            {data.securities.length === 0 ? (
+              <p>暂无证券或基金持仓</p>
+            ) : (
+              <div className="mc-columns mc-head">
+                <span>名称 / 代码</span>
+                <span>最新报价</span>
+                <span>报价日期</span>
+              </div>
+            )}
+            {data.securities.map(/* 仅在实时报价不早于缓存时替换。 */ row=>{
+              const q=quotes[row.category+":"+row.code.trim().toUpperCase()];
+              return q && (!row.quoteDate || q.date>=row.quoteDate)
+                ? {...row,quote:q.price,quoteDate:q.date,currency:q.currency,quoteSource:"实时报价"}
+                : row;
+            }).map(
+              /* 日线与报价日期不一致时，在列表中直接提示。 */ (s) => (
+                <article className="mc-item" key={s.category + ":" + s.code}>
+                  <details onToggle={/* 收起时释放图表和行情请求。 */ event=>{
+                      const open=event.currentTarget.open;
+                      setOpened(old=>({...old,[s.category+":"+s.code]:open}));
+                    }}>
+                    <summary className="mc-columns">
+                      <span className="mc-name">
+                        <span className="mc-title">
+                          <strong>{s.name.split(/[｜|]/).pop()?.trim() || s.code}</strong>
+                          {s.error && <MarketError label={`查看 ${s.code} 行情异常`} message={s.error} />}
+                        </span>
+                        <small>{s.code}{s.chartable && <span className="mc-k">K线</span>}</small>
                       </span>
-                      <small>{s.code}{s.chartable && <span className="mc-k">K线</span>}</small>
-                    </span>
-                    <strong className="mc-price">
-                      {s.quote > 0
-                        ? s.quote.toLocaleString("zh-CN", {
-                            maximumFractionDigits: 6,
-                          }) + " " + s.currency
-                        : "暂无报价"}
-                    </strong>
-                    <span className="mc-date">
-                      {s.quoteDate || (s.quote > 0 ? "日期未知" : "—")}
-                      {s.lastDate && s.quoteDate && s.quoteDate !== s.lastDate && (
-                        <small>日线至 {s.lastDate}</small>
-                      )}
-                    </span>
-                  </summary>
-                  {s.chartable && opened[s.category+":"+s.code] && (
-                    <Suspense fallback={<p>正在载入图表…</p>}>
-                      <StockChart category={s.category} code={s.code} lastDate={s.lastDate} count={s.dailyRows} />
-                    </Suspense>
-                  )}
-                  <div className="mc-info">
-                    <span>报价来源　{s.quoteSource || "未知"}</span>
-                    <span>
-                      日线　{s.dailyRows.toLocaleString()} 条
-                      {s.firstDate && ` · ${s.firstDate} 至 ${s.lastDate}`}
-                      {s.historySource && " · " + s.historySource}
-                    </span>
-                    <span>最近检查　{timeText(s.checkedAt)}</span>
-                  </div>
-                </details>
-              </article>
-            ),
-          )}
-          {data.fx.length > 0 && <h3>汇率</h3>}
+                      <strong className="mc-price">
+                        {s.quote > 0
+                          ? s.quote.toLocaleString("zh-CN", {
+                              maximumFractionDigits: 6,
+                            }) + " " + s.currency
+                          : "暂无报价"}
+                      </strong>
+                      <span className="mc-date">
+                        {s.quoteDate || (s.quote > 0 ? "日期未知" : "—")}
+                        {s.lastDate && s.quoteDate && s.quoteDate !== s.lastDate && (
+                          <small>日线至 {s.lastDate}</small>
+                        )}
+                      </span>
+                    </summary>
+                    {s.chartable && opened[s.category+":"+s.code] && (
+                      <Suspense fallback={<p>正在载入图表…</p>}>
+                        <StockChart category={s.category} code={s.code} lastDate={s.lastDate} count={s.dailyRows} />
+                      </Suspense>
+                    )}
+                    <div className="mc-info">
+                      <span>报价来源　{s.quoteSource || "未知"}</span>
+                      <span>
+                        日线　{s.dailyRows.toLocaleString()} 条
+                        {s.firstDate && ` · ${s.firstDate} 至 ${s.lastDate}`}
+                        {s.historySource && " · " + s.historySource}
+                      </span>
+                      <span>最近检查　{timeText(s.checkedAt)}</span>
+                    </div>
+                  </details>
+                </article>
+              ),
+            )}
+          </>
+        )}
+      </section>
+      {data && data.fx.length > 0 && (
+        <section className="mc-panel">
+          <h2>汇率</h2>
           {data.fx.map(
             /* 展开汇率可查看完整区间和已完成的年度片段。 */ (fx) => (
               <div className="mc-item" key={fx.currency}>
@@ -252,6 +258,10 @@ export function MarketCenter() {
               </div>
             ),
           )}
+        </section>
+      )}
+      {data && (
+        <section className="mc-panel">
           <div className="mc-schedule">
             <h3>今日自动同步</h3>
             <span>北京时间 09:30 / 17:00</span>
@@ -278,7 +288,7 @@ export function MarketCenter() {
               <span>Frankfurter · 汇率、年度回补</span>
             </div>
           </details>
-        </>
+        </section>
       )}
     </section>
   );

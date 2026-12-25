@@ -78,17 +78,17 @@ footer b { color: #405173; }
 .allocation-card, .forecast-card, .history-section, .assets-section, .salary-card {
   border-color: var(--line); border-radius: 18px;
 }
-.total-card, .salary-hero, .salary-hero.is-net, .ab-hero {
+.total-card, .salary-hero, .salary-hero.is-net, .ab-hero, .fire .fire-main, .savings-grid .salary-stat-card:first-child {
   background: var(--night); border: 0; border-radius: 18px;
   box-shadow: 0 9px 22px #233fa21c;
 }
-.total-card::after, .salary-hero::after, .ab-hero::after, .auth-story::before {
+.total-card::after, .salary-hero::after, .ab-hero::after, .auth-story::before, .fire-main::after {
   inset: 0; width: auto; height: auto; border: none; border-radius: 0;
   background: url("./orbit.svg") right -32px top -50px / 440px auto no-repeat, var(--stars);
   background-size: 440px auto, 83px 73px, 121px 113px;
   opacity: .53; box-shadow: none; transform: none; pointer-events: none;
 }
-.total-card::after { background-position: right -44px top -60px, 0 0, 0 0; opacity: .35; }
+.total-card::after, .fire-main::after { background-position: right -44px top -60px, 0 0, 0 0; opacity: .35; }
 .ab-hero::after { background-position: 84% 30%, 0 0, 0 0; background-size: 350px auto, 83px 73px, 121px 113px; }
 .card-label, .change-row, .mini-stats span, .mini-stats .portfolio-rate-note { color: #e0e8ff; }
 .total-value { font-weight: 650; letter-spacing: -.035em; margin: 0 0 18px; }
@@ -118,7 +118,7 @@ footer b { color: #405173; }
 .income-tabs { border: 1px solid var(--line); }
 .market-center .mc-head, .mc-info, .market-center summary:hover { background: #f1f5fc; }
 .market-center details[open] > summary { background: var(--mint); border-radius: 10px; }
-.history-section.market-center { margin-top: 0; }
+
 .assets-section > .section-heading { margin-bottom: 16px; align-items: center; }
 
 /* 登录页沿用同一星轨，右侧保持白底以突出输入区域。 */
@@ -187,7 +187,7 @@ footer b { color: #405173; }
   .eyebrow { font-size: 12px; }
   .content { padding-block: 22px 36px; }
   .summary-grid, .salary-page { gap: 14px; }
-  .total-card::after, .salary-hero::after { background-size: 270px auto, 83px 73px, 121px 113px; background-position: right -8px top 10px, 0 0, 0 0; }
+  .total-card::after, .salary-hero::after, .fire-main::after { background-size: 270px auto, 83px 73px, 121px 113px; background-position: right -8px top 10px, 0 0, 0 0; }
   .mini-stats strong { font-size: 17px; }
   .allocation-body:has(.allocation-list:empty) { padding-block: 12px; }
   .allocation-body:has(.allocation-list:empty) .donut { width: 145px; height: 145px; }
@@ -208,7 +208,7 @@ footer b { color: #405173; }
 }
 
 /* 路由锚点需为吸顶导航和页面标题留出空间。 */
-:is(#overview, #assets, #history) { scroll-margin-top: 320px; }
+:is(#overview, #assets, #history, #salary, #income-settings) { scroll-margin-top: 320px; }
 .topbar .user-meta strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .logout-button { white-space: nowrap; }
 .total-card, .allocation-card { padding: 28px; }
@@ -274,4 +274,149 @@ footer b { color: #405173; }
 @media (max-width: 360px) {
   .topbar nav a { padding-inline: 3px; font-size: 12px; }
   .mini-stats span { text-wrap: balance; }
+}
+
+/* 各业务页沿用总览的卡片边距和分栏间距。 */
+:root { --panel-padding: 28px; --panel-gap: 20px; }
+@media (max-width: 640px) {
+  :root { --panel-padding: 20px; --panel-gap: 14px; }
+}
+.history-section, .salary-card, .salary-hero, .modal, .mc-panel, .fire article, .fire fieldset {
+  padding: var(--panel-padding);
+  border-radius: 18px;
+}
+.mc-panel, .fire article, .fire fieldset {
+  background-color: white;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.market-center, .salary-page, .salary-overview-grid, .salary-detail-grid,
+.income-settings, .income-rules, .income-extras, .fire { gap: var(--panel-gap); }
+.market-center { display: grid; grid-template-columns: minmax(0, 1fr); }
+.market-center :is(h2, h3), .salary-card h3, .fire h2, .income-summary { font-family: inherit; }
+.market-center :is(h2, h3), .salary-toolbar h2, .history-heading h2, .fire h2 {
+  margin: 0; font-size: 20px; font-weight: 650; line-height: 1.4;
+}
+.mc-panel > h2, .mc-panel .section-heading { margin-bottom: 16px; }
+.mc-panel > :last-child:not(.mc-sources) { border-bottom: 0; margin-bottom: 0; }
+.mc-panel .mc-schedule { margin: 0 0 12px; justify-content: space-between; }
+.mc-panel .mc-run { background: var(--canvas); border-radius: 10px; border: 0; margin-top: 8px; padding: 12px; }
+.mc-panel .mc-date, .mc-panel .mc-head span:nth-child(3) { text-align: right; }
+.mc-panel .mc-head, .history-table thead { background: var(--canvas); color: var(--muted); }
+.mc-panel .mc-price { font-weight: 650; }
+.mc-panel select, .mc-panel .compact { min-height: 38px; border-radius: 10px; }
+.mc-panel h2 small, .history-count { background: var(--mint); color: var(--green); font-size: 12px; }
+.mc-panel .mc-info { margin-top: 8px; }
+.mc-panel .mc-sources summary { padding-inline: 10px; }
+
+/* 历史曲线与汇总的坐标和数值来自同一筛选区间。 */
+#history { margin-top: 0; }
+.history-range :is(button, input) { min-height: 38px; font-size: 13px; padding-inline: 12px; }
+.history-range button { background: var(--mint); border-color: transparent; font-weight: 600; }
+.history-range button:hover { background: #dfe8ff; }
+.history-chart svg path { stroke: var(--green); }
+.history-chart svg .history-area { stroke: none; fill: url(#history-fill); }
+.history-chart-labels, .history-axis { color: var(--muted); font-size: 11px; }
+.history-summary { background: var(--canvas); border: 0; border-radius: 14px; padding: 24px; overflow-wrap: anywhere; }
+.history-summary :is(span, small) { font-size: 13px; }
+.history-summary b { font-size: 20px; }
+.history-table-wrap { border: 0; border-radius: 10px; }
+.history-table :is(td, th) { border-color: var(--line); }
+.history-table th { padding-block: 12px; font-size: 12px; }
+#history td { font-size: 13px; }
+.history-table tbody tr:hover { background: var(--canvas); }
+#history thead { position: sticky; top: 0; }
+#history .history-table { min-width: 0; }
+
+/* 收入子页面共用标题栏、指标网格与操作按钮。 */
+.income-tabs { padding: 4px; border-radius: 12px; }
+.income-tabs a { color: var(--muted); border-radius: 9px; }
+.salary-toolbar { align-items: center; flex-direction: row; flex-wrap: wrap; gap: 10px; }
+.salary-toolbar-actions { width: auto; }
+.salary-hero-amount, .fire-main strong { font-size: clamp(38px, 4.3vw, 58px); font-weight: 650; letter-spacing: -.035em; }
+.salary-hero-progress-label, .salary-hero-foot { color: #e0e8ff; }
+.salary-today-card .salary-fact-list { flex: 1; margin-top: 0; align-content: space-between; }
+.salary-today-card h3, .salary-detail-grid h3 { font-size: 18px; }
+.salary-stat-grid { gap: var(--panel-gap); }
+.salary-stat-card { padding: 20px; border-radius: 16px; }
+.salary-stat-card strong { font-weight: 650; margin-bottom: 0; }
+.savings-grid .salary-stat-card:first-child strong { color: white; }
+.savings-grid .salary-stat-card:first-child span { color: #e0e8ff; }
+.income-summary .income-primary, .income-summary button[type=submit] {
+  background: linear-gradient(115deg, #426af4, #304fcf); border: 0; border-radius: 10px;
+}
+.income-settings .income-metrics { background: var(--canvas); border-radius: 12px; }
+.income-rules > .income-row { gap: 12px; }
+.slips > .income-row h3 { margin: 0; }
+.slips > .income-row > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.slips > p { text-align: center; padding: 32px 12px; background: var(--canvas); border-radius: 12px; margin: 0; color: var(--muted); font-size: 14px; }
+.slips a { color: var(--green); text-underline-offset: 3px; }
+.salary-calendar-head { align-items: center; }
+.salary-weekday { font-size: 12px; color: var(--muted); }
+.salary-day.is-today { box-shadow: inset 0 0 0 1px var(--green); border-color: var(--green); }
+.salary-day.is-today strong { color: var(--green); }
+
+/* 财务自由计算区保留白底表格，主指标与净资产卡使用同一星轨。 */
+.fire .fire-main { position: relative; overflow: hidden; }
+.fire-main::after { content: ""; position: absolute; }
+.fire-main > * { position: relative; z-index: 1; }
+.fire-track div { background: linear-gradient(90deg, #a6c5ff, #e8f5ff); }
+.fire-metrics { border-top: 1px solid #ffffff36; padding-top: 18px; }
+.fire fieldset { gap: 24px 4%; }
+.fire fieldset label span { border-color: var(--line); background: var(--canvas); }
+.fire fieldset label input { background: transparent; font-weight: 600; }
+.fire thead { background: var(--canvas); }
+.fire :is(th, td) { padding-block: 10px; }
+.fire tr > :first-child { padding-left: 8px; }
+.fire tbody tr:hover { background: var(--canvas); }
+.fire .fire-actions { padding-top: 20px; }
+.modal h2 { padding-right: 30px; line-height: 1.4; }
+.asset-form label { color: var(--ink); }
+.asset-form small { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.asset-form :is(input, select) { background: white; border-color: var(--line); }
+.asset-form :is(input, select):focus { box-shadow: 0 0 0 3px var(--mint); }
+.auth-card .auth-tabs { border-radius: 12px; }
+@media (max-width: 380px) {
+  .mc-panel .section-heading h2 { flex-basis: 100%; }
+  .mc-panel .section-heading label { margin-left: 0; }
+  .slips > .income-row > div { width: 100%; justify-content: space-between; gap: 4px; }
+}
+@media (max-width: 1100px) {
+  .auth-page { grid-template-rows: auto 1fr; }
+  .auth-panel { align-items: start; }
+  .history-summary { padding: 18px; gap: 0 12px; }
+}
+@media (max-width: 720px) {
+  .income-settings > .salary-card > .income-row, .income-rules > .income-row, .income-extras > .salary-card > .income-row:first-child { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  .income-settings .income-row > button { justify-self: end; }
+  .salary-stat-card { padding: 16px; }
+  .salary-fact-list { gap: 10px; }
+  .mc-fx .mc-title { flex-wrap: wrap; gap: 4px; }
+  .mc-fx .mc-k { margin-left: 0; white-space: nowrap; }
+}
+@media (max-width: 640px) {
+  .market-center :is(h2, h3), .salary-toolbar h2, .history-heading h2, .fire h2, .slips h3 { font-size: 18px; }
+  .history-heading { align-items: center; }
+  .history-range input { padding-inline: 5px; }
+  .history-summary strong, .history-summary b { font-size: clamp(16px, 4.6vw, 20px); }
+  /* 每条快照上下两行，避免日期和大额数字在四个窄列中间断开。 */
+  #history thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #history .history-table, #history tbody { display: block; }
+  #history tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+  #history td { padding: 0; border: 0; overflow-wrap: anywhere; }
+  #history td:nth-child(2) { font-size: 15px; }
+  #history td:nth-child(n+3) { font-size: 12px; }
+  #history td:nth-child(3) { text-align: left; }
+  #history td:nth-child(3)::before { content: "较上次 "; color: var(--muted); }
+  #history td:nth-child(4)::before { content: "变化率 "; color: var(--muted); }
+  .income-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .income-tabs a { min-width: 0; }
+  .salary-calendar-head { gap: 8px; flex-wrap: wrap; }
+  .salary-calendar-head h3 { font-size: 20px; }
+  .slip-filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .slip-filters select { width: 100%; min-width: 0; }
+  .fire tr > :first-child { padding-left: 2px; }
+  .fire .fire-liability td:last-child { white-space: normal; text-wrap: balance; }
+  .auth-copy { margin-top: 24px; }
 }

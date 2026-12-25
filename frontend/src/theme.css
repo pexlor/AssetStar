@@ -67,9 +67,9 @@ footer b { color: #405173; }
 .user-meta small { color: var(--muted); font-size: 11px; }
 .logout-button { color: #455778; background: white; border-color: #dce3f0; font-size: 12px; }
 .logout-button:hover { background: var(--mint); border-color: #becfff; }
-.content { padding-block: 36px 48px; }
-.welcome-row { align-items: center; margin-bottom: 25px; gap: 16px; }
-.welcome-row h1 { font-size: clamp(24px, 2.35vw, 32px); line-height: 1.36; overflow-wrap: anywhere; }
+.content { padding-block: 28px 40px; }
+.welcome-row { align-items: center; margin-bottom: 22px; gap: 16px; }
+.welcome-row h1 { font-size: clamp(24px, 2.15vw, 28px); line-height: 1.36; overflow-wrap: anywhere; }
 .welcome-row button { flex-shrink: 0; }
 .eyebrow { margin-bottom: 7px; font-size: 13px; color: var(--muted); letter-spacing: .035em; font-weight: 500; }
 .card-kicker { letter-spacing: .04em; }
@@ -88,12 +88,9 @@ footer b { color: #405173; }
   background-size: 440px auto, 83px 73px, 121px 113px;
   opacity: .53; box-shadow: none; transform: none; pointer-events: none;
 }
-.total-card::after { background-position: 55% -60px, 0 0, 0 0; opacity: .35; }
+.total-card::after { background-position: right -44px top -60px, 0 0, 0 0; opacity: .35; }
 .ab-hero::after { background-position: 84% 30%, 0 0, 0 0; background-size: 350px auto, 83px 73px, 121px 113px; }
-.card-label, .exchange-status, .change-row, .mini-stats span, .exchange-panel-title,
-.exchange-pair span, .mini-stats .portfolio-rate-note { color: #e0e8ff; }
-.exchange-status, .exchange-panel-title, .exchange-pair strong, .exchange-pair span { font-size: 12px; }
-.exchange-panel { gap: 12px; }
+.card-label, .change-row, .mini-stats span, .mini-stats .portfolio-rate-note { color: #e0e8ff; }
 .total-value { font-weight: 650; letter-spacing: -.035em; margin: 0 0 18px; }
 .change-pill { color: white; background: #ffffff20; }
 .mini-stats strong { font-size: 20px; }
@@ -107,8 +104,8 @@ footer b { color: #405173; }
 .allocation-body:has(.allocation-list:empty), .allocation-body:has(.unavailable-state) {
   grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 0;
 }
-.allocation-list { min-width: 0; gap: 13px; }
-.allocation-list.detailed { max-height: 220px; }
+.allocation-list { min-width: 0; gap: 0; }
+.allocation-list.detailed { max-height: 260px; }
 .allocation-list button { font-size: 13px; }
 .allocation-card .donut::before { width: 73%; height: 73%; }
 .allocation-body:has(.allocation-list:empty) .donut {
@@ -159,7 +156,6 @@ footer b { color: #405173; }
   .auth-copy { margin: 32px 0 0; padding-top: 0; }
   .auth-copy h1 { font-size: 36px; }
   .auth-story::before { background-size: 440px auto, 83px 73px, 121px 113px; }
-  .topbar nav a { padding-inline: 9px; }
 }
 @media (max-width: 1000px) {
   .topbar nav { padding-bottom: 8px; }
@@ -192,8 +188,6 @@ footer b { color: #405173; }
   .content { padding-block: 22px 36px; }
   .summary-grid, .salary-page { gap: 14px; }
   .total-card::after, .salary-hero::after { background-size: 270px auto, 83px 73px, 121px 113px; background-position: right -8px top 10px, 0 0, 0 0; }
-  .exchange-panel { gap: 8px; }
-  .exchange-pair span, .exchange-pair strong, .exchange-status { font-size: 11px; }
   .mini-stats strong { font-size: 17px; }
   .allocation-body:has(.allocation-list:empty) { padding-block: 12px; }
   .allocation-body:has(.allocation-list:empty) .donut { width: 145px; height: 145px; }
@@ -211,4 +205,73 @@ footer b { color: #405173; }
 }
 @media (prefers-reduced-motion: reduce) {
   button, a, input, select { transition: none; }
+}
+
+/* 路由锚点需为吸顶导航和页面标题留出空间。 */
+:is(#overview, #assets, #history) { scroll-margin-top: 320px; }
+.topbar .user-meta strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.logout-button { white-space: nowrap; }
+.total-card, .allocation-card { padding: 28px; }
+.total-card { display: flex; flex-direction: column; }
+.total-card-main { flex: 1; }
+.change-row { flex-wrap: wrap; }
+.mini-stats { margin-top: 22px; padding-top: 18px; }
+.mini-stats strong { overflow-wrap: anywhere; }
+.portfolio-rate-note:empty { display: none; }
+.total-card .sync-row { margin-top: 20px; justify-content: space-between; }
+.allocation-card .card-heading { align-items: center; }
+.allocation-body { grid-template-columns: 42% minmax(0, 1fr); gap: 6%; margin-top: 16px; }
+.allocation-body .donut { width: min(100%, 200px); height: auto; aspect-ratio: 1; justify-self: center; }
+.allocation-list button { padding: 9px 4px; grid-template-columns: 9px minmax(0, 1fr) auto; }
+.allocation-list button + button { border-top: 1px solid var(--line); }
+.allocation-list small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+.allocation-list strong { font-size: 14px; }
+
+/* 三组汇率共享列宽，刷新状态紧邻标题。 */
+.exchange-panel {
+  grid-column: 1 / -1; display: grid; grid-template-columns: 1.1fr repeat(3, 1fr);
+  align-items: center; padding: 22px 28px; background: white;
+  border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+}
+.exchange-heading { display: grid; justify-items: start; gap: 6px; }
+.exchange-panel-title { font-size: 16px; font-weight: 650; }
+.exchange-pair { padding-left: 12%; border-left: 1px solid var(--line); gap: 4px; }
+.exchange-pair strong { font-size: 13px; margin-bottom: 2px; }
+.exchange-pair span { font-size: 12px; color: var(--muted); }
+.asset-row :is(.asset-main, .asset-rate, .asset-amount) small, .filter-row button { color: var(--muted); }
+.asset-rate { align-items: flex-end; text-align: right; }
+.asset-rate strong { order: -1; font-size: 14px; }
+.asset-rate-note { font-size: 11px; color: var(--muted); }
+.asset-main strong, .asset-amount strong { overflow-wrap: anywhere; }
+.filter-row button:hover { background: var(--canvas); }
+@media (max-width: 1180px) {
+  .topbar .user-meta { display: none; }
+  .topbar nav a { padding-inline: 9px; }
+}
+@media (max-width: 1000px) {
+  .summary-grid { grid-template-columns: minmax(0, 1fr); }
+  .exchange-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; }
+  .exchange-heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+  .exchange-pair:nth-child(2) { border: 0; padding-left: 0; }
+}
+@media (max-width: 640px) {
+  .total-card, .allocation-card, .exchange-panel { padding: 20px; }
+  .allocation-body { grid-template-columns: 37% minmax(0, 1fr); gap: 5%; }
+  .allocation-list button { gap: 6px; padding-inline: 0; }
+  .exchange-panel { grid-template-columns: 1fr; row-gap: 10px; }
+  .exchange-pair, .exchange-pair:nth-child(2) {
+    grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    border: 0; border-top: 1px solid var(--line); padding: 10px 0 0;
+  }
+  .exchange-pair strong { grid-row: 1 / 3; margin: 0; }
+  .exchange-pair span { grid-column: 2; }
+  .mini-stats div + div { padding-left: 12px; }
+  .mini-stats div { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+  .mini-stats { row-gap: 7px; }
+  .mini-stats div:has(.portfolio-rate-note:not(:empty)) { grid-row: span 3; }
+  .total-card .sync-row { margin-top: 14px; }
+}
+@media (max-width: 360px) {
+  .topbar nav a { padding-inline: 3px; font-size: 12px; }
+  .mini-stats span { text-wrap: balance; }
 }

@@ -173,7 +173,7 @@ function readNavigationPage() {
   return navigationPages.find(/* 按当前地址匹配导航页面。 */ page => page.hash === window.location.hash) ?? navigationPages[0];
 }
 
-// Dashboard 承载登录态、账本和行情界面，行情区仅在无证券、加载中或估值异常时显示状态。
+// Dashboard 承载登录态、账本和行情界面，总览将双向汇率与资产配置分区展示。
 export default function Dashboard() {
   const [activePage, setActivePage] = useState(readNavigationPage);
   const activeNav = activePage.hash;
@@ -637,7 +637,7 @@ export default function Dashboard() {
 
         <section className="summary-grid" id="overview" hidden={activeNav !== "#overview"} aria-label="资产总览">
           <article className="total-card">
-            <div className="card-label"><span>净资产 · 折合人民币</span><button className={`exchange-status${exchangeOutdated ? " stale" : ""}`} onClick={refreshExchangeRates} disabled={exchangeLoading}>{exchangeLoading ? "正在读取汇率…" : exchangeDate ? `${exchangeDate}${exchangeOutdated ? " · 旧数据" : ""} · 刷新汇率` : "读取汇率缓存"}</button></div>
+            <div className="card-label"><span>净资产 · 折合人民币</span></div>
             <div className="total-card-main">
               <div className="total-card-amount">
                 <div className={`total-value${total < 0 ? " negative" : ""}`}>{missingExchangeRate ? "行情或汇率暂不可用" : money(total)}</div>
@@ -651,17 +651,10 @@ export default function Dashboard() {
                   {overviewError && activeNav === "#overview" && <MarketError label="查看行情与汇率异常" message={overviewError} />}
                 </div>
               </div>
-              <aside className="exchange-panel" aria-label="人民币、美元、港元双向汇率" aria-live="polite">
-                <span className="exchange-panel-title">{exchangeDate && !exchangeOutdated ? "今日汇率" : "最新可用汇率"}</span>
-                {exchangePairs(exchangeRates).map(/* 展示每组货币的正向和反向汇率，缺失数据时显示等待状态。 */ ({ base, quote, forward, reverse }) => <div className="exchange-pair" key={`${base}-${quote}`}>
-                  <strong>{base === "HKD" ? "港元" : currencyMeta[base]} ↔ {quote === "HKD" ? "港元" : currencyMeta[quote]}</strong>
-                  {forward === null || reverse === null ? <span>等待汇率</span> : <><span>1 {base} = {forward.toFixed(4)} {quote}</span><span>1 {quote} = {reverse.toFixed(4)} {base}</span></>}
-                </div>)}
-              </aside>
             </div>
             <div className="mini-stats">
               <div><span>可产生收益</span><strong>{missingExchangeRate ? "等待汇率" : money(assetsTotal - (grouped.find(/* 查找固定资产分组，用于显示固定资产总额。 */ (g) => g.category === "fixed")?.amount || 0))}</strong></div>
-              <div><span>组合历史年化（近{lookback}年）</span><strong>{missingExchangeRate ? "等待汇率" : missingHistoricalRates ? historicalRateStatus : `${weightedRate.toFixed(2)}%`}</strong><small className="portfolio-rate-note">{limitedHistoryCount ? `其中 ${limitedHistoryCount} 项历史不足` : "\u00a0"}</small></div>
+              <div><span>组合历史年化（近{lookback}年）</span><strong>{missingExchangeRate ? "等待汇率" : missingHistoricalRates ? historicalRateStatus : `${weightedRate.toFixed(2)}%`}</strong><small className="portfolio-rate-note">{limitedHistoryCount ? `其中 ${limitedHistoryCount} 项历史不足` : null}</small></div>
             </div>
           <div className="sync-row">
             <label>历史年化区间<select value={lookback} onChange={/* 切换历史收益区间并重新读取行情。 */ (event) => { setLookback(Number(event.target.value)); setMarketChecked(false); }}><option value="1">近1年</option><option value="3">近3年</option><option value="5">近5年</option><option value="10">近10年</option></select></label>
@@ -670,7 +663,7 @@ export default function Dashboard() {
           </article>
 
           <article className="allocation-card">
-            <div className="card-heading"><div><span className="card-kicker">资产配置</span><h2>钱放在了哪里</h2></div><div className="allocation-switch" aria-label="资产配置展示方式"><button className={allocationMode === "category" ? "active" : ""} onClick={/* 更新资产分布的展示方式。 */ () => setAllocationMode("category")}>按类别</button><button className={allocationMode === "asset" ? "active" : ""} onClick={/* 更新资产分布的展示方式。 */ () => setAllocationMode("asset")}>按资产</button></div></div>
+            <div className="card-heading"><div><h2>资产配置</h2></div><div className="allocation-switch" aria-label="资产配置展示方式"><button className={allocationMode === "category" ? "active" : ""} onClick={/* 更新资产分布的展示方式。 */ () => setAllocationMode("category")}>按类别</button><button className={allocationMode === "asset" ? "active" : ""} onClick={/* 更新资产分布的展示方式。 */ () => setAllocationMode("asset")}>按资产</button></div></div>
             <div className="allocation-body">
               {!missingExchangeRate ? <div className="donut" style={{ background: allocationGradient }}>
                 <div className="donut-center"><strong>{allocationSegments.length}</strong><span>{allocationMode === "category" ? "类资产" : "项资产"}</span></div>
@@ -685,11 +678,21 @@ export default function Dashboard() {
                   else setSelected(assetAllocations.find(/* 根据分布图选项找到对应的资产。 */ (allocation) => String(allocation.asset.id) === item.key)?.asset ?? null);
                   }}>
                   <span className="legend-dot" style={{ background: item.color }} />
-                  <span>{item.label}</span><strong>{assetsTotal > 0 ? (item.amount / assetsTotal * 100).toFixed(1) : "0.0"}%</strong>
+                  <span>{item.label}<small>{money(item.amount)}</small></span><strong>{assetsTotal > 0 ? (item.amount / assetsTotal * 100).toFixed(1) : "0.0"}%</strong>
                 </button>)}
               </div>}
             </div>
           </article>
+          <aside className="exchange-panel" aria-label="人民币、美元、港元双向汇率" aria-live="polite">
+            <div className="exchange-heading">
+              <span className="exchange-panel-title">{exchangeDate && !exchangeOutdated ? "今日汇率" : "最新可用汇率"}</span>
+              <button className={`exchange-status${exchangeOutdated ? " stale" : ""}`} onClick={refreshExchangeRates} disabled={exchangeLoading}>{exchangeLoading ? "正在读取汇率…" : exchangeDate ? `${exchangeDate}${exchangeOutdated ? " · 旧数据" : ""} · 刷新汇率` : "读取汇率缓存"}</button>
+            </div>
+            {exchangePairs(exchangeRates).map(/* 展示每组货币的正向和反向汇率，缺失数据时显示等待状态。 */ ({ base, quote, forward, reverse }) => <div className="exchange-pair" key={`${base}-${quote}`}>
+              <strong>{base === "HKD" ? "港元" : currencyMeta[base]} ↔ {quote === "HKD" ? "港元" : currencyMeta[quote]}</strong>
+              {forward === null || reverse === null ? <span>等待汇率</span> : <><span>1 {base} = {forward.toFixed(4)} {quote}</span><span>1 {quote} = {reverse.toFixed(4)} {base}</span></>}
+            </div>)}
+          </aside>
         </section>
 
         {(activeNav==="#overview" || activeNav==="#assets") && <Terms key={activeNav} assets={assets} overview={activeNav==="#overview"} edit={setSelected}/>}
@@ -744,7 +747,7 @@ export default function Dashboard() {
                 <span className="asset-rate">
                   <small>{noReturn ? "不计收益" : "历史/输入年化"}</small>
                   <strong className={asset.annual_rate < 0 ? "negative" : ""}>{noReturn || asset.missing ? "—" : needsMarketRate(asset) && !asset.market_return ? historicalRateStatus : `${asset.annual_rate.toFixed(2)}%`}</strong>
-                  <em className={asset.market_return?.historyLimited ? "asset-rate-note limited" : "asset-rate-note"}>{asset.market_return?.stale ? "旧数据 · " : ""}{asset.market_return?.historyLimited ? <>历史不足，使用 {asset.market_return.actualDays} 天的数据计算</> : asset.market_return ? `数据截至 ${asset.market_return.endDate}` : "\u00a0"}</em>
+                  {asset.market_return && <em className={asset.market_return.historyLimited ? "asset-rate-note limited" : "asset-rate-note"}>{asset.market_return?.stale ? "旧数据 · " : ""}{asset.market_return?.historyLimited ? <>历史不足，使用 {asset.market_return.actualDays} 天的数据计算</> : `数据截至 ${asset.market_return.endDate}`}</em>}
                 </span>
                 <span className="asset-amount"><strong className={signedAmount < 0 ? "negative" : ""}>{asset.missing ? "等待汇率" : originalMoney(signedAmount, asset.currency)}</strong><small>{!asset.missing && <>{asset.quantity && asset.liveQuote ? `${quantityText(asset.quantity)} × ${priceText(asset.liveQuote.price, asset.currency)}` : asset.currency === "CNY" ? "人民币" : missingRate ? "等待汇率" : `≈ ${money(signedCnyAmount)} · ${currencyMeta[asset.currency]}`}{asset.category !== "liability" && !missingExchangeRate && assetsTotal > 0 && cnyAmount ? ` · ${(cnyAmount / assetsTotal * 100).toFixed(1)}%` : ""}</>}</small></span>
                 <span className="chevron">›</span>

@@ -23,7 +23,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; }
 
 .app-shell { min-height: 100vh; }
-.topbar { height: 72px; padding: 0 max(28px, calc((100vw - 1200px) / 2)); display: flex; align-items: center; gap: 28px; background: rgba(255,255,255,.88); border-bottom: 1px solid rgba(225,231,226,.85); position: sticky; top: 0; z-index: 30; backdrop-filter: blur(18px); }
+.topbar { height: 72px; padding: 0 max(24px, calc((100% - 1200px) / 2)); display: flex; align-items: center; gap: 28px; background: rgba(255,255,255,.88); border-bottom: 1px solid rgba(225,231,226,.85); position: sticky; top: 0; z-index: 30; backdrop-filter: blur(18px); }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 750; letter-spacing: -.03em; font-size: 20px; white-space: nowrap; }
 .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: linear-gradient(145deg, #6577df, #3d4ca1); color: #fff; box-shadow: 0 5px 12px rgba(59,73,159,.22), inset 0 0 0 1px rgba(255,255,255,.18); }
 .brand-mark svg { width: 25px; height: 25px; overflow: visible; }
@@ -54,25 +54,21 @@ h2 { margin: 4px 0 0; font-family: Georgia, "Songti SC", serif; font-size: 25px;
 .retirement-form { margin: 20px 0; padding: 15px; border: 1px solid #dbe8e0; border-radius: 12px; background: #f8fbf8; display: flex; flex-wrap: wrap; gap: 12px; align-items: end; min-width: 0; }
 .retirement-form > div { flex: 1 1 100%; min-width: 0; }.retirement-form strong, .retirement-form small { display: block; }.retirement-form small { color: var(--muted); margin-top: 4px; line-height: 1.5; }.retirement-form label { flex: 1 1 150px; min-width: 0; display: grid; gap: 5px; font-size: 12px; color: var(--muted); }.retirement-form input,.retirement-form select { width: 100%; min-width: 0; padding: 8px; border: 1px solid #cddbd3; border-radius: 8px; background: white; }.retirement-form button { flex: 0 0 auto; border: 0; border-radius: 8px; padding: 10px 13px; background: var(--green); color: white; cursor: pointer; white-space: nowrap; }.retirement-items { flex: 1 1 100%; list-style: none; margin: 2px 0 0; padding: 0; border-top: 1px solid var(--line); }.retirement-items li { display:flex; align-items:center; gap:12px; padding:9px 0; font-size:12px; }.retirement-items li span{flex:1}.retirement-items li b{font-variant-numeric:tabular-nums}.retirement-items button{padding:4px 7px;background:#eef0fa;color:#5864a7;font-size:11px;}
 
-.summary-grid { display: grid; grid-template-columns: 1.18fr .82fr; gap: 20px; }
+.summary-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
 .total-card, .allocation-card, .forecast-card, .history-section, .assets-section { background: var(--paper); border: 1px solid rgba(225,231,226,.9); border-radius: 22px; box-shadow: var(--shadow); }
 .total-card { padding: 28px 32px 25px; background: linear-gradient(135deg, #485bbb 0%, #354596 67%, #28377e 100%); color: white; overflow: hidden; position: relative; }
 .total-card::after { content: ""; position: absolute; width: 260px; height: 260px; border: 1px solid rgba(255,255,255,.1); border-radius: 50%; right: -95px; top: -110px; box-shadow: 0 0 0 40px rgba(255,255,255,.025), 0 0 0 80px rgba(255,255,255,.018); }
 .card-label { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: rgba(255,255,255,.68); position: relative; z-index: 1; }
 .status-dot { display: inline-flex; align-items: center; gap: 7px; }
 .status-dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #88d7ae; box-shadow: 0 0 0 4px rgba(136,215,174,.1); }
-.exchange-status { position: relative; z-index: 2; border: 0; background: transparent; color: rgba(255,255,255,.68); padding: 3px 0 3px 16px; cursor: pointer; font-size: 11px; }
+.exchange-status { position: relative; z-index: 2; border: 0; background: transparent; padding: 4px 0 4px 16px; cursor: pointer; font-size: 12px; color: var(--green); }
 .exchange-status::before { content: ""; position: absolute; left: 2px; top: 50%; width: 6px; height: 6px; transform: translateY(-50%); border-radius: 50%; background: #88d7ae; box-shadow: 0 0 0 4px rgba(136,215,174,.1); }
-.exchange-status:hover { color: white; }
+.exchange-status:hover { text-decoration: underline; }
 .exchange-status:disabled { cursor: wait; opacity: .7; }
 .exchange-status.stale::before { background: #e9b34d; box-shadow: 0 0 0 4px rgba(233,179,77,.12); }
 .total-card-main { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; position: relative; z-index: 1; margin-top: 18px; }
 .total-card-amount { flex: 1 1 auto; min-width: 0; max-width: 100%; }
-.exchange-panel { flex: 0 0 178px; margin-left: auto; border-left: 1px solid rgba(255,255,255,.14); padding-left: 18px; display: grid; gap: 10px; }
-.exchange-panel-title { font-size: 10px; color: rgba(255,255,255,.58); }
 .exchange-pair { display: grid; gap: 3px; font-variant-numeric: tabular-nums; }
-.exchange-pair strong { font-size: 11px; font-weight: 550; color: rgba(255,255,255,.9); }
-.exchange-pair span { font-size: 11px; color: rgba(255,255,255,.7); white-space: nowrap; }
 .total-value { font-size: clamp(37px, 4.3vw, 58px); line-height: 1; font-weight: 500; letter-spacing: -.055em; margin: 20px 0 15px; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
 .total-card-amount .total-value { overflow-wrap: anywhere; }
 .total-card .total-value.negative, .ab-hero strong.negative { color: #ffc3b8 !important; }
@@ -198,9 +194,9 @@ h2 { margin: 4px 0 0; font-family: Georgia, "Songti SC", serif; font-size: 25px;
 .empty-assets h3 { margin: 15px 0 5px; font-family: Georgia, "Songti SC", serif; font-size: 20px; font-weight: 600; }
 .empty-assets p { color: var(--muted); font-size: 12px; margin: 0 0 18px; }
 .empty-assets .primary-button { min-height: 39px; box-shadow: none; }
-.asset-row { width: 100%; display: grid; grid-template-columns: 44px minmax(170px, 1fr) 120px 205px 18px; align-items: center; gap: 16px; padding: 16px 4px; border: 0; border-bottom: 1px solid #edf0ed; background: transparent; text-align: left; cursor: pointer; }
-.asset-row:last-child { border-bottom: 0; }
-.asset-row:hover { background: #fafcf9; }
+.asset-row { width: 100%; display: grid; grid-template-columns: 44px minmax(170px, 1fr) 120px 205px 18px; align-items: center; gap: 16px; padding: 16px 4px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; }
+.asset-list > div:last-child .asset-row { border-bottom: 0; }
+.asset-row:hover { background: var(--canvas); }
 .asset-icon { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; font-size: 13px; font-weight: 750; }
 .asset-icon.large { width: 56px; height: 56px; font-size: 17px; margin-bottom: 24px; }
 .asset-main, .asset-rate, .asset-amount { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -208,7 +204,7 @@ h2 { margin: 4px 0 0; font-family: Georgia, "Songti SC", serif; font-size: 25px;
 .asset-main small, .asset-rate small, .asset-amount small { color: #8c9891; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asset-rate strong { font-size: 13px; font-weight: 700; color: #2b8a67; }
 .asset-rate strong.negative { color: #d45746; }
-.asset-rate-note { min-height: 22px; max-width: 120px; color: #8c9891; font-size: 9px; font-style: normal; line-height: 1.25; white-space: normal; }
+.asset-rate-note { max-width: 120px; color: #8c9891; font-size: 9px; font-style: normal; line-height: 1.25; white-space: normal; }
 .asset-rate-note.limited { color: #b45c3f; }
 .asset-amount { text-align: right; font-variant-numeric: tabular-nums; }
 .chevron { color: #abb4ae; font-size: 24px; font-weight: 300; }
@@ -306,7 +302,6 @@ footer b { color: #5b6961; }
   .auth-copy h1 { font-size: 46px; }
   .auth-preview { display: none; }
   .auth-panel { min-height: auto; padding: 55px 28px; }
-  .summary-grid { grid-template-columns: 1fr; }
   .forecast-card { grid-template-columns: 1fr; gap: 28px; }
   .forecast-copy { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
   .forecast-copy .card-kicker, .forecast-copy h2, .forecast-copy > p { grid-column: 1 / -1; }
@@ -338,10 +333,6 @@ footer b { color: #5b6961; }
   .exchange-status { text-align: right; }
   .total-card-main { gap: 20px; }
   .total-card-amount { flex-basis: 100%; }
-  .exchange-panel { flex: 1 1 100%; margin-left: 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.14); padding: 15px 0 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .exchange-panel-title { grid-column: 1 / -1; }
-  .exchange-pair span { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
-  .allocation-body { grid-template-columns: 116px 1fr; gap: 18px; }
   .donut { width: 112px; height: 112px; }
   .donut::before { width: 74px; height: 74px; }
   .forecast-card { padding: 25px 21px; }

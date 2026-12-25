@@ -156,3 +156,50 @@
 .market-center label {font-size:13px;color:var(--muted);margin-left:auto}
 .market-center select {border:1px solid var(--line);border-radius:8px;padding:7px;background:white;color:inherit}
 .mc-k {display:inline-block;margin-left:8px;color:var(--green);background:var(--mint);border-radius:4px;font:600 11px/17px system-ui;padding:0 5px}
+
+/* 长持仓列表滚动时，分类栏停在站点导航下方。 */
+.market-center { --mc-top: 80px; scroll-margin-top: var(--mc-top); }
+.mc-views {
+  position: sticky;
+  top: var(--mc-top);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 420px);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #edf1f9;
+}
+.mc-views button {
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 0;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.mc-views button:hover { color: var(--green); }
+.mc-views button[aria-pressed="true"] {
+  background: white;
+  color: var(--green);
+  box-shadow: 0 2px 6px #33397714;
+}
+.mc-feedback { display: flex; gap: 12px; align-items: center; font-size: 14px; }
+.mc-empty { text-align: center; padding: 32px 10px; border-radius: 12px; background: var(--canvas); }
+.mc-empty a { color: var(--green); margin-inline: 4px; }
+.mc-fx .mc-price { font-size: 18px; }
+@media (max-width: 1000px) {
+  .market-center { --mc-top: 126px; }
+}
+@media (max-width: 640px) {
+  .market-center { --mc-top: 118px; }
+  .mc-views { width: 100%; }
+  .mc-views button { font-size: 13px; }
+  .mc-panel .section-heading h2 { flex-basis: 100%; }
+  .mc-panel .section-heading label { margin-left: 0; }
+  .mc-fx .mc-price { font-size: 16px; }
+}

@@ -120,10 +120,45 @@
   gap: 18px;
   align-items: start;
 }
+.ab-grid > .ab-box {
+  max-height: calc(100vh - 112px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
 .ab-box {
   border: 1px solid var(--line);
   border-radius: 15px;
   overflow: hidden;
+}
+.ab-grid > .ab-accounts {
+  overflow-y: scroll;
+}
+.ab-accounts {
+  scrollbar-width: thin;
+  scrollbar-color: #a9b5cb #e9edf6;
+}
+.ab-accounts::-webkit-scrollbar {
+  width: 10px;
+}
+.ab-accounts::-webkit-scrollbar-track {
+  background: #e9edf6;
+}
+.ab-accounts::-webkit-scrollbar-thumb {
+  background: #a9b5cb;
+  border: 2px solid #e9edf6;
+  border-radius: 999px;
+}
+.ab-accounts::-webkit-scrollbar-thumb:hover {
+  background: #8694ae;
+}
+@media (min-width: 861px) {
+  .ab-grid > .ab-box > .ab-line:first-of-type {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--paper);
+  }
 }
 .ab-line,
 .ab .ab-choice {
@@ -242,6 +277,10 @@
 @media (max-width: 860px) {
   .ab-grid {
     grid-template-columns: 1fr;
+  }
+  .ab-grid > .ab-box {
+    max-height: none;
+    overflow: visible;
   }
   .ab-hero {
     padding: 20px;

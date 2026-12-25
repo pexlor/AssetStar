@@ -11,7 +11,7 @@ import (
 
 // Cache status is scoped to the caller's holdings; job records contain no
 // account identities or balances. It is useful for CLI and deployment checks.
-// marketCacheStatus 返回当前用户持仓的缓存覆盖情况、日快照数和当天任务状态。
+// marketCacheStatus 返回当前用户持仓的涨跌幅基准、缓存覆盖情况、日快照数和当天任务状态。
 func (a *app) marketCacheStatus(w http.ResponseWriter, r *http.Request) {
 	u := a.need(w, r)
 	if u == nil {
@@ -55,7 +55,14 @@ func (a *app) marketCacheStatus(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, e)
 			return
 		}
-		e = a.db.QueryRow("SELECT source FROM market_daily_prices WHERE category=? AND code=? ORDER BY price_date DESC LIMIT 1", cat, code).Scan(&historySource)
+		var latest, previous priceReference
+		e = a.db.QueryRow("SELECT source,price_date,price,currency FROM market_daily_prices WHERE category=? AND code=? ORDER BY price_date DESC LIMIT 1", cat, code).Scan(&historySource, &latest.Date, &latest.Price, &latest.Currency)
+		if e != nil && e != sql.ErrNoRows {
+			writeAPIError(w, e)
+			return
+		}
+		e = a.db.QueryRow(`SELECT price_date,price,currency FROM market_daily_prices
+			WHERE category=? AND code=? AND price_date<? ORDER BY price_date DESC LIMIT 1`, cat, code, quoteDate).Scan(&previous.Date, &previous.Price, &previous.Currency)
 		if e != nil && e != sql.ErrNoRows {
 			writeAPIError(w, e)
 			return
@@ -64,7 +71,8 @@ func (a *app) marketCacheStatus(w http.ResponseWriter, r *http.Request) {
 		a.db.QueryRow(`SELECT COUNT(*) FROM market_returns WHERE category=? AND code=? AND calculation_date=?`, cat, code, marketDate()).Scan(&returns)
 		securities = append(securities, map[string]any{
 			"name": asset.Name, "category": asset.Category, "code": strings.ToUpper(*asset.Code),
-			"quote": price, "currency": currency, "quoteDate": quoteDate, "quoteSource": quoteSource,
+			"references": []priceReference{latest, previous},
+			"quote":      price, "currency": currency, "quoteDate": quoteDate, "quoteSource": quoteSource,
 			"historySource": historySource, "chartable": cat == "stock", "dailyRows": count, "firstDate": first, "lastDate": last,
 			"checkedAt": checked, "fetchedAt": fetchedAt, "error": failure, "retryAfter": retry,
 			"returnIntervals": returns, "pending": marketCacheFor(a.db).busy(cat, code),
@@ -102,7 +110,14 @@ func (a *app) marketCacheStatus(w http.ResponseWriter, r *http.Request) {
 	out(w, 200, map[string]any{"fx": fx, "date": marketDate(), "timezone": "Asia/Shanghai", "securities": securities, "scheduledRuns": jobs, "assetSnapshots": snapshots})
 }
 
-// marketFXStatus 仅列出本人资产币种所依赖的汇率及已完成的年度回补片段。
+// priceReference 提供实时或缓存报价可用的历史原币价格及比较日期。
+type priceReference struct {
+	Date     string  `json:"date"`
+	Price    float64 `json:"price"`
+	Currency string  `json:"currency"`
+}
+
+// marketFXStatus 仅列出本人资产币种所依赖的汇率、上期汇率及已完成的年度回补片段。
 func (a *app) marketFXStatus(assets []service.Asset) ([]map[string]any, error) {
 	currencies := map[string]bool{}
 	for _, asset := range assets {
@@ -127,6 +142,12 @@ func (a *app) marketFXStatus(assets []service.Asset) ([]map[string]any, error) {
 		if err != nil && err != sql.ErrNoRows {
 			return nil, err
 		}
+		previous := priceReference{Currency: "CNY"}
+		err = a.db.QueryRow(`SELECT rate_date,cny_rate FROM exchange_rate_history
+			WHERE currency=? AND rate_date<? ORDER BY rate_date DESC LIMIT 1`, currency, date).Scan(&previous.Date, &previous.Price)
+		if err != nil && err != sql.ErrNoRows {
+			return nil, err
+		}
 		var segments, days int
 		err = a.db.QueryRow("SELECT COUNT(*) FROM market_sync_state WHERE category='fx_segment' AND code LIKE ?", currency+":%").Scan(&segments)
 		if err != nil {
@@ -136,7 +157,7 @@ func (a *app) marketFXStatus(assets []service.Asset) ([]map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, map[string]any{"currency": currency, "rate": rate, "date": date, "from": from, "to": to, "checkedAt": checked, "error": failure, "segments": segments, "days": days})
+		result = append(result, map[string]any{"references": []priceReference{previous}, "currency": currency, "rate": rate, "date": date, "from": from, "to": to, "checkedAt": checked, "error": failure, "segments": segments, "days": days})
 	}
 	return result, nil
 }

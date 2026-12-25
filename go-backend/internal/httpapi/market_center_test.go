@@ -100,3 +100,29 @@ func TestFXHistory(t *testing.T) {
 		}
 	}
 }
+
+// TestMarketReferences 确认同日数据不会作为上期基准，实时跨日时仍可读取最近收盘价。
+func TestMarketReferences(t *testing.T) {
+	db, h, c := apiFixture(t)
+	_, err := db.Exec(`INSERT INTO assets(user_id,name,category,code,quantity,amount,currency) VALUES(1,'股票','stock','QQQ',1,100,'USD');
+	INSERT INTO market_quotes VALUES('stock','QQQ',110,'USD','2026-12-14','test','now');
+	INSERT INTO market_daily_prices(category,code,price_date,price,return_price,currency,source,fetched_at) VALUES
+	('stock','QQQ','2026-12-11',100,90,'USD','test','now'),('stock','QQQ','2026-12-14',110,99,'USD','test','now');
+	INSERT OR REPLACE INTO exchange_rates(currency,cny_rate,rate_date) VALUES('USD',7.2,'2026-12-14');
+	INSERT OR REPLACE INTO exchange_rate_history(currency,cny_rate,rate_date,source,fetched_at) VALUES('USD',7.1,'2026-12-11','test','now'),('USD',7.2,'2026-12-14','test','now')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body := requestAPI(t, h, c, "", "GET", "/api/market/cache-status", "", "")
+	if status != 200 {
+		t.Fatal(status, body)
+	}
+	for key, want := range map[string][]float64{"securities": {110, 100}, "fx": {7.1}} {
+		refs := body[key].([]any)[0].(map[string]any)["references"].([]any)
+		for i, price := range want {
+			if refs[i].(map[string]any)["price"] != price {
+				t.Fatal(key, refs)
+			}
+		}
+	}
+}

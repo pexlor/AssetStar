@@ -156,3 +156,6 @@
 .market-center label {font-size:13px;color:var(--muted);margin-left:auto}
 .market-center select {border:1px solid var(--line);border-radius:8px;padding:7px;background:white;color:inherit}
 .mc-k {display:inline-block;margin-left:8px;color:var(--green);background:var(--mint);border-radius:4px;font:600 11px/17px system-ui;padding:0 5px}
+
+.mc-price .mc-change.up { color: #c33835; }
+.mc-price .mc-change.down { color: #098050; }

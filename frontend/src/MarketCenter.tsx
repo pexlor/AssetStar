@@ -1,6 +1,6 @@
 import { pollQuotes, type LiveQuote } from "./live-quotes";
 import { MarketError } from "./MarketError";
-import { marketErrorText } from "./market-cache";
+import { marketErrorText, priceChange, type PriceReference } from "./market-cache";
 import { lazy, memo, Suspense, useEffect, useState } from "react";
 import "./market-center.css";
 
@@ -12,6 +12,7 @@ const FXChart = memo(lazy(() => import("./FXChart")));
 
 // SecurityStatus 展示单个证券独立的报价日期和历史日线覆盖。
 type SecurityStatus = {
+  references?: PriceReference[];
   name: string;
   category: string;
   code: string;
@@ -30,6 +31,7 @@ type SecurityStatus = {
 };
 // FXStatus 保存本人资产依赖的汇率及历史回补进度。
 type FXStatus = {
+  references?: PriceReference[];
   currency: string;
   rate: number;
   date: string;
@@ -63,15 +65,25 @@ function timeText(raw: string) {
       })
     : "尚未同步";
 }
-// readStatus 严格检查网络响应，避免将失败视为无持仓。
+// readStatus 检查网络响应，并将股票排在基金前，保留同类持仓的原有顺序。
 async function readStatus(signal: AbortSignal): Promise<Status> {
   const res = await fetch("/api/market/cache-status", { signal });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || "读取行情状态失败");
+  data.securities.sort(
+    /* 股票优先，基金和货币基金随后，汇率由列表下方的独立区域展示。 */
+    (a: SecurityStatus, b: SecurityStatus) => Number(b.category === "stock") - Number(a.category === "stock"),
+  );
   return data;
 }
 
-// MarketCenter 定时读取报价与同步状态，分项错误通过对应行的感叹号查看。
+// PriceChange 在报价下方显示涨跌幅，悬停或使用读屏器可查看比较日期。
+function PriceChange({ change }: { change: ReturnType<typeof priceChange> }) {
+  const label = change ? `较 ${change.date} 涨跌幅 ${change.text}` : "暂无可比价格";
+  return <small className={`mc-change ${change?.direction ?? ""}`} title={label} aria-label={label}>{change?.text ?? "—"}</small>;
+}
+
+// MarketCenter 定时读取报价与同步状态，展示最新价格和涨跌幅，分项错误通过对应行的感叹号查看。
 export function MarketCenter() {
   const [opened,setOpened]=useState<Record<string,boolean>>({});
   const [data, setData] = useState<Status>();
@@ -165,7 +177,7 @@ export function MarketCenter() {
           ) : (
             <div className="mc-columns mc-head">
               <span>名称 / 代码</span>
-              <span>最新报价</span>
+              <span>最新报价 / 涨跌幅</span>
               <span>报价日期</span>
             </div>
           )}
@@ -195,6 +207,7 @@ export function MarketCenter() {
                             maximumFractionDigits: 6,
                           }) + " " + s.currency
                         : "暂无报价"}
+                      {s.category !== "money" && <PriceChange change={priceChange(s.quote, s.quoteDate, s.currency, s.references)} />}
                     </strong>
                     <span className="mc-date">
                       {s.quoteDate || (s.quote > 0 ? "日期未知" : "—")}
@@ -236,6 +249,7 @@ export function MarketCenter() {
                     </span>
                     <strong className="mc-price">
                       {fx.rate > 0 ? fx.rate.toFixed(6) : "暂无汇率"}
+                      <PriceChange change={priceChange(fx.rate, fx.date, "CNY", fx.references)} />
                     </strong>
                     <span className="mc-date">{fx.date || (fx.rate > 0 ? "日期未知" : "—")}</span>
                   </summary>

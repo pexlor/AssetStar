@@ -48,3 +48,17 @@ export function missingMarketRates(assets:Array<{category:string;code:string|nul
 export function shouldApplyMarketResponse(responseDays:number,activeDays:number,responseGeneration:number,currentGeneration:number){
  return responseDays===activeDays && responseGeneration===currentGeneration;
 }
+
+// PriceReference 保存与报价同币种的历史价格及日期。
+export type PriceReference = { date: string; price: number; currency: string };
+
+// priceChange 选取报价日前最近的有效价格，实时跨日后优先使用最新收盘价。
+export function priceChange(price: number, date: string, currency: string, references: PriceReference[] = []) {
+  if (!date || !Number.isFinite(price) || price <= 0) return;
+  const base = references.find(/* 后端按日期降序提供基准。 */ item =>
+    item.date && item.date < date && item.currency === currency && Number.isFinite(item.price) && item.price > 0);
+  if (!base) return;
+  const percent = Number(((price / base.price - 1) * 100).toFixed(2));
+  if (!Number.isFinite(percent)) return;
+  return { date: base.date, text: (percent > 0 ? "+" : "") + percent.toFixed(2) + "%", direction: percent > 0 ? "up" : percent < 0 ? "down" : "flat" };
+}

@@ -70,6 +70,8 @@
   width: min(280px, 100%);
 }
 .ws-filters small {
+  color: var(--ws-hint);
+  font-size: 12px;
   margin-left: auto;
 }
 .wealth .mc-panel .mc-columns {
@@ -153,9 +155,8 @@
 .wealth .mc-panel .section-heading .compact {
   border-radius: 8px;
 }
-.wealth .ws-baseline {
-  font-size: 12px;
-  margin: 0 0 16px;
+.wealth .mc-panel .ws-hint {
+  margin-block: -6px;
 }
 .wealth .kc-tools button[aria-pressed="true"],
 .wealth .fxc button[aria-pressed="true"] {

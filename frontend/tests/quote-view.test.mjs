@@ -43,3 +43,36 @@ test(
     assert.ok(chart.line.split(" ").every(/* 纵轴在中点。 */ (s) => s.endsWith(",16")));
   },
 );
+
+import { priceReference, formatChange } from "../src/market-cache.ts";
+
+test(
+  "缺少完整日线时用同币种基准展示涨跌，历史到达后保留迷你图",
+  /* 模拟周末后首次报价。 */ () => {
+    const base = priceReference("2026-06-12", "CNY", [
+      { date: "2026-06-12", price: 12, currency: "CNY" },
+      { date: "2026-06-11", price: 14, currency: "USD" },
+      { date: "2026-06-10", price: 10, currency: "CNY" },
+    ]);
+    const first = quoteView(undefined, 12, "2026-06-12", "CNY", base);
+    assert.equal(first.change, 2);
+    assert.equal(first.line, "");
+    assert.equal(formatChange(first.price, first.previous).text, "+20.00%");
+    const loaded = quoteView(tape, 12, "2026-06-12", "CNY", base);
+    assert.equal(loaded.reference, first.reference);
+    assert.equal(loaded.rate, first.rate);
+    assert.equal(loaded.line.split(" ").length, 6);
+  },
+);
+
+test(
+  "较新日线更新基准且相同交易日不重复绘制",
+  /* 对照缓存刷新前后。 */ () => {
+    const earlier = quoteView(tape, 12, "2026-06-10", "CNY", { date: "2026-06-08", price: 10 });
+    assert.equal(earlier.change, -3);
+    const corrected = quoteView(tape, 12, "2026-06-10", "CNY", { date: "2026-06-09", price: 12 });
+    assert.equal(corrected.line.split(" ").length, 5);
+    assert.equal(corrected.change, 0);
+    assert.equal(tape.points.at(-1).price, 15);
+  },
+);

@@ -1,3 +1,4 @@
+import { InfoHint } from "./MarketError";
 import { useEffect, useState } from "react";
 import type { Asset } from "./Dashboard";
 import {
@@ -168,7 +169,7 @@ function Editor({
     <section className="fire" aria-label="财务自由进度">
       <article className="fire-main">
         <div className="fire-row">
-          <span>财务自由进度</span>
+          <span>财务自由进度<InfoHint label="目标金额计算说明" message="目标金额 = 每月生活费 × 12 ÷ 假设年提取率。提取率仅用于试算，无法保证资金持续可用。" /></span>
           <span>
             {dirty
               ? "试算中 · 未保存"
@@ -204,10 +205,7 @@ function Editor({
             <b>{amount(gap === null ? null : Math.abs(gap))}</b>
           </div>
         </div>
-        <p>
-          目标金额 = 每月生活费 × 12 ÷
-          假设年提取率。提取率仅用于试算，无法保证资金持续可用。
-        </p>
+        <p>仅供试算，提取率不保证资金持续可用。</p>
       </article>
       <article className="fire-cash">
         <h2>如果今天停止工作</h2>
@@ -238,7 +236,7 @@ function Editor({
       <fieldset disabled={busy}>
         <div>
           <h2>支出与提取率</h2>
-          <p>修改后立即试算，保存后可在其他设备查看。</p>
+          <p>实时试算，保存后同步。</p>
           {(
             [
               ["monthly", "每月生活费", "元"],

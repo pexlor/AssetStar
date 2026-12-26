@@ -16,7 +16,7 @@ import { historyPath, nearestHistoryIndex, recentWeek } from "./history-chart";
 import { groupHoldings } from "./holdings";
 import { calculatePortfolio } from "./portfolio";
 import { MarketCenter } from "./MarketCenter";
-import { MarketError } from "./MarketError";
+import { InfoHint, MarketError } from "./MarketError";
 import { exchangePairs } from "./exchange-rates";
 import { mutationHeaders } from "./mutations";
 import { marketErrorText, mergeMarketResults, missingMarketRates, needsMarketRate, shouldApplyMarketResponse } from "./market-cache";
@@ -777,7 +777,7 @@ export default function Dashboard() {
       {modalOpen && <div className="modal-backdrop" onMouseDown={/* 仅点击遮罩本身时关闭弹窗，避免弹窗内部点击触发关闭。 */ (event) => event.target === event.currentTarget && setModalOpen(false)}>
         <section ref={focusPanel} className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <button className="modal-close" onClick={/* 更新新增资产弹窗的显示状态。 */ () => setModalOpen(false)} aria-label="关闭">×</button>
-          <span className="card-kicker">新增记录</span><h2 id="modal-title">记录资产或负债</h2><p>股票按股数、基金按份数记录，市值会读取最新价格自动计算；负债按固定金额计入并自动从净资产扣除。</p>
+          <h2 id="modal-title">记录资产或负债<InfoHint label="录入说明" message="股票填股数，基金填份数，市值按最新报价计算。负债按填写金额从净资产扣除。" /></h2>
           <AssetForm onSubmit={addAsset} saving={saving} initialAccount={initialAccount} priceError={priceError} />
         </section>
       </div>}
@@ -811,7 +811,7 @@ export default function Dashboard() {
         </aside>
       </div>}
 
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && <div key={toast} className="toast" role="status">{toast}</div>}
     </main>
   );
 }
@@ -953,9 +953,9 @@ function AssetForm({ onSubmit, saving, initialAccount, priceError }: /* 定义�
       const code = event.target.value.trim();
       if (/^[a-z][a-z0-9.-]*$/i.test(code)) setCurrency("USD");
       else if (/^\d{6}$/.test(code)) setCurrency("CNY");
-    }} /><small>支持国内 6 位代码和美股代码；QQQ 等美股代码会自动选择美元，也可手动修改</small></label>}
+    }} /><small>国内填 6 位代码。美股默认美元，可修改。</small></label>}
     {quantityAsset
-      ? <label><span>持有{category === "stock" ? "股数" : "份数"}</span><input required name="quantity" type="number" min="0.00000001" step="any" placeholder={category === "stock" ? "例如 100.5" : "例如 1250.75"} /><small>支持小数；保存时会读取最新价格并自动计算当前市值和计价币种</small></label>
+      ? <label><span>持有{category === "stock" ? "股数" : "份数"}</span><input required name="quantity" type="number" min="0.00000001" step="any" placeholder={category === "stock" ? "例如 100.5" : "例如 1250.75"} /><small>支持小数，保存时自动获取报价和币种。</small></label>
       : <div className="form-two"><label><span>计价币种</span><select name="currency" value={currency} onChange={/* 更新资产币种。 */ (event) => setCurrency(event.target.value as Currency)}>{(Object.keys(currencyMeta) as Currency[]).map(/* 为币种或资产类别渲染下拉选项。 */ (code) => <option value={code} key={code}>{currencyMeta[code]} · {code}</option>)}</select></label><label><span>{category === "liability" ? "负债金额" : "当前市值"}（{currency}）</span><input required name="amount" type="number" min="0.01" step="0.01" placeholder={currency === "CNY" ? "100000" : "10000"} />{category === "liability" && <small>按正数填写，保存后自动从净资产扣除</small>}</label></div>}
     <TermFields key={category} category={category}/>
     {needsRate && <label><span>年利率（%）</span><input required name="annualRate" type="number" step="0.01" min="0" placeholder="2.60" /></label>}

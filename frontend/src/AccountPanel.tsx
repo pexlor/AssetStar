@@ -661,7 +661,7 @@ export function Accounts({ assetsKey, onEdit, onAdd, onUpdate }: Props) {
             </div>
           ) : (
             <div className={"ab-grid" + (detail ? " ab-focused" : "")}>
-              <div className="ab-box">
+              <div className="ab-box ab-accounts">
                 <div className="ab-line">
                   <b>账户列表</b>
                   <small>{active.length} 个账户</small>

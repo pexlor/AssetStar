@@ -1,3 +1,4 @@
+import { formatChange } from "./market-cache";
 import { useEffect, useState } from "react";
 import { quoteView, type Tape } from "./quote-view";
 import type { Bar } from "./bars";
@@ -53,6 +54,7 @@ export function useTapes(signature: string) {
 // 同一份读数供桌面与手机使用，保留变化方向的符号。
 export function QuoteCells({ view }: { view: ReturnType<typeof quoteView> }) {
   const tone = !view || !view.change ? "" : view.change > 0 ? "ws-rise" : "ws-fall";
+  const percent = view && formatChange(view.price, view.previous);
   const title = view ? "比较基准 " + view.reference : "暂无同币种可比历史";
   return (
     <>
@@ -61,14 +63,15 @@ export function QuoteCells({ view }: { view: ReturnType<typeof quoteView> }) {
           ? view.change.toLocaleString("zh-CN", { signDisplay: "exceptZero", maximumFractionDigits: 6 })
           : "—"}
       </span>
-      <span title={title} className={"ws-rate " + tone}>
-        {view
-          ? view.rate.toLocaleString("zh-CN", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-              signDisplay: "exceptZero",
-            }) + "%"
-          : "—"}
+      <span
+        title={title}
+        aria-label={percent ? title + " 涨跌幅 " + percent.text : title}
+        className={
+          "ws-rate " +
+          (percent?.direction === "up" ? "ws-rise" : percent?.direction === "down" ? "ws-fall" : "")
+        }
+      >
+        {percent?.text ?? "—"}
       </span>
       <span className={"ws-mini " + tone}>
         {view?.line ? (

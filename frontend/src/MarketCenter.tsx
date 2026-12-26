@@ -1,8 +1,8 @@
 import { QuoteCells, QuoteHead, useTapes } from "./QuoteCells";
 import { quoteView } from "./quote-view";
 import { pollQuotes, type LiveQuote } from "./live-quotes";
-import { MarketError } from "./MarketError";
-import { marketErrorText } from "./market-cache";
+import { InfoHint, MarketError } from "./MarketError";
+import { marketErrorText, priceReference, type PriceReference } from "./market-cache";
 import { lazy, memo, Suspense, useEffect, useState } from "react";
 import "./market-center.css";
 
@@ -14,6 +14,7 @@ const FXChart = memo(lazy(() => import("./FXChart")));
 
 // SecurityStatus 展示单个证券独立的报价日期和历史日线覆盖。
 type SecurityStatus = {
+  references?: PriceReference[];
   name: string;
   category: string;
   code: string;
@@ -32,6 +33,7 @@ type SecurityStatus = {
 };
 // FXStatus 保存本人资产依赖的汇率及历史回补进度。
 type FXStatus = {
+  references?: PriceReference[];
   currency: string;
   rate: number;
   date: string;
@@ -65,11 +67,15 @@ function timeText(raw: string) {
       })
     : "尚未同步";
 }
-// readStatus 严格检查网络响应，避免将失败视为无持仓。
+// readStatus 检查网络响应，并将股票排在基金前，保留同类持仓的原有顺序。
 async function readStatus(signal: AbortSignal): Promise<Status> {
   const res = await fetch("/api/market/cache-status", { signal });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || "读取行情状态失败");
+  data.securities.sort(
+    /* 股票优先，基金和货币基金随后，汇率由列表下方的独立区域展示。 */
+    (a: SecurityStatus, b: SecurityStatus) => Number(b.category === "stock") - Number(a.category === "stock"),
+  );
   return data;
 }
 
@@ -111,7 +117,7 @@ export function MarketCenter({userId,dark}:{userId:number;dark:boolean}) {
     const q=quotes[row.category+":"+row.code.trim().toUpperCase()];
     const s=q&&(!row.quoteDate||q.date>=row.quoteDate)?{...row,quote:q.price,quoteDate:q.date,currency:q.currency,quoteSource:"实时报价"}:row;
     const key=s.category+":"+s.code;
-    return {...s,key,change:quoteView(tapes?.values[key],s.quote,s.quoteDate,s.currency)}
+    return {...s,key,change:s.category==="money" ? undefined : quoteView(tapes?.values[key],s.quote,s.quoteDate,s.currency,priceReference(s.quoteDate,s.currency,s.references))}
   }).filter(/* 按持仓搜索和本机自选过滤。 */ s=>(!onlyStars||stars.includes(s.key))&&(s.name+" "+s.code).toLowerCase().includes(search))
     .sort(/* 未知涨跌始终排在最后。 */ (a,b)=>{
       if(sort==="name")return a.name.localeCompare(b.name,"zh-CN");
@@ -217,7 +223,6 @@ export function MarketCenter({userId,dark}:{userId:number;dark:boolean}) {
               {busy ? "正在请求…" : "同步全部持仓"}
             </button>
           </div>
-          {rows.length>0&&<p className="ws-baseline">涨跌基于此前最近的未复权收盘价，缺少数据时显示 —</p>}
           {notice && <p role="status">{notice}</p>}
           {rows.length>0&&<div className="ws-filters">
             <input type="search" aria-label="搜索名称或代码" placeholder="搜索名称或代码" value={query} onChange={/* 即时筛选。 */ e=>setQuery(e.target.value)}/>
@@ -225,7 +230,7 @@ export function MarketCenter({userId,dark}:{userId:number;dark:boolean}) {
             <select aria-label="行情排序" value={sort} onChange={/* 切换排序。 */ e=>setSort(e.target.value)}>
               <option value="">持仓顺序</option><option value="desc">涨幅优先</option><option value="asc">跌幅优先</option><option value="date">报价日期</option><option value="name">按名称</option>
             </select>
-            <small>{updated?"报价接收 "+updated+" 北京时间":"显示最近可用报价"}</small>
+            <small>{updated?"报价接收 "+updated+" 北京时间":"显示最近可用报价"}<InfoHint label="涨跌计算说明" message="以最近一次未复权收盘价为基准。缺少数据时显示 —。" /></small>
           </div>}
           {rows.length === 0 ? (
             <p className="mc-empty">暂无{categoryName}持仓，<a href="#assets">前往资产管理</a></p>
@@ -289,9 +294,9 @@ export function MarketCenter({userId,dark}:{userId:number;dark:boolean}) {
       )}
       {view === "fx" && data && (
         <section className="mc-panel">
-          <h2>外币兑人民币<small>{data.fx.length}</small></h2>
+          <h2>外币兑人民币<small>{data.fx.length}</small>{data.fx.length > 0 && <InfoHint label="汇率涨跌说明" message="涨跌与上一条可用的汇率记录比较。" />}</h2>
           {!data.fx.length && <p className="mc-empty">暂无外币持仓，可在<a href="#overview">总览</a>查看常用汇率。</p>}
-          {data.fx.length>0&&<><p className="ws-baseline">涨跌按此前最近可用的汇率记录比较</p><QuoteHead fx/></>}
+          {data.fx.length>0&&<QuoteHead fx/>}
           {data.fx.map(
             /* 展开汇率可查看完整区间和已完成的年度片段。 */ (fx) => (
               <div className="mc-item" key={fx.currency}>
@@ -307,7 +312,7 @@ export function MarketCenter({userId,dark}:{userId:number;dark:boolean}) {
                     <strong className="mc-price">
                       {fx.rate > 0 ? fx.rate.toFixed(6) : "暂无汇率"}
                     </strong>
-                    <QuoteCells view={quoteView(tapes?.values["fx:"+fx.currency],fx.rate,fx.date,"CNY")}/>
+                    <QuoteCells view={quoteView(tapes?.values["fx:"+fx.currency],fx.rate,fx.date,"CNY",priceReference(fx.date,"CNY",fx.references))}/>
                     <span className="mc-date">{fx.date || (fx.rate > 0 ? "日期未知" : "—")}</span>
                   </summary>
                   {opened["fx:" + fx.currency] && (

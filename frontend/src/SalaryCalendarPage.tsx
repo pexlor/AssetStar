@@ -558,7 +558,7 @@ export default function SalaryCalendarPage({ tab, onUnauthorized,onBook }: Salar
       onConflict={handleSettingsConflict}
     />}
 
-    {toast && <div className="toast" role="status">{toast}</div>}
+    {toast && <div key={toast} className="toast salary-toast" role="status">{toast}</div>}
   </>;
 }
 

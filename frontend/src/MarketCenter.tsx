@@ -73,13 +73,13 @@ async function readStatus(signal: AbortSignal): Promise<Status> {
 
 // 市场分类与账本的资产类型一致，货币基金归在基金页。
 const marketViews = [
-  ["fx", "汇率"], ["stock", "股票"], ["fund", "基金"], ["sync", "同步记录"],
+  ["stock", "股票"], ["fund", "基金"], ["fx", "汇率"], ["sync", "同步记录"],
 ] as const;
 type MarketView = typeof marketViews[number][0];
 
-// MarketCenter 默认显示汇率，切换分类时卸载图表，仅查看证券时轮询报价。
+// MarketCenter 默认显示首个分类，切换分类时卸载图表，仅查看证券时轮询报价。
 export function MarketCenter() {
-  const [view, setView] = useState<MarketView>("fx");
+  const [view, setView] = useState<MarketView>(marketViews[0][0]);
   const [opened,setOpened]=useState<Record<string,boolean>>({});
   const [data, setData] = useState<Status>();
   const [seconds,setSeconds] = useState(Number(localStorage.getItem("quoteSeconds")) || 1);

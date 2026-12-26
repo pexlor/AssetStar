@@ -1,3 +1,4 @@
+import { chartPalette } from "./WealthUI";
 import { useEffect, useState, useMemo, useRef } from "react";
 import * as ec from "echarts/core";
 import { CandlestickChart, LineChart, BarChart } from "echarts/charts";
@@ -21,8 +22,7 @@ ec.use([
   AxisPointerComponent,
   CanvasRenderer,
 ]);
-const up = "#e04552",
-  down = "#009577";
+
 const colors = ["#ca8004", "#3975da", "#aa52c7", "#008f9c"];
 const windows = [5, 10, 20, 60];
 // ChartData 仅包含该持仓的历史日线和计价单位。
@@ -44,7 +44,9 @@ export default function StockChart({
   code,
   lastDate,
   count,
+  dark,
 }: {
+  dark:boolean;
   category: string;
   code: string;
   lastDate: string;
@@ -86,7 +88,7 @@ export default function StockChart({
   if (!data.bars.length) return <p>暂无完整 K 线，请同步行情后再查看。</p>;
   return (
     <section className="kc" aria-label={code + " K线图"}>
-      <Chart data={data} />
+      <Chart data={data} dark={dark} />
       {count > data.bars.length && (
         <p>有 {count - data.bars.length} 个交易日缺少完整价格，图中已跳过。</p>
       )}
@@ -95,7 +97,7 @@ export default function StockChart({
 }
 
 // Chart 在主图和副图之间联动十字光标，缩放时保留全历史指标。
-function Chart({ data }: { data: ChartData }) {
+function Chart({ data, dark }: { data: ChartData; dark:boolean }) {
   const [period, setPeriod] = useState<Period>("日K");
   const [adjust, setAdjust] = useState(false);
   const [indicator, setIndicator] = useState("成交量");
@@ -119,6 +121,8 @@ function Chart({ data }: { data: ChartData }) {
   const chart = useRef<ec.ECharts | null>(null);
   useEffect(() => {
     const node = host.current!;
+    const palette=chartPalette(node);
+    const {rise:up,fall:down}=palette;
     const c = ec.init(node);
     chart.current = c;
     const dates = rows.map((r) => r.date);
@@ -130,13 +134,13 @@ function Chart({ data }: { data: ChartData }) {
       type: "category",
       data: dates,
       gridIndex,
-      axisLine: { lineStyle: { color: "#dfe3ee" } },
+      axisLine: { lineStyle: { color: palette.grid } },
       axisTick: { show: false },
       axisLabel: {
         show: gridIndex === 1,
         hideOverlap: true,
         align: "left",
-        color: "#71778e",
+        color: palette.label,
         fontSize: 10,
       },
       axisPointer: { label: { show: gridIndex === 1 } },
@@ -148,14 +152,14 @@ function Chart({ data }: { data: ChartData }) {
       scale: !gridIndex,
       splitNumber: gridIndex ? 2 : 5,
       axisLabel: {
-        color: "#727994",
+        color: palette.label,
         fontSize: 10,
         formatter: (v: number) =>
           gridIndex && volume
             ? compact(v).replace(/\.00(?=[万亿])/, "")
             : v.toFixed(gridIndex ? 3 : digits),
       },
-      splitLine: { lineStyle: { color: "#edf0f6", type: "dashed" } },
+      splitLine: { lineStyle: { color: palette.grid, type: "dashed" } },
     });
     // line 关闭点标记，避免密集数据遮挡蜡烛。
     const line = (
@@ -185,7 +189,7 @@ function Chart({ data }: { data: ChartData }) {
         axisPointer: {
           type: "cross",
           snap: true,
-          crossStyle: { color: "#7a849e" },
+          crossStyle: { color: palette.label },
         },
       },
       axisPointer: {
@@ -206,8 +210,8 @@ function Chart({ data }: { data: ChartData }) {
         right: 6,
         showDetail: false,
         brushSelect: false,
-        borderColor: "#e5e9f2",
-        fillerColor: "rgba(78,99,192,.12)",
+        borderColor: palette.grid,
+        fillerColor: palette.soft,
         zoomOnMouseWheel: "ctrl",
         preventDefaultMouseMove: false,
       })),
@@ -217,7 +221,7 @@ function Chart({ data }: { data: ChartData }) {
           type: "candlestick",
           data: rows.map((r) => [r.open, r.close, r.low, r.high]),
           itemStyle: {
-            color: "#fff",
+            color: palette.surface,
             color0: down,
             borderColor: up,
             borderColor0: down,
@@ -278,7 +282,7 @@ function Chart({ data }: { data: ChartData }) {
       c.dispose();
       chart.current = null;
     };
-  }, [rows, ma, signals, indicator, volume, period, digits, reset]);
+  }, [rows, ma, signals, indicator, volume, period, digits, reset, dark]);
   useEffect(() => {
     chart.current?.setOption({
       series: windows.map((n) => ({
@@ -286,7 +290,7 @@ function Chart({ data }: { data: ChartData }) {
         lineStyle: { opacity: hidden.includes(n) ? 0 : 1 },
       })),
     });
-  }, [hidden, rows, indicator, reset]);
+  }, [hidden, rows, indicator, reset, dark]);
   return (
     <>
       <div className="kc-tools">
@@ -326,7 +330,7 @@ function Chart({ data }: { data: ChartData }) {
               {s}{" "}
               <b
                 style={{
-                  color: !prev || v === prev ? "inherit" : v > prev ? up : down,
+                  color: !prev || v === prev ? "inherit" : v > prev ? "var(--ws-rise)" : "var(--ws-fall)",
                 }}
               >
                 {v.toFixed(digits)}
@@ -335,7 +339,7 @@ function Chart({ data }: { data: ChartData }) {
           );
         })}
         {change !== null && (
-          <b style={{ color: change >= 0 ? up : down }}>
+          <b style={{ color: change >= 0 ? "var(--ws-rise)" : "var(--ws-fall)" }}>
             {change > 0 ? "+" : ""}
             {change.toFixed(2)}%
           </b>

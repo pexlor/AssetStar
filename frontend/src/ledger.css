@@ -1,0 +1,738 @@
+/* 账户入口与认证共用品牌和主题，表单不包含演示金额。 */
+.ws-auth,
+.ws-loading {
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 20px;
+  padding: 80px 16px;
+}
+.ws-auth > header {
+  position: absolute;
+  top: 0;
+  left: var(--ws-edge);
+  right: var(--ws-edge);
+  height: var(--ws-head);
+  border-bottom: 1px solid var(--line);
+}
+.ws-login {
+  width: min(420px, 100%);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ws-login-title {
+  background: var(--ws-banner);
+  color: white;
+  padding: 28px 32px;
+}
+.ws-login-title h1 {
+  font: 600 26px/1.4 var(--ws-display);
+}
+.ws-login-title p {
+  margin: 8px 0 0;
+  color: #c2d7cf;
+}
+.ws-login-body {
+  padding: 28px 32px 32px;
+}
+.ws-login .ws-segment {
+  margin-bottom: 20px;
+}
+.ws-login .ws-segment button {
+  flex: 1;
+  font-size: 14px;
+  min-height: 38px;
+}
+.ws-login .auth-form input {
+  color: var(--ink);
+  background: var(--canvas);
+  border-radius: 8px;
+  font-size: 16px;
+}
+.ws-login .auth-form input::placeholder {
+  color: var(--muted);
+  font-size: 14px;
+}
+.ws-login .auth-submit {
+  min-height: 46px;
+}
+.ws-loading .ws-skeleton {
+  width: min(330px, 100%);
+  height: auto;
+  text-align: center;
+}
+.ws-login .auth-error,
+.export-choice small,
+.export-hint,
+.backup-copy {
+  font-size: 12px;
+}
+.wealth dialog {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 12px;
+}
+.wealth dialog::backdrop {
+  background: #091c1680;
+}
+.wealth :is(input, select) {
+  accent-color: var(--green);
+}
+.wealth :is(input, select):not([type="checkbox"], [type="radio"], [type="range"]):focus-visible {
+  outline: 2px solid var(--green);
+  border-color: var(--green);
+  box-shadow: none;
+}
+.wealth :is(.export-tabs, .income-tabs, .segmented) {
+  border-radius: 8px;
+}
+.wealth .modal .export-form small {
+  color: var(--muted);
+}
+.wealth .modal :is(.backup-success, .backup-confirm, .export-error) {
+  border-color: var(--line);
+}
+.wealth .modal .backup-success {
+  background: var(--mint);
+  color: var(--green);
+}
+
+/* 资产页以可筛选清单为主，三项余额共用一条摘要。 */
+.wealth :is(.assets-section, .history-section) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.ws-ledger {
+  background: var(--ws-banner);
+  color: white;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  padding: 24px 28px;
+  border-radius: 12px;
+  align-items: center;
+  margin: 0 0 20px;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.ws-ledger div + div {
+  border-left: 1px solid var(--ws-divider);
+  padding-left: clamp(20px, 4vw, 64px);
+}
+.ws-ledger dt {
+  color: #c2d7cf;
+  font-size: 13px;
+}
+.ws-ledger dd {
+  font-size: clamp(18px, 2vw, 26px);
+  font-weight: 600;
+  margin: 4px 0 0;
+  line-height: 1.25;
+}
+.ws-ledger div:first-child dd {
+  font: normal clamp(28px, 3vw, 42px)/1.15 var(--ws-display);
+  letter-spacing: -0.02em;
+}
+.ws-ledger-view {
+  margin-top: 20px;
+}
+.wealth .filter-row {
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 0;
+  overflow: visible;
+}
+.wealth .filter-row button {
+  font-size: 13px;
+  padding: 8px 14px;
+  min-height: 36px;
+  border-radius: 6px;
+}
+.wealth .filter-row button:hover,
+.wealth .asset-row:hover,
+.wealth .asset-row[aria-expanded="true"] {
+  background: var(--mint);
+}
+.ws-asset-head,
+.wealth .asset-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.8fr) minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 12px;
+  overflow-wrap: anywhere;
+}
+.ws-asset-head {
+  background: var(--mint);
+  padding-block: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  border-radius: 6px;
+  text-align: right;
+}
+.ws-asset-head > span:first-child {
+  text-align: left;
+}
+.wealth .asset-rate {
+  display: flex;
+}
+.wealth .asset-rate small {
+  display: none;
+}
+.wealth .asset-rate strong.unavailable {
+  color: var(--muted);
+}
+.wealth .asset-row small,
+.wealth .asset-rate-note {
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  max-width: none;
+}
+.wealth .asset-row .asset-main strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wealth .asset-icon.large {
+  background: var(--mint);
+  color: var(--green);
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.wealth .ab-box {
+  border-radius: 10px;
+  background: var(--paper);
+}
+.wealth .ab button {
+  border-radius: 8px;
+}
+.wealth .ab .ab-choice {
+  border-radius: 0;
+}
+.wealth .ab .ab-choice:hover {
+  background: var(--mint);
+}
+.wealth .empty-assets {
+  padding: 40px 16px;
+  background: var(--mint);
+  border-radius: 10px;
+}
+.wealth .empty-assets h3 {
+  margin-top: 0;
+}
+.wealth .empty-assets p {
+  color: var(--muted);
+}
+
+/* 区间摘要与真实曲线并排，日期筛选和每日明细沿用相同边距。 */
+.wealth .history-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.wealth .history-range :is(input, button) {
+  color: var(--ink);
+  border-radius: 8px;
+  min-height: 40px;
+}
+.wealth .history-range button {
+  color: var(--green);
+  border: 1px solid var(--line);
+}
+.wealth .history-range button:hover {
+  border-color: var(--green);
+}
+.wealth .history-chart-grid {
+  border-block: 1px solid var(--line);
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2.6fr);
+  padding: 24px 0;
+  gap: 24px;
+}
+.wealth .history-summary {
+  order: -1;
+  background: var(--ws-banner);
+  color: white;
+  border-radius: 12px;
+  display: flex;
+  align-items: start;
+  padding: 24px;
+}
+.wealth .history-summary > div {
+  max-width: 100%;
+}
+.wealth .history-summary :is(strong, b) {
+  display: block;
+}
+.wealth .history-summary strong {
+  font: normal clamp(24px, 2.4vw, 38px)/1.3 var(--ws-display);
+  margin: 4px 0 24px;
+}
+.wealth .history-summary :is(span, small) {
+  color: #c2d7cf;
+}
+.wealth .history-summary .positive {
+  color: #8ee4c4 !important;
+}
+.wealth .history-summary .negative {
+  color: #ffafa9 !important;
+}
+.wealth .history-chart {
+  padding-left: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: auto;
+  gap: 4px;
+}
+.wealth .history-chart-labels {
+  position: static;
+  padding: 18px 0;
+  text-align: right;
+  font-size: 12px;
+}
+.wealth .history-axis {
+  grid-column: 2;
+  position: static;
+  font-size: 12px;
+  padding: 0 3%;
+}
+.wealth .history-chart svg line {
+  stroke: var(--line);
+}
+.wealth .history-chart svg .history-guide {
+  stroke: var(--green);
+}
+.wealth .history-marker:before {
+  background: var(--green);
+  border-color: var(--paper);
+}
+.wealth .history-tooltip {
+  --tip-width: min(208px, 100%);
+  width: var(--tip-width);
+  text-align: center;
+  pointer-events: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: var(--ws-banner);
+  color: #c2d7cf;
+}
+.wealth .history-count {
+  border-radius: 6px;
+}
+.wealth .history-table thead {
+  background: var(--mint);
+}
+.wealth .history-table tbody tr:hover {
+  background: var(--mint);
+}
+.wealth .history-empty.compact {
+  background: var(--mint);
+  border: 0;
+  padding: 20px;
+}
+.wealth .history-range label {
+  color: var(--muted);
+}
+.wealth #history .history-table-wrap {
+  border-radius: 6px;
+}
+
+/* 收入、薪资日历与财务自由共用金额和分组层级。 */
+.wealth .income-tabs {
+  width: 100%;
+  display: flex;
+  gap: 20px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.wealth .income-tabs a {
+  padding: 12px 8px;
+  border-radius: 0;
+  min-height: 44px;
+  font-size: 14px;
+}
+.wealth .income-tabs a[aria-current] {
+  background: none;
+  box-shadow: inset 0 -2px var(--green);
+}
+.wealth .salary-page,
+.wealth .ab,
+.wealth .income-summary {
+  font-family: inherit;
+}
+.wealth .salary-page :is(h2, h3),
+.wealth .fire h2 {
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+.wealth .salary-page .salary-card,
+.wealth .fire article,
+.wealth .fire fieldset {
+  box-shadow: none;
+  border-radius: 12px;
+}
+.wealth .salary-hero-amount,
+.wealth .fire-main strong,
+.wealth .fire-cash strong {
+  font-family: var(--ws-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.wealth .salary-hero-amount,
+.wealth .fire-main strong {
+  font-size: clamp(36px, 4vw, 56px);
+}
+.wealth .salary-stat-grid {
+  gap: 0;
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+}
+.wealth .salary-stat-card {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 4px 20px;
+  box-shadow: none;
+}
+.wealth .salary-stat-card + .salary-stat-card {
+  border-left: 1px solid var(--line);
+}
+.wealth .salary-stat-card :is(small, span) {
+  font-size: 13px;
+  color: var(--muted);
+}
+.wealth .savings-grid {
+  background: var(--ws-banner);
+  border: 0;
+  border-radius: 12px;
+  padding: 24px 8px;
+}
+.wealth .savings-grid .salary-stat-card {
+  border-color: var(--ws-divider);
+}
+.wealth .savings-grid .salary-stat-card span {
+  color: #c2d7cf;
+}
+.wealth .savings-grid .salary-stat-card strong {
+  color: white;
+  font: normal clamp(21px, 2.4vw, 36px)/1.3 var(--ws-display);
+}
+.wealth .salary-page :is(.slips, .schedule-list, .salary-calendar-card) {
+  border: none;
+  background: none;
+  padding: 0;
+}
+.wealth .salary-day:not(.salary-day-empty) {
+  border-radius: 8px;
+  background: var(--tone-soft);
+  min-height: 76px;
+}
+.wealth .salary-day:not(.salary-day-empty):hover {
+  box-shadow: none;
+  transform: none;
+  border-color: var(--tone);
+}
+
+.wealth .salary-day span {
+  font-size: 12px;
+}
+.wealth .salary-drawer h2 {
+  font-size: 22px;
+}
+.wealth .salary-status-option.active {
+  color: var(--ws-on);
+}
+.wealth .income-settings .income-metrics {
+  padding: 16px 0 0;
+  background: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.wealth .salary-card.income-summary:has(> h2) {
+  text-align: center;
+  padding: 48px 20px;
+  background: var(--mint);
+  border: 0;
+}
+.wealth .slips > p {
+  background: var(--mint);
+}
+.wealth :is(.income-summary, .slips, .pay-editor, .salary-calendar-nav) button {
+  border-radius: 8px;
+}
+.wealth
+  :is(
+    .income-primary,
+    .income-summary button[type="submit"],
+    .salary-weekday-toggles button.active,
+    .lifetime-types button[aria-pressed="true"]
+  ) {
+  color: var(--ws-on);
+}
+.wealth .income-planner .income-actions,
+.wealth .pay-editor footer {
+  background: var(--paper);
+}
+.wealth .pay-editor footer {
+  display: flex;
+  gap: 12px;
+  border: none;
+}
+.wealth .history-plot svg:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.wealth .salary-calendar-legend {
+  font-size: 12px;
+}
+.wealth .ab .ab-primary,
+.wealth .ab .ab-primary:hover:not(:disabled) {
+  color: var(--ws-on);
+}
+.wealth .salary-page .salary-drawer h2 {
+  font-size: 22px;
+  padding-right: 38px;
+}
+.wealth .salary-settings-form fieldset {
+  border-color: var(--line);
+}
+.wealth :is(.salary-drawer, .income-planner, .pay-editor) :is(input, select) {
+  color: var(--ink);
+}
+.wealth :is(.income-planner, .pay-editor, .bonus-years, .fire) [role="alert"] {
+  color: var(--ws-rise);
+}
+.wealth .fire fieldset {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 24px 0;
+}
+.wealth .fire label span {
+  background: var(--paper);
+  border-radius: 8px;
+}
+.wealth .fire thead,
+.wealth .fire tbody tr:hover {
+  background: var(--mint);
+}
+.wealth .fire-track div,
+.wealth .salary-progress i {
+  background: var(--ws-chart);
+  transition: width var(--ws-motion);
+}
+.wealth .fire-cash strong {
+  font-size: 36px;
+}
+.wealth .fire-metrics b {
+  overflow-wrap: anywhere;
+}
+/* 平板为长金额留出位数，避免负号与数字分行。 */
+@media (741px <= width <= 960px) {
+  .ws-ledger {
+    grid-template-columns: 1.2fr 1fr 1fr;
+    padding: 20px;
+    gap: 12px;
+  }
+  .ws-ledger div + div {
+    padding-left: 12px;
+  }
+  .ws-ledger dd {
+    font-size: 16px;
+  }
+  .ws-ledger div:first-child dd {
+    font-size: 24px;
+  }
+}
+@media (max-width: 960px) {
+  .wealth .history-chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .wealth .history-summary {
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    padding: 18px;
+    gap: 12px;
+  }
+  .wealth .history-summary > div {
+    flex: 1 0 max-content;
+  }
+  .wealth .history-summary strong,
+  .wealth .history-summary b {
+    margin: 0;
+    font-size: 21px;
+  }
+  .wealth .salary-stat-card {
+    padding: 4px 12px;
+  }
+}
+@media (max-width: 740px) {
+  .wealth.ws-auth {
+    padding: 76px 16px 36px;
+  }
+  .ws-login-body,
+  .ws-login-title {
+    padding: 22px;
+  }
+  .ws-ledger {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 16px 18px;
+    gap: 12px 8px;
+    margin-bottom: 16px;
+  }
+  .ws-ledger > div {
+    flex: 1 0 max-content;
+    max-width: 100%;
+  }
+  .ws-ledger > div:first-child {
+    flex-basis: 100%;
+    border-bottom: 1px solid var(--ws-divider);
+    padding-bottom: 12px;
+  }
+  .ws-ledger div + div {
+    padding: 0;
+    border: 0;
+  }
+  .ws-ledger div:first-child dd {
+    font-size: min(32px, 8vw);
+  }
+  .wealth .filter-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .wealth .filter-row button {
+    padding: 0 2px;
+    min-height: 40px;
+  }
+  .ws-asset-head {
+    display: none;
+  }
+  .wealth .asset-row {
+    grid-template-columns: minmax(0, 1fr) minmax(48%, max-content);
+    gap: 6px 8px;
+    padding: 14px 4px;
+  }
+  .wealth .asset-row .chevron {
+    display: none;
+  }
+  .wealth .asset-amount {
+    max-width: 54vw;
+    grid-area: 1/2/3/3;
+  }
+  .wealth .asset-rate {
+    grid-column: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    text-align: left;
+  }
+  .wealth .asset-rate strong {
+    font-weight: 500;
+    font-size: 12px;
+    order: 0;
+  }
+  .wealth .asset-rate small {
+    display: block;
+    font-size: 11px;
+  }
+  .wealth .asset-rate-note {
+    font-size: 11px;
+  }
+  .wealth .history-range {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .wealth .history-range label {
+    display: grid;
+    min-width: 0;
+  }
+  .wealth .history-range input {
+    width: 100%;
+    min-width: 0;
+  }
+  .wealth .history-summary {
+    padding: 16px;
+  }
+  .wealth .history-summary :is(strong, b) {
+    font-size: 18px;
+  }
+  .wealth .history-plot {
+    grid-column: 1/-1;
+  }
+  .wealth .history-chart-labels {
+    display: none;
+  }
+  .wealth .history-axis {
+    grid-column: 1/-1;
+  }
+  .wealth .income-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+  }
+  .wealth .income-tabs a {
+    min-width: 0;
+    text-align: center;
+    padding: 12px 0;
+    font-size: 13px;
+  }
+  .wealth .salary-day:not(.salary-day-empty) {
+    min-height: 56px;
+    padding-inline: 0;
+  }
+  .wealth .salary-day span {
+    font-size: 10px;
+  }
+  .wealth .salary-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+  .wealth .salary-stat-card:nth-child(odd) {
+    border-left: 0;
+  }
+  .wealth .salary-stat-card strong {
+    overflow-wrap: anywhere;
+  }
+  .wealth .salary-stat-card span {
+    font-size: 12px;
+  }
+  .wealth .savings-grid {
+    padding: 20px 4px;
+  }
+  .wealth .salary-page .salary-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wealth .fire fieldset {
+    padding-top: 16px;
+  }
+  .wealth .fire :is(th, td) {
+    white-space: normal;
+  }
+  .wealth .fire .fire-row {
+    flex-wrap: wrap;
+  }
+  .wealth .income-summary button,
+  .wealth .salary-calendar-nav button,
+  .wealth .ab button,
+  .wealth .slips button {
+    min-height: 42px;
+  }
+}

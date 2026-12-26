@@ -1,3 +1,5 @@
+import { QuoteCells, QuoteHead, useTapes } from "./QuoteCells";
+import { quoteView } from "./quote-view";
 import { pollQuotes, type LiveQuote } from "./live-quotes";
 import { MarketError } from "./MarketError";
 import { marketErrorText } from "./market-cache";
@@ -78,7 +80,17 @@ const marketViews = [
 type MarketView = typeof marketViews[number][0];
 
 // MarketCenter 默认显示首个分类，切换分类时卸载图表，仅查看证券时轮询报价。
-export function MarketCenter() {
+export function MarketCenter({userId,dark}:{userId:number;dark:boolean}) {
+  const favoriteKey="market-stars-"+userId;
+  const [stars,setStars]=useState<string[]>(/* 按用户隔离自选，兼容无效的本地记录。 */ ()=>{
+    try{const saved=JSON.parse(localStorage.getItem(favoriteKey)||"[]");return Array.isArray(saved)?saved:[]}
+    catch{return []}
+  });
+  const [onlyStars,setOnlyStars]=useState(false);
+  const [query,setQuery]=useState("");
+  const [sort,setSort]=useState("");
+  const [updated,setUpdated]=useState("");
+  const [retryTape,setRetryTape]=useState(0);
   const [view, setView] = useState<MarketView>(marketViews[0][0]);
   const [opened,setOpened]=useState<Record<string,boolean>>({});
   const [data, setData] = useState<Status>();
@@ -90,10 +102,29 @@ export function MarketCenter() {
   const rows = data?.securities.filter(/* 按用户记录的类别归组，交易所基金仍在基金页。 */ row =>
     row.category === view || (view === "fund" && row.category === "money")
   ) ?? [];
+  const signature=JSON.stringify(securitiesView?rows.filter(/* 只有支持日线的证券可比较。 */ s=>s.chartable&&s.dailyRows>0)
+    .map(/* 仅历史覆盖变化触发重读。 */ s=>[s.category,s.code,s.dailyRows,s.lastDate,retryTape]):
+    view==="fx"?data?.fx.map(/* 使用本地年度回补记录。 */ f=>["fx",f.currency,f.days,f.date,retryTape])??[]:[]);
+  const tapes=useTapes(signature);
+  const search=query.trim().toLowerCase();
+  const visible=rows.map(/* 与原图表共用报价日期校验，过时报价不得覆盖缓存。 */ row=>{
+    const q=quotes[row.category+":"+row.code.trim().toUpperCase()];
+    const s=q&&(!row.quoteDate||q.date>=row.quoteDate)?{...row,quote:q.price,quoteDate:q.date,currency:q.currency,quoteSource:"实时报价"}:row;
+    const key=s.category+":"+s.code;
+    return {...s,key,change:quoteView(tapes?.values[key],s.quote,s.quoteDate,s.currency)}
+  }).filter(/* 按持仓搜索和本机自选过滤。 */ s=>(!onlyStars||stars.includes(s.key))&&(s.name+" "+s.code).toLowerCase().includes(search))
+    .sort(/* 未知涨跌始终排在最后。 */ (a,b)=>{
+      if(sort==="name")return a.name.localeCompare(b.name,"zh-CN");
+      if(sort==="date")return b.quoteDate.localeCompare(a.quoteDate);
+      if(!sort)return 0;
+      if(!a.change||!b.change)return Number(!!b.change)-Number(!!a.change);
+      return (a.change.rate-b.change.rate)*(sort==="asc"?1:-1)
+    });
   const categoryName = view === "stock" ? "股票" : "基金";
   useEffect(/* 只在持仓列表有数据时请求实时报价，切换频率时取消旧请求。 */ () => {
     if (!count) return;
     return pollQuotes(/* 保留失败品种的上一笔报价。 */ latest => {
+      if(Object.keys(latest).length)setUpdated(new Date().toLocaleTimeString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false}));
       setQuotes(/* 合并本次成功报价。 */ old=>({...old,...latest}));
       setQuoteWarning(Object.keys(latest).length<count ? "部分报价暂未更新，显示最近可用价格" : "");
     }, /* 登录失效提示。 */ ()=>setQuoteWarning("请重新登录"), seconds*1000);
@@ -156,7 +187,7 @@ export function MarketCenter() {
               if (key === view) return;
               if (window.scrollY > 0) event.currentTarget.closest(".market-center")?.scrollIntoView({ block: "start" });
               setOpened({});
-              setView(key);
+              setQuery("");setOnlyStars(false);setUpdated("");setView(key);
             }}>{label}</button>
         ))}
       </div>
@@ -164,9 +195,10 @@ export function MarketCenter() {
         {error}
         <button className="mc-retry" onClick={/* 立即重试行情状态。 */ () => setRevision(n => n + 1)}>重试</button>
       </div>}
-      {!data && !error && <p role="status">正在读取行情…</p>}
+      {!data && !error && <div className="ws-skeleton" role="status">正在读取行情…</div>}
+      {tapes?.failed&&<p role="alert">部分历史价格读取失败　<button className="mc-retry" onClick={/* 仅重读本地价格。 */ ()=>setRetryTape(n=>n+1)}>重试</button></p>}
       {securitiesView && data && (
-        <section className="mc-panel" key={view}>
+        <section className="mc-panel ws-securities" key={view}>
           <div className="section-heading">
             <h2>{categoryName}持仓<small>{rows.length}</small>
               {headerError && <MarketError label="查看行情异常" message={headerError} />}
@@ -185,24 +217,28 @@ export function MarketCenter() {
               {busy ? "正在请求…" : "同步全部持仓"}
             </button>
           </div>
+          {rows.length>0&&<p className="ws-baseline">涨跌基于此前最近的未复权收盘价，缺少数据时显示 —</p>}
           {notice && <p role="status">{notice}</p>}
+          {rows.length>0&&<div className="ws-filters">
+            <input type="search" aria-label="搜索名称或代码" placeholder="搜索名称或代码" value={query} onChange={/* 即时筛选。 */ e=>setQuery(e.target.value)}/>
+            <button className="ws-reset" aria-pressed={onlyStars} onClick={/* 仅查看自选。 */ ()=>setOnlyStars(!onlyStars)}>仅自选</button>
+            <select aria-label="行情排序" value={sort} onChange={/* 切换排序。 */ e=>setSort(e.target.value)}>
+              <option value="">持仓顺序</option><option value="desc">涨幅优先</option><option value="asc">跌幅优先</option><option value="date">报价日期</option><option value="name">按名称</option>
+            </select>
+            <small>{updated?"报价接收 "+updated+" 北京时间":"显示最近可用报价"}</small>
+          </div>}
           {rows.length === 0 ? (
-            <p className="mc-empty">暂无{categoryName}持仓</p>
+            <p className="mc-empty">暂无{categoryName}持仓，<a href="#assets">前往资产管理</a></p>
           ) : (
-            <div className="mc-columns mc-head">
-              <span>名称 / 代码</span>
-              <span>最新报价</span>
-              <span>报价日期</span>
-            </div>
+            <QuoteHead/>
           )}
-          {rows.map(/* 仅在实时报价不早于缓存时替换。 */ row=>{
-            const q=quotes[row.category+":"+row.code.trim().toUpperCase()];
-            return q && (!row.quoteDate || q.date>=row.quoteDate)
-              ? {...row,quote:q.price,quoteDate:q.date,currency:q.currency,quoteSource:"实时报价"}
-              : row;
-          }).map(
-            /* 日线与报价日期不一致时，在列表中直接提示。 */ (s) => (
-              <article className="mc-item" key={s.category + ":" + s.code}>
+          {rows.length>0&&!visible.length&&<p className="mc-empty">没有匹配的持仓　<button className="mc-retry" onClick={/* 恢复当前分类。 */ ()=>{setQuery("");setOnlyStars(false)}}>清除筛选</button></p>}
+          {visible.map(/* 自选标记独立于展开操作。 */ s=>(
+              <article className="mc-item ws-security" key={s.key}>
+                <button className="ws-icon ws-star" aria-label={s.code+" 自选"} aria-pressed={stars.includes(s.key)} onClick={/* 仅保存自选代码，不写入账本。 */ ()=>{
+                  const next=stars.includes(s.key)?stars.filter(/* 移除选中代码。 */ x=>x!==s.key):[...stars,s.key];
+                  try{localStorage.setItem(favoriteKey,JSON.stringify(next));setStars(next)}catch{setNotice("无法保存自选，请检查浏览器存储设置")}
+                }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/></svg></button>
                 <details onToggle={/* 收起时释放图表和行情请求。 */ event=>{
                     const open=event.currentTarget.open;
                     setOpened(old=>({...old,[s.category+":"+s.code]:open}));
@@ -222,6 +258,7 @@ export function MarketCenter() {
                           }) + " " + s.currency
                         : "暂无报价"}
                     </strong>
+                    <QuoteCells view={s.change}/>
                     <span className="mc-date">
                       {s.quoteDate || (s.quote > 0 ? "日期未知" : "—")}
                       {s.lastDate && s.quoteDate && s.quoteDate !== s.lastDate && (
@@ -231,10 +268,11 @@ export function MarketCenter() {
                   </summary>
                   {s.chartable && opened[s.category+":"+s.code] && (
                     <Suspense fallback={<p>正在载入图表…</p>}>
-                      <StockChart category={s.category} code={s.code} lastDate={s.lastDate} count={s.dailyRows} />
+                      <StockChart dark={dark} category={s.category} code={s.code} lastDate={s.lastDate} count={s.dailyRows} />
                     </Suspense>
                   )}
                   <div className="mc-info">
+                    {s.change&&<span>涨跌基准　{s.change.reference} 未复权收盘</span>}
                     <span>报价来源　{s.quoteSource || "未知"}</span>
                     <span>
                       日线　{s.dailyRows.toLocaleString()} 条
@@ -253,6 +291,7 @@ export function MarketCenter() {
         <section className="mc-panel">
           <h2>外币兑人民币<small>{data.fx.length}</small></h2>
           {!data.fx.length && <p className="mc-empty">暂无外币持仓，可在<a href="#overview">总览</a>查看常用汇率。</p>}
+          {data.fx.length>0&&<><p className="ws-baseline">涨跌按此前最近可用的汇率记录比较</p><QuoteHead fx/></>}
           {data.fx.map(
             /* 展开汇率可查看完整区间和已完成的年度片段。 */ (fx) => (
               <div className="mc-item" key={fx.currency}>
@@ -268,11 +307,12 @@ export function MarketCenter() {
                     <strong className="mc-price">
                       {fx.rate > 0 ? fx.rate.toFixed(6) : "暂无汇率"}
                     </strong>
+                    <QuoteCells view={quoteView(tapes?.values["fx:"+fx.currency],fx.rate,fx.date,"CNY")}/>
                     <span className="mc-date">{fx.date || (fx.rate > 0 ? "日期未知" : "—")}</span>
                   </summary>
                   {opened["fx:" + fx.currency] && (
                     <Suspense fallback={<p>正在加载汇率走势…</p>}>
-                      <FXChart currency={fx.currency} days={fx.days} date={fx.date} rate={fx.rate} />
+                      <FXChart dark={dark} currency={fx.currency} days={fx.days} date={fx.date} rate={fx.rate} />
                     </Suspense>
                   )}
                   <div className="mc-info">
@@ -291,6 +331,7 @@ export function MarketCenter() {
             <h3>今日自动同步</h3>
             <span>北京时间 09:30 / 17:00</span>
           </div>
+          {!data.scheduledRuns.length&&<p className="mc-empty">今天还没有同步记录</p>}
           {data.scheduledRuns.map(
             /* 仅显示当天已保存的任务结果。 */ (job) => (
               <div className="mc-run" key={job.slot}>

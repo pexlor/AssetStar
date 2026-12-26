@@ -11,8 +11,8 @@
   margin: 0;
   padding: 28px;
   border: 1px solid var(--line);
-  border-radius: 22px;
-  background: white;
+  border-radius: 12px;
+  background: var(--paper);
   overflow-wrap: anywhere;
 }
 .fire h2 {
@@ -35,8 +35,7 @@
 }
 .fire .fire-main {
   background:
-    radial-gradient(ellipse at top right, #6578ce, transparent 65%),
-    linear-gradient(130deg, #29356c, #4456ae);
+    var(--ws-banner);
   color: white;
   display: flex;
   flex-direction: column;
@@ -46,7 +45,7 @@
 .fire-main .fire-row span:last-child,
 .fire-main p {
   font-size: 12px;
-  color: #e1e6ff;
+  color: #c2d7cf;
   margin: 0;
 }
 .fire-main strong {
@@ -62,14 +61,14 @@
 .fire-track div {
   height: 100%;
   border-radius: inherit;
-  background: #92f2d4;
+  background: var(--ws-chart);
   transition: width 0.25s;
 }
 .fire-metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
-  color: #e1e6ff;
+  color: #c2d7cf;
   font-size: 13px;
 }
 .fire-metrics b {
@@ -108,7 +107,7 @@
 .fire label span {
   display: flex;
   align-items: center;
-  border: 1px solid #cdd2e8;
+  border: 1px solid var(--line);
   border-radius: 10px;
   width: 54%;
   padding: 0 12px;
@@ -188,7 +187,7 @@
   cursor: default;
 }
 .fire [role="alert"] {
-  color: #ac412a;
+  color: var(--ws-rise);
   margin-right: auto;
 }
 @media (max-width: 850px) {

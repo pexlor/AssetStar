@@ -5,5 +5,9 @@ import { createRoot } from "react-dom/client";
 import Dashboard from "./Dashboard";
 import "./globals.css";
 import "./theme.css";
+import "./wealth.css";
+import "./summary.css";
+import "./quotes.css";
+import "./ledger.css";
 
 createRoot(document.getElementById("root")!).render(<StrictMode><Dashboard /></StrictMode>);

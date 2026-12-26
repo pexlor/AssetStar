@@ -2,6 +2,8 @@
 
 "use client";
 
+import { focusPanel, AccountMenu, Icon, Segments } from "./WealthUI";
+import { NetTrend } from "./NetTrend";
 import { Terms, TermFields, RepayForm } from "./TermPanel";
 import { Accounts, AccountPicker } from "./AccountPanel";
 import { DataExport } from "./DataExport";
@@ -75,21 +77,21 @@ type HistoryEntry = {
 
 
 
+const assetColors = Array.from({length:10}, /* 分布图和财务自由页面共享分类色。 */ (_,i)=> "var(--ws-series-"+i+")");
 const categoryMeta: Record<Category, /* 定义资产类别的中文名称、缩写和展示颜色。 */ { name: string; short: string; color: string }> = {
-  stock: { name: "股票", short: "股", color: "#ee6a4d" },
-  fund: { name: "基金", short: "基", color: "#a78bfa" },
-  money: { name: "货币基金", short: "货", color: "#28a88a" },
-  deposit: { name: "存款", short: "存", color: "#e7b344" },
-  housing: { name: "公积金", short: "积", color: "#5196e3" },
-  fixed: { name: "固定资产", short: "固", color: "#8c98a4" },
-  liability: { name: "负债", short: "负", color: "#d45746" },
+  stock: { name: "股票", short: "股", color: assetColors[0] },
+  fund: { name: "基金", short: "基", color: assetColors[1] },
+  money: { name: "货币基金", short: "货", color: assetColors[2] },
+  deposit: { name: "存款", short: "存", color: assetColors[3] },
+  housing: { name: "公积金", short: "积", color: assetColors[4] },
+  fixed: { name: "固定资产", short: "固", color: assetColors[5] },
+  liability: { name: "负债", short: "负", color: "var(--ws-rise)" },
 };
 
-const assetColors = ["#34775c", "#e4a83f", "#df7259", "#6f8fd6", "#9a76c4", "#3aa6a0", "#c985a2", "#84975a", "#c47b3d", "#70818d"];
 const ASSET_PAGE_SIZE = 5;
 
 // AllocationSegment 描述资产分布图中的名称、金额与显示颜色。
-type AllocationSegment = { key: string; label: string; amount: number; color: string };
+type AllocationSegment = { key: string; label: string; amount: number };
 
 const currencyMeta: Record<Currency, string> = {
   CNY: "人民币",
@@ -146,29 +148,30 @@ const priceText = (value: number, currency: Currency) => getNumberFormatter(`pri
 // marketKey 生成市场行情缓存的唯一键。
 const marketKey = (category: string, code: string) => `${category}:${code.trim().toUpperCase()}`;
 
-// StarMapMark 渲染 Asset Star 的品牌星座图标。
-function StarMapMark() {
-  return <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none">
-    <path d="M8 21 15.5 10l8.5 8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="m8 21 11.5 3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    <circle cx="8" cy="21" r="2.5" fill="currentColor" /><circle cx="15.5" cy="10" r="2.5" fill="currentColor" /><circle cx="24" cy="18" r="2.5" fill="currentColor" /><circle cx="19.5" cy="24" r="2.2" fill="currentColor" />
-  </svg></span>;
+// WealthBrand 在登录、加载和账本导航中共用同一品牌标识。
+function WealthBrand() {
+  return <a className="ws-brand" href="#overview"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path fill="var(--ws-on)" d="M6 23 15 6h3l-1 7-6 10zm12-8 7 8h-6l-3-4zM24 4l1.2 3.8L29 9l-3.8 1.2L24 14l-1.2-3.8L19 9l3.8-1.2z"/></svg>资产星图</a>;
+}
+
+// ThemeButton 对登录前后使用同一套主题偏好。
+function ThemeButton({dark,toggle}:{dark:boolean;toggle:()=>void}) {
+  return <button type="button" className="ws-icon" aria-label={dark?"切换浅色":"切换深色"} onClick={toggle}><Icon name={dark?"sun":"moon"}/></button>;
 }
 
 // navigationPages 定义各独立页面的地址、导航名称与页面标题。
 const navigationPages = [
-  { hash: "#overview", label: "总览", title: "看看财富生长到哪里了" },
-  { hash: "#assets", label: "资产", title: "管理你的每一笔资产" },
-  { hash: "#income", label: "收入", title: "管理你的收入" },
-  { hash: "#market", label: "行情中心", title: "查看持仓行情" },
-  { hash: "#history", label: "历史", title: "回顾资产走过的轨迹" },
-  { hash: "#freedom", label: "财务自由", title: "查看财务自由进度" },
+  { hash: "#overview", label: "总览", title: "资产总览" },
+  { hash: "#assets", label: "资产", title: "资产管理" },
+  { hash: "#income", label: "收入", title: "收入管理" },
+  { hash: "#market", label: "行情中心", title: "行情中心" },
+  { hash: "#history", label: "历史", title: "资产历史" },
+  { hash: "#freedom", label: "财务自由", title: "财务自由" },
 ] as const;
 
 // readNavigationPage 将有效页面地址映射为独立视图，首页及未知地址返回总览。
 function readNavigationPage() {
   if (window.location.hash === "#savings" || window.location.hash === "#payslips" || window.location.hash === "#salary" || window.location.hash === "#income-settings") {
-    return { hash: window.location.hash, label: "收入", title: "管理你的收入" };
+    return { hash: window.location.hash, label: "收入", title: "收入管理" };
   }
   return navigationPages.find(/* 按当前地址匹配导航页面。 */ page => page.hash === window.location.hash) ?? navigationPages[0];
 }
@@ -202,6 +205,13 @@ export default function Dashboard() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [activeFilter, setActiveFilter] = useState<"all" | Category>("all");
   const [assetPage, setAssetPage] = useState(0);
+  const [dark,setDark]=useState(/* 默认浅色，沿用本机偏好。 */ ()=>localStorage.getItem("wealth-theme")==="dark");
+  // 切换主题不重载页面，保留已打开的表单和筛选条件。
+  function toggleTheme(){
+    localStorage.setItem("wealth-theme",dark?"light":"dark");
+    setDark(!dark);
+  }
+  const [masked,setMasked]=useState(false);
   const [allocationMode, setAllocationMode] = useState<"category" | "asset">("category");
   const activeUserId=useRef<number|null>(null);
   activeUserId.current=user?.id??null;
@@ -385,25 +395,21 @@ export default function Dashboard() {
       amount: displayAssets.filter(/* 筛选属于当前选定类别的资产。 */ (item) => item.category === category).reduce(/* 累计筛选后资产的人民币市值。 */ (sum, item) => sum + toCny(item, exchangeRates), 0),
     })).filter(/* 仅保留金额为正的资产分布项。 */ (item) => item.amount > 0);
   }, [displayAssets, exchangeRates]);
-  const assetAllocations = useMemo(/* 缓存按市值排序的资产分布及展示颜色。 */ () => displayAssets.map(/* 生成单项资产的人民币金额和分布图颜色。 */ (asset, index) => ({
+  const assetAllocations = useMemo(/* 缓存按市值排序的资产分布。 */ () => displayAssets.map(/* 生成单项资产的人民币金额。 */ (asset) => ({
     asset,
     amount: toCny(asset, exchangeRates),
-    color: assetColors[index % assetColors.length],
   })).filter(/* 配置图只保留金额为正的非负债资产。 */ (item) => item.asset.category !== "liability" && item.amount > 0).sort(/* 按人民币金额从大到小排列资产分布项。 */ (left, right) => right.amount - left.amount), [displayAssets, exchangeRates]);
   const allocationSegments: AllocationSegment[] = allocationMode === "category"
-    ? grouped.filter(/* 配置图不展示负债类别。 */ (item) => item.category !== "liability").map(/* 将类别汇总转换为分布图的名称、金额和颜色。 */ (item) => ({ key: item.category, label: categoryMeta[item.category].name, amount: item.amount, color: categoryMeta[item.category].color }))
-    : assetAllocations.map(/* 将单项资产转换为分布图的名称、金额和颜色。 */ (item) => ({ key: String(item.asset.id), label: item.asset.name, amount: item.amount, color: item.color }));
-  let allocationBefore = 0;
-  const allocationGradient = assetsTotal > 0
-    ? `conic-gradient(${allocationSegments.map(/* 累计各分布项的起止比例，生成环形图的颜色区间。 */ (item) => {
-      const start = allocationBefore / assetsTotal * 100;
-      allocationBefore += item.amount;
-      return `${item.color} ${start}% ${allocationBefore / assetsTotal * 100}%`;
-    }).join(",")})`
-    : "#edf1ee";
-
+    ? grouped.filter(/* 配置图不展示负债类别。 */ (item) => item.category !== "liability").map(/* 将类别汇总转换为分布图的名称和金额。 */ (item) => ({ key: item.category, label: categoryMeta[item.category].name, amount: item.amount }))
+    : assetAllocations.map(/* 将单项资产转换为分布图的名称和金额。 */ (item) => ({ key: String(item.asset.id), label: item.asset.name, amount: item.amount }));
+  // 分类使用固定颜色，逐笔模式按明细顺序分配颜色。
+  function segmentColor(item:AllocationSegment,index:number){
+    return allocationMode==="category"?categoryMeta[item.key as Category].color:assetColors[index%assetColors.length];
+  }
   const holdings = useMemo(/* 先合并再筛选、分页。 */ () =>
     groupHoldings(displayAssets, currencyMeta, exchangeRates), [displayAssets, exchangeRates]);
+  const balanceLabel=masked?"••••••":missingExchangeRate?"等待汇率":money(assetsTotal);
+  const investments=holdings.filter(/* 总览保留证券和货币基金。 */ a=>["stock","fund","money"].includes(a.category));
   const [expanded,setExpanded]=useState<number|null>(null);
   const filtered = holdings.filter(/* 按类别筛选。 */ x=>activeFilter==="all" || x.category===activeFilter);
   const assetPageCount = Math.max(1, Math.ceil(filtered.length / ASSET_PAGE_SIZE));
@@ -601,87 +607,82 @@ export default function Dashboard() {
     setExchangeDate("");
   }
 
-  if (authLoading) return <LoadingScreen label="正在打开本地账本…" />;
-  if (!user) return <AuthScreen onAuthenticated={/* 认证成功后保存用户信息，并进入资产加载状态。 */ (authenticatedUser) => {
+  if (authLoading) return <LoadingScreen dark={dark} label="正在打开本地账本…" />;
+  if (!user) return <AuthScreen dark={dark} toggle={toggleTheme} onAuthenticated={/* 认证成功后保存用户信息，并进入资产加载状态。 */ (authenticatedUser) => {
     setAssetsLoading(true);
     setUser(authenticatedUser);
   }} />;
-  if (assetsLoading) return <LoadingScreen label="正在读取你的资产…" />;
+  if (assetsLoading) return <LoadingScreen dark={dark} label="正在读取你的资产…" />;
 
   return (
-    <main className="app-shell">
+    <main className="app-shell wealth" data-theme={dark?"dark":"light"}>
       <header className="topbar">
-        <a className="brand" href="#overview" aria-label="Asset Star 首页">
-          <StarMapMark /><span>Asset Star</span>
-        </a>
+        <WealthBrand/>
         <nav aria-label="主要导航">
           {navigationPages.map(/* 渲染独立页面入口，并标记当前所在页面。 */ page => <a key={page.hash} className={(inIncome ? "#income" : activeNav) === page.hash ? "nav-active" : ""} aria-current={(inIncome ? "#income" : activeNav) === page.hash ? "page" : undefined} href={page.hash}>{page.label}</a>)}
         </nav>
-        <div className="header-actions">
-          <div className="user-chip"><span className="avatar">{user.displayName.slice(0, 1)}</span><span className="user-meta"><strong>{user.displayName}</strong><small>{user.email}</small></span></div>
-          <button className="logout-button" onClick={/* 打开数据导出选择窗口。 */ () => setExportOpen(true)}>数据导出</button>
-          <button className="logout-button" onClick={logout}>退出</button>
-        </div>
+        <AccountMenu name={user.displayName} email={user.email}>
+          <button className="ws-reset" onClick={/* 打开导出与恢复。 */ ()=>setExportOpen(true)}>数据导出</button>
+          <button className="ws-reset" onClick={logout}>退出</button>
+        </AccountMenu>
       </header>
 
       {exportOpen && <DataExport assets={assets} onClose={/* 关闭数据导出窗口。 */ () => setExportOpen(false)} onRestored={/* 恢复成功后稍作提示再重新加载页面，读取最新账本。 */ () => { window.setTimeout(() => window.location.reload(), 800); }} />}
 
       <section className="content" id="top">
-        <div className="welcome-row">
-          <div>
-            <p className="eyebrow">{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Shanghai" })} · {activePage.label}</p>
-            <h1>{user.displayName}，{activePage.title}</h1>
+        <div className="ws-title">
+          <div className="ws-line"><h1>{activePage.title}</h1><time>{new Date().toLocaleDateString("zh-CN",{year:"numeric",month:"long",day:"numeric",timeZone:"Asia/Shanghai"})}</time></div>
+          <div className="ws-tools">
+            <ThemeButton dark={dark} toggle={toggleTheme}/>
+            {!inIncome && activeNav!=="#freedom" && <button className="primary-button" onClick={/* 继续使用现有资产和负债录入表单。 */ ()=>{setInitialAccount(0);setModalOpen(true)}}><Icon name="plus"/>记录资产/负债</button>}
           </div>
-          {!inIncome && activeNav !== "#market" && activeNav !== "#freedom" && <button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}><span>＋</span> 记录资产/负债</button>}
         </div>
 
-        <section className="summary-grid" id="overview" hidden={activeNav !== "#overview"} aria-label="资产总览">
-          <article className="total-card">
-            <div className="card-label"><span>净资产 · 折合人民币</span></div>
-            <div className="total-card-main">
-              <div className="total-card-amount">
-                <div className={`total-value${total < 0 ? " negative" : ""}`}>{missingExchangeRate ? "行情或汇率暂不可用" : money(total)}</div>
-                <div className="net-worth-breakdown">
-                  <span>总资产 <b>{missingExchangeRate ? "—" : money(assetsTotal)}</b></span>
-                  <span>总负债 <b>{missingExchangeRate ? "—" : money(liabilitiesTotal > 0 ? -liabilitiesTotal : 0)}</b></span>
-                </div>
-                <div className="change-row">
-                  <span className="change-pill">{assetCount} 项资产 · {liabilityCount} 项负债</span>
-                  {!symbols.length ? <span>按账本估值汇总</span> : missingQuotes === null ? <span>正在读取证券价格…</span> : missingQuotes ? <span>沿用最近估值</span> : null}
-                  {overviewError && activeNav === "#overview" && <MarketError label="查看行情与汇率异常" message={overviewError} />}
-                </div>
+        {activeNav==="#overview"&&<section className="ws-overview" id="overview" aria-label="资产总览">
+          <div className="ws-banner">
+            <div className="ws-balance">
+              <div className="ws-line">总资产 · CNY<button className="ws-icon" aria-label={masked?"显示金额":"隐藏金额"} onClick={/* 只遮蔽总览金额。 */ ()=>setMasked(!masked)}><Icon name={masked?"hidden":"eye"}/></button>
+                {overviewError&&<MarketError label="查看行情与汇率异常" message={overviewError}/>}
+              </div>
+              <strong className="ws-amount" style={{fontSize:balanceLabel.length>12?`min(48px, ${165/balanceLabel.length}cqi)`:undefined}}>{balanceLabel}</strong>
+              <div className="ws-meta">{assetCount} 项资产 · {liabilityCount} 项负债　{!symbols.length?"按账本估值":missingQuotes===null?"正在读取报价…":missingQuotes?"沿用最近估值":""}</div>
+              <dl>
+                <div><dt>净资产</dt><dd>{masked?"••••":missingExchangeRate?"—":money(total)}</dd></div>
+                <div><dt>总负债</dt><dd>{masked?"••••":missingExchangeRate?"—":money(liabilitiesTotal>0?-liabilitiesTotal:0)}</dd></div>
+                <div><dt>可产生收益</dt><dd>{masked?"••••":missingExchangeRate?"—":money(assetsTotal-(grouped.find(/* 排除固定资产。 */ g=>g.category==="fixed")?.amount||0))}</dd></div>
+                <div><dt>组合历史年化 <select aria-label="历史年化区间" value={lookback} onChange={/* 年化回溯独立于净资产区间。 */ e=>{setLookback(Number(e.target.value));setMarketChecked(false)}}>{[1,3,5,10].map(/* 已有历史区间。 */ n=><option key={n} value={n}>近{n}年</option>)}</select></dt>
+                  <dd>{masked?"••••":missingExchangeRate?"—":missingHistoricalRates?historicalRateStatus:weightedRate.toFixed(2)+"%"}</dd></div>
+              </dl>
+              <div className="ws-meta">{limitedHistoryCount>0&&<span>{limitedHistoryCount} 项历史不足</span>}
+                <button className="ws-reset" onClick={syncMarketRates} disabled={syncing}>{syncing?"读取中…":"刷新价格与收益率"}</button>
               </div>
             </div>
-            <div className="mini-stats">
-              <div><span>可产生收益</span><strong>{missingExchangeRate ? "等待汇率" : money(assetsTotal - (grouped.find(/* 查找固定资产分组，用于显示固定资产总额。 */ (g) => g.category === "fixed")?.amount || 0))}</strong></div>
-              <div><span>组合历史年化（近{lookback}年）</span><strong>{missingExchangeRate ? "等待汇率" : missingHistoricalRates ? historicalRateStatus : `${weightedRate.toFixed(2)}%`}</strong><small className="portfolio-rate-note">{limitedHistoryCount ? `其中 ${limitedHistoryCount} 项历史不足` : null}</small></div>
-            </div>
-          <div className="sync-row">
-            <label>历史年化区间<select value={lookback} onChange={/* 切换历史收益区间并重新读取行情。 */ (event) => { setLookback(Number(event.target.value)); setMarketChecked(false); }}><option value="1">近1年</option><option value="3">近3年</option><option value="5">近5年</option><option value="10">近10年</option></select></label>
-            <button onClick={syncMarketRates} disabled={syncing}>{syncing ? "读取中…" : "刷新价格与收益率"}</button>
+            <NetTrend history={history} money={money} masked={masked}/>
           </div>
+          <article className="ws-alloc">
+            <div className="ws-heading"><h2>资产配置</h2><Segments label="资产配置展示方式" options={[["category","按类别"],["asset","按资产"]] as const} value={allocationMode} onChange={setAllocationMode}/></div>
+            {masked||missingExchangeRate||!allocationSegments.length?<p className="ws-empty">{masked?"金额已隐藏":missingExchangeRate?"等待完整汇率后显示配置":"暂无可分配的资产"}</p>:<>
+              <div className="ws-strip" aria-hidden="true">{allocationSegments.map(/* 按金额比例展示，最小类别不额外放大。 */ (item,i)=><i key={item.key} style={{flex:item.amount,background:segmentColor(item,i)}}/>)}</div>
+              <div className="ws-list">{allocationSegments.map(/* 保留分类筛选与单项编辑入口。 */ (item,i)=><button className="ws-row" key={item.key} onClick={/* 分类进入列表，单项直达详情。 */ ()=>{
+                if(allocationMode==="category"){setAccountMode(false);setActiveFilter(item.key as Category);setAssetPage(0);window.location.hash="#assets"}
+                else setSelected(assetAllocations.find(/* 匹配原始资产。 */ a=>String(a.asset.id)===item.key)?.asset??null)
+              }}><i style={{background:segmentColor(item,i)}}/><span title={item.label}>{item.label}</span><b>{money(item.amount)}</b><small>{(item.amount/assetsTotal*100).toFixed(1)}%</small></button>)}</div>
+            </>}
           </article>
-
-          <article className="allocation-card">
-            <div className="card-heading"><div><h2>资产配置</h2></div><div className="allocation-switch" aria-label="资产配置展示方式"><button className={allocationMode === "category" ? "active" : ""} onClick={/* 更新资产分布的展示方式。 */ () => setAllocationMode("category")}>按类别</button><button className={allocationMode === "asset" ? "active" : ""} onClick={/* 更新资产分布的展示方式。 */ () => setAllocationMode("asset")}>按资产</button></div></div>
-            <div className="allocation-body">
-              {!missingExchangeRate ? <div className="donut" style={{ background: allocationGradient }}>
-                <div className="donut-center"><strong>{allocationSegments.length}</strong><span>{allocationMode === "category" ? "类资产" : "项资产"}</span></div>
-              </div> : <div className="unavailable-state">等待完整汇率后显示配置</div>}
-              {!missingExchangeRate && <div className={`allocation-list${allocationMode === "asset" ? " detailed" : ""}`}>
-                {allocationSegments.map(/* 渲染资产分布项的交互按钮，允许筛选类别或选择资产。 */ (item) => <button key={item.key} title={item.label} onClick={/* 更新资产类别筛选与选中的资产。 */ () => {
-                  if (allocationMode === "category") {
-                    setAccountMode(false);setActiveFilter(item.key as Category);
-                    setAssetPage(0);
-                    window.location.hash = "#assets";
-                  }
-                  else setSelected(assetAllocations.find(/* 根据分布图选项找到对应的资产。 */ (allocation) => String(allocation.asset.id) === item.key)?.asset ?? null);
-                  }}>
-                  <span className="legend-dot" style={{ background: item.color }} />
-                  <span>{item.label}<small>{money(item.amount)}</small></span><strong>{assetsTotal > 0 ? (item.amount / assetsTotal * 100).toFixed(1) : "0.0"}%</strong>
-                </button>)}
-              </div>}
-            </div>
+          <article className="ws-hold">
+            <div className="ws-heading"><h2>投资持仓</h2><a className="ws-link" href="#assets" onClick={/* 恢复全部类别。 */ ()=>{setActiveFilter("all");setAssetPage(0)}}>全部资产 →</a></div>
+            {masked||!investments.length?<p className="ws-empty">{masked?"金额已隐藏":"暂无股票、基金或货币基金持仓"}</p>:<>
+            <div className="ws-position ws-note"><span>名称 / 代码</span><span>持仓市值</span><span>历史 / 输入年化</span><span>占总资产</span></div>
+            <div className="ws-list">{investments.map(/* 使用原持仓合并结果，保留原币与折算信息。 */ a=>{
+              const amount=toCny(a,exchangeRates),unavailable=a.missing||!exchangeRates[a.currency];
+              return <button className="ws-row ws-position" key={a.id} onClick={/* 多账户持仓进入资产列表，在正确页展开。 */ ()=>{
+                if(a.parts.length===1)return setSelected(a.parts[0]);
+                setAccountMode(false);setActiveFilter("all");setAssetPage(Math.floor(holdings.indexOf(a)/ASSET_PAGE_SIZE));setExpanded(a.id);window.location.hash="#assets"
+              }}><span><strong title={a.name}>{a.name}</strong><small>{categoryMeta[a.category].name} {a.code}</small></span>
+              <span>{a.missing?"—":originalMoney(a.amount,a.currency)}{a.currency!=="CNY"&&<small>{unavailable?"等待汇率":"≈ "+money(amount)}</small>}</span>
+              <span>{a.missing||needsMarketRate(a)&&!a.market_return?"—":a.annual_rate.toFixed(2)+"%"}{a.market_return?.historyLimited&&<small>历史不足</small>}{a.market_return?.stale&&<small>旧数据</small>}</span>
+              <span>{missingExchangeRate||!assetsTotal?"—":(amount/assetsTotal*100).toFixed(1)+"%"}</span></button>
+            })}</div></>}
           </article>
           <aside className="exchange-panel" aria-label="人民币、美元、港元双向汇率" aria-live="polite">
             <div className="exchange-heading">
@@ -693,9 +694,9 @@ export default function Dashboard() {
               {forward === null || reverse === null ? <span>等待汇率</span> : <><span>1 {base} = {forward.toFixed(4)} {quote}</span><span>1 {quote} = {reverse.toFixed(4)} {base}</span></>}
             </div>)}
           </aside>
-        </section>
+        </section>}
 
-        {(activeNav==="#overview" || activeNav==="#assets") && <Terms key={activeNav} assets={assets} overview={activeNav==="#overview"} edit={setSelected}/>}
+        {activeNav==="#overview"&&!masked&&<Terms assets={assets} overview edit={setSelected}/>}
         {inIncome && <section className="salary-page" aria-label="收入">
           <div className="income-tabs" aria-label="收入视图">
             {[["#income","收入概览"],["#salary","薪资日历"],["#payslips","工资单"],["#savings","储蓄计划"],["#income-settings","收入设置"]].map(
@@ -709,16 +710,22 @@ export default function Dashboard() {
         </section>}
 
         {activeNav === "#freedom" && <Freedom key={user.id} assets={displayAssets} rates={exchangeRates} meta={categoryMeta} money={money} stale={exchangeOutdated} />}
-        {activeNav === "#market" && <MarketCenter key={user.id} />}
+        {activeNav === "#market" && <MarketCenter key={user.id} userId={user.id} dark={dark} />}
         <div hidden={activeNav !== "#history"}>
           <HistorySection key={user.id} history={history} />
         </div>
 
         <section className="assets-section" id="assets" hidden={activeNav !== "#assets"} aria-label="我的资产">
-          <div className="section-heading"><h2>我的资产</h2><div className="section-actions"><span>{accountMode ? assets.length : holdings.length} 项记录</span></div></div>
-          <div className="ab-hero"><div><span>净资产</span><strong className={total < 0 ? "negative" : ""}>{missingExchangeRate ? "等待汇率" : money(total)}</strong><small>总资产 {missingExchangeRate ? "—" : money(assetsTotal)} · 总负债 {missingExchangeRate ? "—" : money(liabilitiesTotal > 0 ? -liabilitiesTotal : 0)}</small></div></div>
-          <div className="account-mode" aria-label="资产视图">
-            {["按类别","按账户"].map(/* 选择查看维度，复用同一账本。 */(text,i)=><button key={text} aria-pressed={accountMode===Boolean(i)} onClick={/* 只保存当前用户的浏览偏好。 */()=>{setAccountMode(Boolean(i));localStorage.setItem("assets-mode-"+user.id,i?"accounts":"categories")}}>{text}</button>)}
+          <dl className="ws-ledger">
+            <div><dt>净资产 · CNY</dt><dd>{missingExchangeRate?"等待汇率":money(total)}</dd></div>
+            <div><dt>总资产</dt><dd>{missingExchangeRate?"—":money(assetsTotal)}</dd></div>
+            <div><dt>总负债</dt><dd>{missingExchangeRate?"—":money(liabilitiesTotal>0?-liabilitiesTotal:0)}</dd></div>
+          </dl>
+          {activeNav==="#assets"&&<Terms assets={assets} overview={false} edit={setSelected}/>}
+          <div className="ws-heading ws-ledger-view">
+            <Segments label="资产视图" options={[[0,"按类别"],[1,"按账户"]] as const} value={accountMode?1:0}
+              onChange={/* 沿用原有按用户保存的视图偏好。 */ i=>{setAccountMode(Boolean(i));localStorage.setItem("assets-mode-"+user.id,i?"accounts":"categories")}}/>
+            <small className="ws-note">{accountMode?assets.length:holdings.length} 项记录</small>
           </div>
           {accountMode ? activeNav==="#assets"&&<Accounts key={user.id} assetsKey={assets.map(/* 同步原表单的修改和归档。 */x=>x.id+"-"+x.version).join(",")+"-"+exchangeDate}
             onAdd={/* 默认归入用户正在查看的账户。 */id=>{setInitialAccount(id);setModalOpen(true)}}
@@ -728,12 +735,13 @@ export default function Dashboard() {
               setAssets(book.assets);void refreshHistory();
             }}
           /> : <>
-          <div className="filter-row">
-            <button className={activeFilter === "all" ? "active" : ""} onClick={/* 更新资产类别筛选与资产列表页码。 */ () => { setActiveFilter("all"); setAssetPage(0); }}>全部</button>
-            {(Object.keys(categoryMeta) as Category[]).map(/* 为每个资产类别渲染筛选按钮。 */ (category) => <button className={activeFilter === category ? "active" : ""} key={category} onClick={/* 更新资产类别筛选与资产列表页码。 */ () => { setActiveFilter(category); setAssetPage(0); }}>{categoryMeta[category].name}</button>)}
+          <div className="filter-row" role="group" aria-label="资产类别">
+            <button aria-pressed={activeFilter==="all"} className={activeFilter === "all" ? "active" : ""} onClick={/* 更新资产类别筛选与资产列表页码。 */ () => { setActiveFilter("all"); setAssetPage(0); }}>全部</button>
+            {(Object.keys(categoryMeta) as Category[]).map(/* 为每个资产类别渲染筛选按钮。 */ (category) => <button aria-pressed={activeFilter===category} className={activeFilter === category ? "active" : ""} key={category} onClick={/* 更新资产类别筛选与资产列表页码。 */ () => { setActiveFilter(category); setAssetPage(0); }}>{categoryMeta[category].name}</button>)}
           </div>
+          {filtered.length>0&&<div className="ws-asset-head" aria-hidden="true"><span>资产名称 / 代码</span><span>历史 / 输入年化</span><span>市值 / 占比</span></div>}
           <div className="asset-list">
-            {filtered.length === 0 && <div className="empty-assets"><span>＋</span><h3>{activeFilter === "all" ? "账本还是空的" : activeFilter === "liability" ? "还没有负债记录" : `还没有${categoryMeta[activeFilter as Category].name}资产`}</h3><p>从记录第一项资产或负债开始，慢慢建立属于你的全资产视图。</p><button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}>记录第一项</button></div>}
+            {filtered.length === 0 && <div className="empty-assets"><h3>{activeFilter === "all" ? "账本还是空的" : activeFilter === "liability" ? "还没有负债记录" : `还没有${categoryMeta[activeFilter as Category].name}资产`}</h3><p>可记录存款、证券、其他资产或负债。</p><button className="primary-button" onClick={/* 更新新增资产弹窗的显示状态。 */ () => {setInitialAccount(0);setModalOpen(true)}}>记录第一项</button></div>}
             {pagedAssets.map(/* 渲染资产分布项的交互按钮，允许筛选类别或选择资产。 */ (asset) => {
               const meta = categoryMeta[asset.category];
               const cnyAmount = toCny(asset, exchangeRates);
@@ -742,14 +750,13 @@ export default function Dashboard() {
               const noReturn = asset.category === "fixed" || asset.category === "liability";
               const missingRate = !exchangeRates[asset.currency];
               return <div key={asset.id}><button className="asset-row" aria-expanded={asset.parts.length>1 ? expanded===asset.id : undefined} onClick={/* 合并行展开后逐笔编辑。 */ () => asset.parts.length===1 ? setSelected(asset.parts[0]) : setExpanded(expanded===asset.id ? null : asset.id)}>
-                <span className="asset-icon" style={{ background: `${meta.color}18`, color: meta.color }}>{meta.short}</span>
                 <span className="asset-main"><strong>{asset.name}</strong><small>{meta.name}{asset.code ? ` · ${asset.code}` : ""}{asset.quantity ? ` · ${quantityText(asset.quantity)} ${asset.category === "stock" ? "股" : "份"}` : ""}</small></span>
                 <span className="asset-rate">
                   <small>{noReturn ? "不计收益" : "历史/输入年化"}</small>
-                  <strong className={asset.annual_rate < 0 ? "negative" : ""}>{noReturn || asset.missing ? "—" : needsMarketRate(asset) && !asset.market_return ? historicalRateStatus : `${asset.annual_rate.toFixed(2)}%`}</strong>
-                  {asset.market_return && <em className={asset.market_return.historyLimited ? "asset-rate-note limited" : "asset-rate-note"}>{asset.market_return?.stale ? "旧数据 · " : ""}{asset.market_return?.historyLimited ? <>历史不足，使用 {asset.market_return.actualDays} 天的数据计算</> : `数据截至 ${asset.market_return.endDate}`}</em>}
+                  <strong className={noReturn||asset.missing?"unavailable":asset.annual_rate < 0 ? "negative" : ""}>{noReturn || asset.missing ? "—" : needsMarketRate(asset) && !asset.market_return ? historicalRateStatus : `${asset.annual_rate.toFixed(2)}%`}</strong>
+                  {asset.market_return && <em className={asset.market_return.historyLimited ? "asset-rate-note limited" : "asset-rate-note"}>{asset.market_return?.stale ? "旧数据 · " : ""}{asset.market_return?.historyLimited ? <>历史不足，使用 {asset.market_return.actualDays} 天的数据计算</> : asset.market_return.endDate && `数据截至 ${asset.market_return.endDate}`}</em>}
                 </span>
-                <span className="asset-amount"><strong className={signedAmount < 0 ? "negative" : ""}>{asset.missing ? "等待汇率" : originalMoney(signedAmount, asset.currency)}</strong><small>{!asset.missing && <>{asset.quantity && asset.liveQuote ? `${quantityText(asset.quantity)} × ${priceText(asset.liveQuote.price, asset.currency)}` : asset.currency === "CNY" ? "人民币" : missingRate ? "等待汇率" : `≈ ${money(signedCnyAmount)} · ${currencyMeta[asset.currency]}`}{asset.category !== "liability" && !missingExchangeRate && assetsTotal > 0 && cnyAmount ? ` · ${(cnyAmount / assetsTotal * 100).toFixed(1)}%` : ""}</>}</small></span>
+                <span className="asset-amount"><strong className={signedAmount < 0 ? "negative" : ""}>{asset.missing ? "等待汇率" : originalMoney(signedAmount, asset.currency)}</strong><small>{!asset.missing && <>{asset.quantity && asset.liveQuote ? `${quantityText(asset.quantity)} × ${priceText(asset.liveQuote.price, asset.currency)}` : asset.currency === "CNY" ? "人民币" : currencyMeta[asset.currency]}{asset.currency!=="CNY"&&(missingRate?" · 等待汇率":` · ≈ ${money(signedCnyAmount)}`)}{asset.category !== "liability" && !missingExchangeRate && assetsTotal > 0 && cnyAmount ? ` · ${(cnyAmount / assetsTotal * 100).toFixed(1)}%` : ""}</>}</small></span>
                 <span className="chevron">›</span>
               </button>
               {asset.parts.length>1 && expanded===asset.id && asset.parts.map(/* 按原记录打开详情。 */ (part,i)=><button className="holding-part" key={part.id} onClick={/* 选择单笔持仓。 */ ()=>setSelected(part)}><span>{asset.name} · 第 {i+1} 笔{part.quantity!=null && " · "+quantityText(part.quantity)}</span><b>{originalMoney(part.category === "liability" ? -part.amount : part.amount, part.currency)} ›</b></button>)}
@@ -765,20 +772,20 @@ export default function Dashboard() {
         </section>
       </section>
 
-      <footer><span><b>Asset Star</b> · 看清资产，也看见时间的力量</span><span>数据仅作个人资产记录与测算参考</span></footer>
+      <footer><span><b>资产星图</b> · Asset Star</span><span>数据仅作个人资产记录与测算参考</span></footer>
 
       {modalOpen && <div className="modal-backdrop" onMouseDown={/* 仅点击遮罩本身时关闭弹窗，避免弹窗内部点击触发关闭。 */ (event) => event.target === event.currentTarget && setModalOpen(false)}>
-        <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <section ref={focusPanel} className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <button className="modal-close" onClick={/* 更新新增资产弹窗的显示状态。 */ () => setModalOpen(false)} aria-label="关闭">×</button>
-          <span className="card-kicker">新增记录</span><h2 id="modal-title">把一项资产或负债放进账本</h2><p>股票按股数、基金按份数记录，市值会读取最新价格自动计算；负债按固定金额计入并自动从净资产扣除。</p>
+          <span className="card-kicker">新增记录</span><h2 id="modal-title">记录资产或负债</h2><p>股票按股数、基金按份数记录，市值会读取最新价格自动计算；负债按固定金额计入并自动从净资产扣除。</p>
           <AssetForm onSubmit={addAsset} saving={saving} initialAccount={initialAccount} priceError={priceError} />
         </section>
       </div>}
 
       {selectedMarket && <div className="modal-backdrop" onMouseDown={/* 仅点击遮罩本身时关闭弹窗，避免弹窗内部点击触发关闭。 */ (event) => event.target === event.currentTarget && setSelected(null)}>
-        <aside className="detail-panel" role="dialog" aria-modal="true">
+        <aside ref={focusPanel} className="detail-panel" aria-label="编辑资产或负债" role="dialog" aria-modal="true">
           <button className="modal-close" onClick={/* 更新选中的资产。 */ () => setSelected(null)} aria-label="关闭">×</button>
-          <span className="asset-icon large" style={{ background: `${categoryMeta[selectedMarket.category].color}18`, color: categoryMeta[selectedMarket.category].color }}>{categoryMeta[selectedMarket.category].short}</span>
+          <span className="asset-icon large">{categoryMeta[selectedMarket.category].short}</span>
           <span className="card-kicker">{categoryMeta[selectedMarket.category].name}</span><h2>{activeNav === "#assets" && !accountMode && selectedMarket.category!=="deposit" ? holdings.find(/* 对单笔详情沿用合并行名称。 */ row=>row.parts.some(part=>part.id===selectedMarket.id))?.name ?? selectedMarket.name : selectedMarket.name}</h2>{(activeNav !== "#assets" || accountMode) && <p>{selectedMarket.note || "暂无备注"}</p>}
           {selectedMarket.category==="liability" && <RepayForm key={selectedMarket.id+"-"+selectedMarket.version} debt={selectedMarket} assets={assets}
             onLogout={/* 仅处理当前会话。 */ ()=>{if(activeUserId.current===user.id)setUser(null)}}
@@ -876,9 +883,15 @@ const HistorySection = memo(/* 绘制净资产走势和区间填色，表格按�
         <div className="history-chart" aria-label="历史净资产曲线图">
           <div className="history-chart-labels"><span>{money(max)}</span><span>{money(min)}</span></div>
           <div className="history-plot">
-            <svg preserveAspectRatio="none" onPointerEnter={inspectHistory} onPointerMove={inspectHistory}
-              onPointerLeave={clearHistoryHover} onPointerCancel={clearHistoryHover}
-              viewBox={`0 0 ${HISTORY_CHART_WIDTH} ${HISTORY_CHART_HEIGHT}`} role="img" aria-label="按日期排列的历史净资产走势">
+            <svg preserveAspectRatio="none" tabIndex={0} onBlur={clearHistoryHover}
+              onKeyDown={/* 键盘按已保存的快照逐条读取。 */ event=>{
+                if(event.key==="Escape")return clearHistoryHover();
+                const index=hoverIndex??history.length-1;
+                const next=({ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:history.length-1} as Record<string,number>)[event.key];
+                if(next!==undefined){event.preventDefault();setHoverIndex(Math.max(0,Math.min(history.length-1,next)))}
+              }} onPointerEnter={inspectHistory} onPointerDown={inspectHistory} onPointerMove={inspectHistory}
+              onPointerLeave={/* 点按后保留读数，取消手势、移焦或鼠标离开时收起。 */ event=>{if(event.pointerType==="mouse")clearHistoryHover()}} onPointerCancel={clearHistoryHover}
+              viewBox={`0 0 ${HISTORY_CHART_WIDTH} ${HISTORY_CHART_HEIGHT}`} role="slider" aria-label="按日期排列的历史净资产走势" aria-valuemin={0} aria-valuemax={history.length-1} aria-valuenow={entry?hoverIndex!:history.length-1} aria-valuetext={(entry??history[history.length-1]).snapshot_date+" "+money((entry??history[history.length-1]).total_cny,2)}>
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_PADDING_Y} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_PADDING_Y} />
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_HEIGHT / 2} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_HEIGHT / 2} />
               <line x1={HISTORY_CHART_PADDING_X} y1={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} x2={HISTORY_CHART_WIDTH - HISTORY_CHART_PADDING_X} y2={HISTORY_CHART_HEIGHT - HISTORY_CHART_PADDING_Y} />
@@ -895,21 +908,20 @@ const HistorySection = memo(/* 绘制净资产走势和区间填色，表格按�
             {point && entry && <div className="history-marker" style={{
               left: `${point.x / HISTORY_CHART_WIDTH * 100}%`,
               top: `${point.y / HISTORY_CHART_HEIGHT * 100}%`,
-            }}>
-              <div className="history-tooltip" style={{
-                [point.x > HISTORY_CHART_WIDTH / 2 ? "right" : "left"]: 12,
-                [point.y > HISTORY_CHART_HEIGHT / 2 ? "bottom" : "top"]: 8,
+            }}/>}
+            {point && entry && <div className="history-tooltip" style={{
+                left: `clamp(0px, calc(${point.x / HISTORY_CHART_WIDTH * 100}% - var(--tip-width) / 2), 100% - var(--tip-width))`,
+                [point.y > HISTORY_CHART_HEIGHT / 2 ? "bottom" : "top"]: `calc(${Math.min(point.y, HISTORY_CHART_HEIGHT - point.y) / HISTORY_CHART_HEIGHT * 100}% + 12px)`,
               }}>
                 {entry.snapshot_date}
                 <strong>{money(entry.total_cny, 2)}</strong>
-              </div>
             </div>}
           </div>
           <div className="history-axis"><span>{startDate}</span><span>{endDate}</span></div>
         </div>
         <div className="history-summary">
-          <span>最新净资产</span><strong>{money(history[history.length - 1].total_cny)}</strong>
-          <small>区间变化</small><b className={totalChange < 0 ? "negative" : "positive"}>{totalChange > 0 ? "+" : ""}{money(totalChange)}</b>
+          <div><span>最新净资产</span><strong>{money(history[history.length - 1].total_cny)}</strong></div>
+          <div><small>区间变化</small><b className={totalChange < 0 ? "negative" : "positive"}>{totalChange > 0 ? "+" : ""}{money(totalChange)}</b></div>
         </div>
       </div> : <div className="history-empty compact"><strong>{history[0].snapshot_date} · 仅一条记录</strong><span>至少需要两条记录才能显示走势。</span></div>}
       <div className="history-table-wrap">
@@ -956,12 +968,12 @@ function AssetForm({ onSubmit, saving, initialAccount, priceError }: /* 定义�
 }
 
 // LoadingScreen 在数据或登录状态加载时展示占位界面。
-function LoadingScreen({ label }: /* 定义加载画面显示的提示文本。 */ { label: string }) {
-  return <main className="loading-screen"><div className="loading-mark">复</div><div className="loading-line"><span /></div><p>{label}</p></main>;
+function LoadingScreen({label,dark}:{label:string;dark:boolean}) {
+  return <main className="wealth ws-loading" data-theme={dark?"dark":"light"}><WealthBrand/><div className="ws-skeleton" role="status">{label}</div></main>;
 }
 
 // AuthScreen 提供登录和注册入口，并将成功后的用户交给父组件。
-function AuthScreen({ onAuthenticated }: /* 定义认证成功后向上层传递用户资料的回调。 */ { onAuthenticated: (user: User) => void }) {
+function AuthScreen({ onAuthenticated,dark,toggle }: /* 定义认证成功后向上层传递用户资料的回调。 */ { onAuthenticated: (user: User) => void; dark:boolean; toggle:()=>void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -1001,25 +1013,15 @@ function AuthScreen({ onAuthenticated }: /* 定义认证成功后向上层传递
     setError("");
   }
 
-  return <main className="auth-page">
-    <section className="auth-story">
-      <a className="brand auth-brand" href="#" aria-label="Asset Star"><StarMapMark /><span>Asset Star</span></a>
-      <div className="auth-copy"><span className="auth-overline">你的本地资产账本</span><h1>让每一笔资产<br/>都有自己的位置。</h1><p>记录、整理、推演。所有账户与资产数据只保存在这台设备的本地 SQLite 数据库中。</p></div>
-      <div className="auth-preview" aria-hidden="true">
-        <div className="auth-preview-head"><span>资产组合</span><span>本地保存</span></div>
-        <strong>¥ 1,326,800</strong>
-        <div className="auth-growth"><i style={{ height: "28%" }}/><i style={{ height: "39%" }}/><i style={{ height: "48%" }}/><i style={{ height: "63%" }}/><i style={{ height: "82%" }}/></div>
-        <div className="auth-preview-foot"><span>股票 · 基金 · 存款</span><b>预计稳步增长</b></div>
+  return <main className="wealth ws-auth" data-theme={dark?"dark":"light"}>
+    <header className="ws-heading"><WealthBrand/><ThemeButton dark={dark} toggle={toggle}/></header>
+    <section className="ws-login">
+      <div className="ws-login-title">
+        <h1>{mode==="login"?"登录账本":"创建账户"}</h1>
+        <p>{mode==="login"?"使用已注册的邮箱和密码登录。":"创建账户后即可开始记录个人资产。"}</p>
       </div>
-      <p className="auth-local-note"><span>✓</span> 无 MySQL　<span>✓</span> 无云端用户库　<span>✓</span> 密码加盐哈希</p>
-    </section>
-
-    <section className="auth-panel">
-      <div className="auth-card">
-        <span className="card-kicker">欢迎使用 Asset Star</span>
-        <h2>{mode === "login" ? "登录你的本地账本" : "创建一个本地账户"}</h2>
-        <p>{mode === "login" ? "使用本机注册的邮箱与密码继续。" : "账户只在这台设备上有效，不会发送到云端。"}</p>
-        <div className="auth-tabs"><button className={mode === "login" ? "active" : ""} onClick={/* 切换登录或注册模式，并由模式切换函数重置提示。 */ () => changeMode("login")}>登录</button><button className={mode === "register" ? "active" : ""} onClick={/* 切换登录或注册模式，并由模式切换函数重置提示。 */ () => changeMode("register")}>注册</button></div>
+      <div className="ws-login-body">
+        <Segments label="账户操作" options={[["login","登录"],["register","注册"]] as const} value={mode} onChange={changeMode}/>
         <form className="auth-form" onSubmit={submit}>
           {mode === "register" && <label><span>昵称</span><input name="displayName" required minLength={2} maxLength={40} autoComplete="nickname" placeholder="怎么称呼你" /></label>}
           <label><span>邮箱</span><input name="email" required type="email" autoComplete="email" placeholder="name@example.com" /></label>
@@ -1027,7 +1029,6 @@ function AuthScreen({ onAuthenticated }: /* 定义认证成功后向上层传递
           {error && <div className="auth-error" role="alert">{error}</div>}
           <button className="primary-button auth-submit" disabled={submitting}>{submitting ? "请稍候…" : mode === "login" ? "登录" : "创建账户"}</button>
         </form>
-        <p className="auth-switch">{mode === "login" ? "还没有本地账户？" : "已经有账户？"}<button onClick={/* 切换登录或注册模式，并由模式切换函数重置提示。 */ () => changeMode(mode === "login" ? "register" : "login")}>{mode === "login" ? "立即注册" : "返回登录"}</button></p>
       </div>
     </section>
   </main>;

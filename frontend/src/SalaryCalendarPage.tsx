@@ -1,6 +1,7 @@
 // 薪资日历页面：展示实时收入、税后拆解、发薪计划、月历和计薪设置。
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { focusPanel } from "./WealthUI";
 import { LifetimeCard,PaySettings,PaySlips } from "./Payroll";
 import type { Book } from "./accounts";
 import { IncomePlanner } from "./IncomePlanner";
@@ -619,7 +620,7 @@ function SalaryDayEditor({ day, saving, error, onClose, onSave, onClear }: Salar
 
   const message = localError || error;
   return <div className="modal-backdrop" onMouseDown={/* 仅点击遮罩空白处关闭弹窗。 */ event => event.target === event.currentTarget && !saving && onClose()}>
-    <section className="modal salary-day-modal" role="dialog" aria-modal="true" aria-labelledby="salary-day-title">
+    <section ref={focusPanel} className="modal salary-day-modal" role="dialog" aria-modal="true" aria-labelledby="salary-day-title">
       <button className="modal-close" type="button" onClick={onClose} disabled={saving} aria-label="关闭">×</button>
       <span className="card-kicker">出勤标记</span>
       <h2 id="salary-day-title">{salaryDateTitle(day.date)} · {salaryWeekdayName(day.weekday)}</h2>
@@ -756,7 +757,7 @@ function SalarySettingsDrawer({ group, settings, onClose, onUnauthorized, onSave
   }
 
   return <div className="modal-backdrop salary-drawer-backdrop" onMouseDown={/* 仅点击遮罩空白处关闭设置抽屉。 */ event => event.target === event.currentTarget && !saving && onClose()}>
-    <aside className="salary-drawer" role="dialog" aria-modal="true" aria-labelledby="salary-settings-title">
+    <aside ref={focusPanel} className="salary-drawer" role="dialog" aria-modal="true" aria-labelledby="salary-settings-title">
       <button className="modal-close" type="button" onClick={onClose} disabled={saving} aria-label="关闭">×</button>
       <span className="card-kicker">计薪配置</span>
       <h2 id="salary-settings-title">{group}</h2>

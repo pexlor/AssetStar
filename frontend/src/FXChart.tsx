@@ -1,3 +1,4 @@
+import { chartPalette } from "./WealthUI";
 import { useState, useRef, useMemo, useEffect } from "react";
 import * as ec from "echarts/core";
 import { LineChart } from "echarts/charts";
@@ -31,7 +32,9 @@ export default function FXChart({
   days,
   date,
   rate,
+  dark,
 }: {
+  dark:boolean;
   currency: string;
   days: number;
   date: string;
@@ -108,7 +111,7 @@ export default function FXChart({
               <b
                 style={{
                   color:
-                    change > 0 ? "#d34252" : change < 0 ? "#008568" : "inherit",
+                    change > 0 ? "var(--ws-rise)" : change < 0 ? "var(--ws-fall)" : "inherit",
                 }}
               >
                 {change > 0 ? "+" : ""}
@@ -122,7 +125,7 @@ export default function FXChart({
               最低 <b>{Math.min(...rates).toFixed(6)}</b>
             </span>
           </div>
-          <Curve rows={rows} currency={currency} />
+          <Curve dark={dark} rows={rows} currency={currency} />
         </>
       )}
     </section>
@@ -130,10 +133,11 @@ export default function FXChart({
 }
 
 // Curve 用实际日期定位汇率点，悬停或触摸时显示原始六位小数。
-function Curve({ rows, currency }: { rows: RatePoint[]; currency: string }) {
+function Curve({ rows, currency, dark }: { rows: RatePoint[]; currency: string; dark:boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = host.current!;
+    const palette=chartPalette(node);
     const chart = ec.init(node);
     const span =
       Date.parse(rows[rows.length - 1].date) - Date.parse(rows[0].date);
@@ -152,7 +156,7 @@ function Curve({ rows, currency }: { rows: RatePoint[]; currency: string }) {
           axisPointer: {
             type: "line",
             snap: true,
-            lineStyle: { color: "#6673c8", type: "dashed" },
+            lineStyle: { color: palette.accent, type: "dashed" },
           },
           formatter: ([p]: { dataIndex: number }[]) => {
             const row = rows[p.dataIndex];
@@ -172,10 +176,10 @@ function Curve({ rows, currency }: { rows: RatePoint[]; currency: string }) {
           max: "dataMax",
           splitNumber: node.clientWidth < 540 ? 3 : 7,
           minInterval: 86400000,
-          axisLine: { lineStyle: { color: "#dee4f0" } },
+          axisLine: { lineStyle: { color: palette.grid } },
           axisTick: { show: false },
           axisLabel: {
-            color: "#737994",
+            color: palette.label,
             fontSize: 11,
             hideOverlap: true,
             showMinLabel: false,
@@ -191,8 +195,8 @@ function Curve({ rows, currency }: { rows: RatePoint[]; currency: string }) {
           scale: true,
           position: "right",
           splitNumber: 4,
-          axisLabel: { fontSize: 11, color: "#737994" },
-          splitLine: { lineStyle: { type: "dashed", color: "#e4e8f2" } },
+          axisLabel: { fontSize: 11, color: palette.label },
+          splitLine: { lineStyle: { type: "dashed", color: palette.grid } },
         },
         series: [
           {
@@ -201,12 +205,12 @@ function Curve({ rows, currency }: { rows: RatePoint[]; currency: string }) {
             showSymbol: false,
             symbol: "circle",
             symbolSize: 7,
-            itemStyle: { color: "#465ac2" },
+            itemStyle: { color: palette.accent },
             lineStyle: { width: 2 },
             areaStyle: {
               color: new ec.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: "rgba(85,111,223,.28)" },
-                { offset: 1, color: "rgba(85,111,223,.015)" },
+                { offset: 0, color: palette.soft },
+                { offset: 1, color: "transparent" },
               ]),
             },
           },
@@ -220,7 +224,7 @@ function Curve({ rows, currency }: { rows: RatePoint[]; currency: string }) {
       observer.disconnect();
       chart.dispose();
     };
-  }, [rows, currency]);
+  }, [rows, currency, dark]);
   return (
     <div
       className="fxc-plot"

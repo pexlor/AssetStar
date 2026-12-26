@@ -1,0 +1,273 @@
+.wealth .market-center {
+  --mc-top: var(--ws-head);
+  font-family: inherit;
+  gap: 16px;
+  min-width: 0;
+}
+.wealth .mc-views {
+  background: var(--canvas);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  display: flex;
+  width: 100%;
+  gap: 24px;
+  padding: 0;
+}
+.wealth .mc-views button {
+  padding: 12px 8px;
+  border-radius: 0;
+  min-height: 44px;
+}
+.wealth .mc-views button[aria-pressed="true"] {
+  background: none;
+  box-shadow: inset 0 -2px var(--green);
+}
+.wealth .mc-panel {
+  border: 0;
+  border-radius: 0;
+  padding: 8px 0;
+  background: none;
+  box-shadow: none;
+}
+.wealth .mc-panel .section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wealth .mc-panel h2 small,
+.wealth .mc-k {
+  border-radius: 4px;
+  font-weight: 500;
+}
+.wealth .mc-panel :is(input, select),
+.ws-filters button {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  min-width: 0;
+}
+.wealth .mc-panel label select {
+  margin-left: 6px;
+}
+.ws-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 20px;
+  flex-wrap: wrap;
+}
+.ws-filters button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--green);
+  border-color: var(--green);
+}
+.ws-filters input {
+  width: min(280px, 100%);
+}
+.ws-filters small {
+  margin-left: auto;
+}
+.wealth .mc-panel .mc-columns {
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.2fr) 0.8fr 0.8fr 1fr 1.1fr 14px;
+  gap: 12px;
+  padding: 14px 12px;
+  border-radius: 0;
+  text-align: right;
+}
+.wealth .mc-panel .mc-columns > :first-child {
+  text-align: left;
+  min-width: 0;
+}
+.wealth .mc-panel .mc-head {
+  background: var(--mint);
+  border-radius: 6px;
+  padding-block: 10px;
+}
+.wealth .ws-securities .mc-head,
+.wealth .mc-panel .ws-security summary {
+  padding-left: 48px;
+}
+.wealth .mc-panel .mc-head span {
+  text-align: right;
+}
+.wealth .mc-panel .mc-head span:first-child {
+  text-align: left;
+}
+.wealth .mc-panel summary:hover,
+.wealth .mc-panel details[open] > summary,
+.wealth .mc-info,
+.wealth .mc-run,
+.wealth .mc-empty {
+  background: var(--mint);
+  border-radius: 6px;
+}
+.wealth .mc-panel .mc-run {
+  margin: 8px 0;
+  padding: 12px;
+}
+.ws-security {
+  position: relative;
+}
+.ws-star {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  color: var(--muted);
+  fill: none;
+}
+.ws-star[aria-pressed="true"] {
+  fill: currentColor;
+  color: var(--green);
+}
+.ws-mini svg {
+  display: block;
+  max-width: 100px;
+  width: 100%;
+  margin-left: auto;
+}
+.ws-rise {
+  color: var(--ws-rise);
+}
+.ws-fall {
+  color: var(--ws-fall);
+}
+.ws-rate {
+  font-weight: 600;
+}
+.wealth .mc-date small {
+  color: var(--ws-warning);
+}
+.wealth .mc-name strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wealth .mc-panel .mc-info {
+  font-size: 12px;
+}
+.wealth .mc-panel .section-heading .compact {
+  border-radius: 8px;
+}
+.wealth .ws-baseline {
+  font-size: 12px;
+  margin: 0 0 16px;
+}
+.wealth .kc-tools button[aria-pressed="true"],
+.wealth .fxc button[aria-pressed="true"] {
+  color: var(--ws-on);
+  background: var(--green);
+}
+.wealth .kc,
+.wealth .fxc {
+  max-width: 100%;
+  overflow: hidden;
+}
+@media (max-width: 900px) {
+  .wealth .mc-panel .mc-columns {
+    grid-template-columns: minmax(0, 1.5fr) 1.2fr 0.8fr 0.8fr 1fr 12px;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .ws-mini,
+  .mc-head span:nth-child(5) {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .wealth .mc-views {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+  .wealth .mc-panel .mc-head {
+    display: none;
+  }
+  .wealth .mc-panel summary.mc-columns {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 0.85fr) 10px;
+    gap: 3px 6px;
+    padding: 14px 2px;
+    min-height: 76px;
+  }
+  .wealth .mc-panel .ws-security summary.mc-columns {
+    padding-left: 40px;
+  }
+  .wealth .mc-panel .mc-columns > :first-child {
+    grid-area: 1/1/3/2;
+  }
+  .wealth .mc-panel .mc-price {
+    grid-area: 1/2;
+    align-self: end;
+    font-size: 13px;
+  }
+  .wealth .mc-panel .mc-date {
+    grid-area: 2/2;
+    align-self: start;
+    font-size: 11px;
+  }
+  .ws-diff {
+    grid-area: 2/3;
+    align-self: start;
+    font-size: 12px;
+  }
+  .ws-rate {
+    grid-area: 1/3;
+    align-self: end;
+  }
+  .wealth .mc-columns::after {
+    grid-area: 1/4/3/5;
+  }
+  .wealth .mc-panel .section-heading h2 {
+    flex-basis: auto;
+  }
+  .wealth .mc-panel .section-heading {
+    gap: 6px;
+  }
+  .wealth .mc-panel .section-heading label {
+    margin-left: auto;
+  }
+  .wealth .mc-panel label select {
+    padding: 6px;
+  }
+  .wealth .mc-panel .section-heading .compact {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .ws-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .ws-filters small {
+    grid-column: 1/-1;
+    margin: 4px 0 0;
+  }
+  .wealth .ws-filters :is(input, button, select) {
+    padding: 6px 8px;
+    min-height: 44px;
+    width: 100%;
+  }
+  .ws-star {
+    left: -6px;
+  }
+  .wealth .mc-panel .mc-name strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .wealth .mc-panel details:not([open]) .mc-name strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .wealth .mc-panel .mc-title {
+    align-items: start;
+  }
+  .wealth .mc-panel .mc-fx .mc-title {
+    display: block;
+  }
+}

@@ -1,0 +1,551 @@
+/* 财富摘要的全局语义变量。全站共用主题、排版与交互状态。 */
+:root {
+  --ws-page: #fafaf7;
+  --ws-surface: #fff;
+  --ws-ink: #1b302a;
+  --ws-muted: #596b64;
+  --ws-rule: #dce2dd;
+  --ws-accent: #20634e;
+  --ws-soft: #e5eee8;
+  --ws-on: #fff;
+  --ws-rise: #ba3547;
+  --ws-fall: #087350;
+  --ws-warning: #8b580a;
+  --ws-blue: #416a91;
+  --ws-amber: #985333;
+  --ws-series-0: #286951;
+  --ws-series-1: #55947c;
+  --ws-series-2: #82a18a;
+  --ws-series-3: #b39862;
+  --ws-series-4: #8398a1;
+  --ws-series-5: #a297af;
+  --ws-series-6: #ba866a;
+  --ws-series-7: #668584;
+  --ws-series-8: #8b885a;
+  --ws-series-9: #b6b9ab;
+  --ws-banner: #113e35;
+  --ws-chart: #c2edcd;
+  --ws-divider: #ffffff29;
+  --ws-font: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ws-display: Georgia, "Songti SC", SimSun, serif;
+  --ws-gap: clamp(20px, 2.5vw, 36px);
+  --ws-edge: max(4vw, calc((100% - 1340px) / 2));
+  --ws-motion: 180ms ease;
+  --ws-radius: 8px;
+  --ws-head: 72px;
+}
+.wealth[data-theme="dark"] {
+  color-scheme: dark;
+  --ws-series-0: #68bba0;
+  --ws-series-1: #92d1bb;
+  --ws-page: #101b18;
+  --ws-surface: #172722;
+  --ws-ink: #edf5f0;
+  --ws-muted: #afc1b9;
+  --ws-rule: #364940;
+  --ws-accent: #99dfbf;
+  --ws-soft: #263f35;
+  --ws-on: #102e23;
+  --ws-rise: #ff9298;
+  --ws-fall: #69deb5;
+  --ws-warning: #f1c789;
+  --ws-blue: #98c4e6;
+  --ws-amber: #f4ac81;
+}
+.wealth {
+  font: 14px/1.5 var(--ws-font);
+  font-variant-numeric: tabular-nums;
+  background: var(--ws-page);
+  color: var(--ws-ink);
+}
+:root,
+.wealth {
+  --ws-error-soft: color-mix(in srgb, var(--ws-rise) 9%, var(--ws-surface));
+  --green-2: var(--ws-accent);
+  --cream: var(--ws-soft);
+  --shadow: none;
+  --ink: var(--ws-ink);
+  --muted: var(--ws-muted);
+  --line: var(--ws-rule);
+  --green: var(--ws-accent);
+  --mint: var(--ws-soft);
+  --canvas: var(--ws-page);
+  --paper: var(--ws-surface);
+}
+.wealth .content {
+  width: auto;
+  margin: 0 var(--ws-edge);
+  padding: 24px 0 32px;
+}
+.wealth :is(a, button, summary, input, select):focus-visible,
+.ws-plot:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 3px;
+}
+.wealth :is(a, button, summary) {
+  transition:
+    background-color var(--ws-motion),
+    color var(--ws-motion),
+    opacity var(--ws-motion);
+}
+.wealth button:active {
+  transform: none;
+  opacity: 0.74;
+}
+.wealth button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.wealth button,
+.wealth summary,
+.wealth select {
+  cursor: pointer;
+}
+.ws-line,
+.ws-tools,
+.ws-title,
+.ws-heading,
+.ws-segment,
+.ws-icon,
+.ws-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ws-heading,
+.ws-title {
+  justify-content: space-between;
+}
+.ws-title {
+  margin-bottom: 22px;
+}
+.ws-title h1,
+.ws-heading h2 {
+  font: 700 22px/1.45 var(--ws-display);
+  margin: 0;
+  letter-spacing: 0;
+  color: inherit;
+}
+.ws-title time,
+.ws-note,
+.ws-link {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ws-tools {
+  gap: 8px;
+}
+.ws-icon,
+.ws-link,
+.ws-segment button,
+.ws-row,
+.ws-reset {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+.ws-icon {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  border-radius: var(--ws-radius);
+}
+.ws-link {
+  color: var(--green);
+  text-decoration: none;
+  font-size: 13px;
+}
+.ws-link:hover {
+  text-decoration: underline;
+}
+.ws-icon:hover,
+.ws-row:hover,
+.ws-segment button:hover {
+  background: var(--mint);
+}
+.ws-icon svg,
+.ws-tools svg {
+  width: 18px;
+  height: 18px;
+}
+.wealth .primary-button {
+  background: var(--green);
+  color: var(--ws-on);
+  border: 0;
+  border-radius: var(--ws-radius);
+  padding: 0 16px;
+  min-height: 40px;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.wealth .primary-button:hover {
+  filter: brightness(1.08);
+  transform: none;
+}
+.ws-segment {
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--ws-radius);
+  background: var(--mint);
+}
+.ws-segment button {
+  font-size: 13px;
+  padding: 6px 10px;
+  min-height: 32px;
+  border-radius: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ws-segment button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--green);
+  box-shadow: 0 1px 3px #0d302117;
+}
+.wealth .topbar {
+  padding: 0 var(--ws-edge);
+  gap: 16px;
+  justify-content: space-between;
+  background: var(--ws-page);
+  border-color: var(--line);
+  box-shadow: none;
+  backdrop-filter: none;
+  min-height: 0;
+  height: var(--ws-head);
+  flex-wrap: nowrap;
+}
+
+.wealth .topbar nav {
+  width: auto;
+  order: 0;
+  gap: 4px;
+  height: 100%;
+  padding: 0;
+  overflow: visible;
+}
+.wealth .topbar nav a {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 0;
+  font-size: 14px;
+  color: var(--muted);
+  background: none;
+}
+.wealth .topbar nav a::before {
+  content: none;
+}
+.wealth .topbar nav a:is(:hover, .nav-active) {
+  color: var(--green);
+}
+.wealth .topbar nav a.nav-active {
+  box-shadow: inset 0 -2px var(--green);
+}
+.ws-brand {
+  color: var(--ink);
+  font-size: 19px;
+  text-decoration: none;
+  font-weight: 700;
+  gap: 9px;
+  white-space: nowrap;
+}
+.ws-brand svg {
+  width: 32px;
+  height: 32px;
+  color: var(--green);
+}
+.ws-account {
+  position: relative;
+}
+.ws-account summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.ws-account summary::-webkit-details-marker {
+  display: none;
+}
+.ws-account summary strong {
+  max-width: 110px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-account summary span {
+  display: grid;
+  place-items: center;
+  background: var(--mint);
+  color: var(--green);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.ws-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  background: var(--paper);
+  padding: 8px;
+  box-shadow: 0 8px 24px #0a261918;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  width: 224px;
+  z-index: 9;
+}
+.ws-menu small,
+.ws-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.ws-menu small {
+  color: var(--muted);
+}
+.ws-menu button:hover {
+  background: var(--mint);
+}
+.wealth > footer {
+  color: var(--ws-muted);
+  border-color: var(--ws-rule);
+  margin: 0 var(--ws-edge);
+  width: auto;
+  padding: 20px 0;
+}
+.wealth .terms {
+  background: var(--paper);
+  border-radius: 8px;
+}
+.wealth .terms-list button:hover {
+  background: var(--mint);
+}
+
+.ws-skeleton {
+  height: 140px;
+  border-radius: 8px;
+  background: linear-gradient(95deg, var(--mint) 30%, var(--paper) 48%, var(--mint) 65%);
+  background-size: 240% 100%;
+  animation: ws-load 1.6s linear infinite;
+  padding: 20px;
+  color: var(--muted);
+}
+@keyframes ws-load {
+  to {
+    background-position: -240% 0;
+  }
+}
+@media (max-width: 1000px) {
+  .wealth {
+    --ws-edge: 20px;
+    --ws-head: 64px;
+  }
+  .wealth .topbar nav a {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .ws-account summary strong {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .wealth {
+    --ws-edge: 16px;
+    --ws-head: 52px;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .wealth .content {
+    padding: 12px 0 20px;
+  }
+  .wealth .topbar nav {
+    position: fixed;
+    inset: auto 0 0;
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    background: var(--ws-page);
+    padding: 4px 0 calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    gap: 0;
+  }
+  .wealth .topbar nav a {
+    padding: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    height: 50px;
+  }
+  .wealth .topbar nav a::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+  }
+  .wealth .topbar nav a.nav-active {
+    box-shadow: none;
+  }
+  .ws-title time {
+    display: none;
+  }
+  .ws-brand {
+    font-size: 16px;
+  }
+  .ws-brand svg {
+    width: 26px;
+    height: 26px;
+  }
+  .ws-title {
+    margin-bottom: 12px;
+    gap: 4px;
+  }
+  .ws-title h1,
+  .ws-heading h2 {
+    font-size: 19px;
+  }
+  .ws-tools {
+    gap: 4px;
+  }
+  .wealth .primary-button {
+    font-size: 13px;
+    padding: 0 10px;
+    min-height: 44px;
+    gap: 4px;
+  }
+  .ws-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .ws-segment button {
+    min-height: 38px;
+    padding: 4px 7px;
+    font-size: 12px;
+  }
+  .wealth :focus-visible {
+    scroll-margin-block: 110px 80px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .wealth *,
+  .wealth *::before,
+  .wealth *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.wealth > footer b {
+  color: var(--ws-ink);
+}
+.wealth .toast {
+  background: var(--ws-ink);
+  color: var(--ws-page);
+  box-shadow: 0 3px 14px #0c2a1b1c;
+  max-width: 90vw;
+  width: max-content;
+  border-radius: 8px;
+}
+/* 背景页面保持原滚动位置，短屏允许独立滚动表单。 */
+body:has(.wealth .modal-backdrop) {
+  overflow: hidden;
+}
+.wealth :is(.modal, .detail-panel, .salary-drawer) {
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px 80px;
+}
+.wealth :is(.detail-panel, .salary-drawer) {
+  max-height: 100dvh;
+}
+.wealth .modal-backdrop {
+  backdrop-filter: none;
+  background: #091c1680;
+}
+.wealth .modal {
+  max-height: calc(100dvh - 40px);
+  border-radius: 12px;
+}
+.wealth :is(.detail-panel, .modal) {
+  color-scheme: inherit;
+  --ink: var(--ws-ink);
+  --muted: var(--ws-muted);
+  --line: var(--ws-rule);
+  --green: var(--ws-accent);
+  background: var(--ws-surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.wealth[data-theme="dark"] :is(.detail-panel, .modal) {
+  color-scheme: dark;
+}
+.wealth :is(.detail-panel, .modal) :is(h2, label, .card-kicker) {
+  color: var(--ink);
+}
+.wealth :is(.asset-form, .asset-edit-form) :is(input, select) {
+  color: var(--ink);
+  background: var(--ws-page);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.wealth :is(.asset-form, .asset-edit-form) :is(input, select):focus {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+.wealth .asset-edit-form {
+  padding: 0;
+  background: none;
+  border: none;
+}
+.wealth .save-edit-button {
+  color: var(--ws-on);
+  background: var(--ws-accent);
+}
+.wealth .modal-close {
+  background: var(--ws-soft);
+  color: var(--ws-ink);
+  border-radius: 8px;
+}
+.wealth .asset-form input[name="amount"] {
+  font-size: 18px;
+  font-weight: 600;
+}
+.wealth .modal h2 {
+  padding-right: 36px;
+  font-size: 20px;
+}
+
+@media (max-width: 740px) {
+  .ws-account summary {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .wealth .ws-menu button {
+    min-height: 44px;
+  }
+  .wealth
+    :is(form, .modal, .detail-panel, dialog, .salary-drawer)
+    :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"]) {
+    font-size: max(16px, 1em);
+    min-width: 0;
+  }
+  .wealth .toast {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .wealth .detail-panel {
+    padding: 28px 20px;
+  }
+  .wealth .modal-close {
+    width: 40px;
+    height: 40px;
+    top: 12px;
+    right: 12px;
+  }
+}

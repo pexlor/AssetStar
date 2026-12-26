@@ -29,10 +29,21 @@ function fields(p: Plan) {
   };
 }
 
+// 读取与保存响应共用校验，避免缺失设置导致白屏或覆盖原值。
+function checkPlan(plan: Plan) {
+  if (
+    !Array.isArray(plan?.invest) ||
+    !Array.isArray(plan.liquid) ||
+    ![plan.monthly, plan.essential, plan.rate, plan.version].every(Number.isFinite)
+  ) throw Error();
+  return plan;
+}
+
 // Freedom 按当前登录用户读取独立的财务自由设置。
 export default function Freedom(props: Props) {
   const [initial, setInitial] = useState<Plan>();
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(
     /* 切换页面时取消尚未完成的读取。 */ () => {
       const controller = new AbortController();
@@ -43,7 +54,8 @@ export default function Freedom(props: Props) {
             signal: controller.signal,
           });
           if (!res.ok) throw Error();
-          setInitial(await res.json());
+          const plan = checkPlan(await res.json());
+          if (!controller.signal.aborted) setInitial(plan);
         } catch {
           if (!controller.signal.aborted) setFailed(true);
         }
@@ -51,14 +63,29 @@ export default function Freedom(props: Props) {
       void load();
       return /* 卸载时结束请求。 */ () => controller.abort();
     },
-    [],
+    [attempt],
   );
   if (!initial)
     return (
       <p role="status">
-        {failed
-          ? "无法读取财务自由设置，请刷新重试。"
-          : "正在读取财务自由设置…"}
+        {failed ? (
+          <>
+            无法读取财务自由设置。
+            <button
+              className="secondary-button"
+              onClick={
+                /* 仅重试读取，不提交设置。 */ () => {
+                  setFailed(false);
+                  setAttempt(attempt + 1);
+                }
+              }
+            >
+              重新加载
+            </button>
+          </>
+        ) : (
+          "正在读取财务自由设置…"
+        )}
       </p>
     );
   return <Editor {...props} initial={initial} />;
@@ -128,7 +155,7 @@ function Editor({
         );
         return;
       }
-      const next: Plan = await res.json();
+      const next = checkPlan(await res.json());
       setSaved(next);
       setDraft(fields(next));
     } catch {
